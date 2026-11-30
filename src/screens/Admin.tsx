@@ -2,7 +2,7 @@ import { useMutation, useQuery } from 'convex/react'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { longDate, upcomingDays } from '../lib/date'
+import { longDate, upcomingDays, weekdayName } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { ErrorNote, Eyebrow, PrimaryButton, SectionLabel, TabScreen, Title } from '../lib/ui'
 
@@ -13,6 +13,8 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const days = upcomingDays(5)
   const [date, setDate] = useState(days[0].key)
   const day = useQuery(api.workouts.forDate, { groupId, date })
+  const planned = useQuery(api.workouts.planned, { groupId, from: days[0].key, to: days[days.length - 1].key })
+  const withWorkout = new Set(planned?.map((workout) => workout.date))
   const addExercise = useMutation(api.workouts.addExercise)
   const removeExercise = useMutation(api.workouts.removeExercise)
   const publish = useMutation(api.workouts.publish)
@@ -59,7 +61,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
             type="button"
             aria-pressed={date === item.key}
             onClick={() => { setDate(item.key); setError(null) }}
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : 'border border-dashed border-line-strong text-muted'}`}
+            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : withWorkout.has(item.key) ? 'bg-surface text-muted' : 'border border-dashed border-line-strong text-muted'}`}
           >
             <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
             <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
@@ -143,7 +145,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
         ) : (
           <PrimaryButton type="button" disabled={busy || exercises.length === 0} onClick={() => void run(() => publish({ groupId, date }))}>
-            Publicar treino
+            Publicar treino de {date === days[0].key ? 'hoje' : weekdayName(date)}
           </PrimaryButton>
         )}
       </div>

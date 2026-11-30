@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { todayKey } from '../lib/date'
@@ -7,6 +7,7 @@ import { messageFor } from '../lib/errors'
 import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
 import { useRoute } from '../lib/router'
 import { withPending } from '../lib/score'
+import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { ErrorNote, Screen, TextButton } from '../lib/ui'
 import Admin from './Admin'
 import Invite from './Invite'
@@ -15,10 +16,29 @@ import Ranking from './Ranking'
 import Today from './Today'
 
 /** Everything after joining a group. One live subscription to today's workout feeds every screen. */
-export default function Home({ groupId, onSignOut }: { groupId: Id<'groups'>; onSignOut: () => void }) {
+type Props = {
+  groupId: Id<'groups'>
+  /** Every group the person is in; unknown while there is no answer from the server. */
+  groups?: { groupId: Id<'groups'>; name: string }[]
+  onSignOut: () => void
+  connected: boolean
+}
+
+export default function Home({ groupId, groups, onSignOut, connected }: Props) {
   const route = useRoute()
   const date = todayKey()
-  const live = useQuery(api.workouts.forDate, { groupId, date })
+  const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date } : 'skip')
+  const online = useOnline()
+  // Until the server answers, show today's workout as this phone last saw it.
+  const saved = useMemo(() => {
+    const snapshot = loadSnapshot(date)
+    return snapshot !== null && snapshot.groupId === groupId ? snapshot.day : undefined
+  }, [groupId, date])
+  const live = fresh === undefined ? saved : fresh
+
+  useEffect(() => {
+    if (fresh != null) saveSnapshot({ groupId, date, day: fresh })
+  }, [fresh, groupId, date])
   const pending = usePendingSets()
   const rejected = useRejectedSave()
 
@@ -52,9 +72,14 @@ export default function Home({ groupId, onSignOut }: { groupId: Id<'groups'>; on
   if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} />
   if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
   if (route.name === 'admin' && day.isAdmin) return <Admin groupId={groupId} />
-  if (route.name === 'invite') return <Invite day={day} onSignOut={onSignOut} />
+  if (route.name === 'invite') return <Invite day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
   return (
     <>
+      {fresh === undefined && !online && (
+        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
+          Sem sinal: este é o placar da última vez que o app conectou.
+        </p>
+      )}
       {rejected !== null && (
         <div className="mx-auto w-full max-w-md px-5 pt-3">
           <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>

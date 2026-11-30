@@ -36,7 +36,7 @@ export const forDate = query({
     const isAdmin = group.adminId === userId;
 
     const memberRows = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
-    const members = memberRows.map((row) => ({ userId: row.userId, nickname: row.nickname, isMe: row.userId === userId }));
+    const members = memberRows.map((row) => ({ userId: row.userId, nickname: row.nickname, isMe: row.userId === userId, isAdmin: row.userId === group.adminId }));
 
     // Members never see a draft; for them it is the same as no workout yet.
     const found = await findWorkout(ctx, args.groupId, args.date);
@@ -53,6 +53,24 @@ export const forDate = query({
       exercises: exerciseRows.sort((a, b) => a.order - b.order).map((e) => ({ exerciseId: e._id, name: e.name, sets: e.sets })),
       entries: entryRows.map((s) => ({ exerciseId: s.exerciseId, userId: s.userId, setIndex: s.setIndex, kg: s.kg, reps: s.reps })),
     };
+  },
+});
+
+/** Admin: which days between two dates (inclusive) already have a workout, and its status. */
+export const planned = query({
+  args: { groupId: v.id("groups"), from: v.string(), to: v.string() },
+  handler: async (ctx, args) => {
+    checkDate(args.from);
+    checkDate(args.to);
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const group = await ctx.db.get("groups", args.groupId);
+    if (group === null || group.adminId !== userId) return [];
+    const workouts = await ctx.db
+      .query("workouts")
+      .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).gte("date", args.from).lte("date", args.to))
+      .collect();
+    return workouts.map((workout) => ({ date: workout.date, status: workout.status }));
   },
 });
 

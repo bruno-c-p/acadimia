@@ -16,6 +16,7 @@ séries de todos os exercícios.
 npm install
 npx convex dev   # backend; sem conta, escolha "Start without an account"
 npm run dev      # app em http://localhost:5173
+npm test         # regras de pontuação e permissões do backend
 ```
 
 `npx convex dev` grava `VITE_CONVEX_URL` em `.env.local`.
@@ -43,13 +44,15 @@ npm run dev      # app em http://localhost:5173
 - `convex/ranking.ts`: ranking por volume na semana e no geral.
 - `src/screens/`: entrar, criar/entrar em grupo, treino do dia, registrar
   séries, ranking, montar treino (admin) e convidar.
+- `src/lib/snapshot.ts`: último treino do dia guardado no celular, pra abrir sem sinal.
 - `src/lib/outbox.ts`: fila offline. A série é gravada no celular na hora e
   enviada quando houver sinal; reenviar a mesma série não duplica nada.
 
 ## Limitações conhecidas
 
-- Abrir o app do zero sem sinal mostra "Carregando" até a conexão voltar: a
-  fila offline cobre perder o sinal com o app já aberto (e guarda as séries
-  mesmo se o app for fechado), mas não o carregamento inicial.
-- Cada pessoa participa de um grupo só.
+- Abrir o app do zero sem sinal mostra o treino de hoje como o celular viu da
+  última vez (`src/lib/snapshot.ts`) e deixa registrar séries. O ranking da
+  semana e geral, e a aba Montar, só carregam com conexão. Sem nenhuma visita
+  no dia, aparece "Carregando" até o sinal voltar.
+- Dá pra estar em vários grupos (troca na tela de convite), mas o ranking é por grupo: não há placar somando grupos.
 - O "dia" do treino é a data do celular de cada um.

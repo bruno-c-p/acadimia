@@ -70,3 +70,23 @@ export function mySets(day: Day, exerciseId: string): { kg: number; reps: number
     .sort((a, b) => a.setIndex - b.setIndex)
     .map(({ kg, reps }) => ({ kg, reps }))
 }
+
+/** How many of the day's exercises each member has logged. */
+export function exercisesDone(day: Day): Map<string, number> {
+  const seen = new Set<string>()
+  const done = new Map<string, number>()
+  for (const entry of day.entries) {
+    const key = `${entry.userId}/${entry.exerciseId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    done.set(entry.userId, (done.get(entry.userId) ?? 0) + 1)
+  }
+  return done
+}
+
+/** "Caio", "Caio e Tito", "Caio, Tito e mais 2". */
+export function nameList(names: string[]): string {
+  if (names.length <= 1) return names.join('')
+  if (names.length <= 3) return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+  return `${names.slice(0, 2).join(', ')} e mais ${names.length - 2}`
+}

@@ -1,5 +1,5 @@
 import { formatKg, shortDate } from '../lib/date'
-import { dayStandings, exerciseStandings, mySets, type Day } from '../lib/score'
+import { dayStandings, exerciseStandings, mySets, nameList, type Day } from '../lib/score'
 import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 /** The day's workout: where you stand and, per exercise, your volume against the leader's. */
@@ -9,7 +9,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
   const leader = standings[0]
   const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
   const left = day.exercises.length - done
-  const trained = standings.filter((member) => member.volume > 0).length
+  const idle = standings.filter((member) => member.volume <= 0 && !member.isMe).map((member) => member.nickname)
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin}>
@@ -61,7 +61,9 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
                   : leader.isMe
                     ? 'Você lidera o dia.'
                     : `${leader.nickname} lidera com ${formatKg(leader.volume)} kg.`}{' '}
-                {left > 0 ? `${left === 1 ? 'Falta 1 exercício' : `Faltam ${left} exercícios`} pra você.` : 'Você fechou o treino.'}
+                {left > 0
+                  ? `${left === 1 ? 'Falta 1 exercício' : `Faltam ${left} exercícios`} pra você${leader.volume > 0 && !leader.isMe ? ' virar' : ''}.`
+                  : 'Você fechou o treino.'}
               </span>
             </div>
           </div>
@@ -121,9 +123,18 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
             })}
           </ul>
 
-          <p className="mt-4 mb-0 text-[13px] text-muted">
-            {trained} de {standings.length} já {trained === 1 ? 'treinou' : 'treinaram'} hoje.
-            {waitingCount > 0 && <span className="text-warn"> Suas séries estão salvas no celular e sobem quando o sinal voltar.</span>}
+          <p className="mt-4 mb-0 flex items-start gap-2.5 text-[13px] leading-[1.4] text-muted">
+            <svg aria-hidden="true" className="mt-px shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <span>
+              Fecha às 23:59.{' '}
+              {idle.length === 0
+                ? standings.length > 1 && 'Todo mundo do grupo já treinou.'
+                : `${idle.length === 1 ? 'Falta' : 'Faltam'} ${nameList(idle)} treinar.`}
+              {waitingCount > 0 && <span className="text-warn"> Suas séries estão salvas no celular e sobem quando o sinal voltar.</span>}
+            </span>
           </p>
         </>
       )}
