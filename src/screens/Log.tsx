@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { formatKg } from '../lib/date'
+import { useFlip } from '../lib/motion'
 import { saveSets } from '../lib/outbox'
 import { navigate } from '../lib/router'
 import { exerciseStandings, mySets, rank, sumVolumes, type Day } from '../lib/score'
-import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel } from '../lib/ui'
+import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Reveal, Screen, SectionLabel } from '../lib/ui'
 
 function toNumber(text: string): number | null {
   const value = Number.parseFloat(text.replace(',', '.'))
@@ -21,6 +22,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       reps: saved[i] === undefined ? '' : String(saved[i].reps),
     }))
   })
+  const boardRef = useFlip<HTMLOListElement>()
 
   if (exercise === undefined) {
     return (
@@ -108,7 +110,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="kg"
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event.target.value)}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.kg === null ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none transition-[border-color] duration-160 ease-[ease] focus:border-lime ${set.kg === null ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
               <input
@@ -118,7 +120,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="reps"
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event.target.value)}
-                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none transition-[border-color] duration-160 ease-[ease] focus:border-lime ${set.reps === null ? 'border-warn' : 'border-line'}`}
               />
               <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : 'text-warn'}`}>
                 {done ? formatKg(set.kg! * set.reps!) : 'falta'}
@@ -131,9 +133,9 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       <div className="mt-[18px] mb-2">
         <SectionLabel>Placar ao vivo · {exercise.name}</SectionLabel>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-1 p-0">
+      <ol ref={boardRef} className="m-0 flex list-none flex-col gap-1 p-0">
         {board.map((member, at) => (
-          <li key={member.userId} className={`flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${member.isMe ? 'bg-lime text-ink' : 'bg-surface'}`}>
+          <li key={member.userId} data-key={member.userId} className={`flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${member.isMe ? 'bg-lime text-ink' : 'bg-surface'}`}>
             <span className="w-7 font-display text-lg font-bold">{member.position ?? at + 1}º</span>
             <span className="flex-1 text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
             <span className="font-display text-xl font-bold">{formatKg(member.volume)} kg</span>
@@ -142,13 +144,15 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       </ol>
 
       <div className="mt-auto flex flex-col gap-2 pt-6">
-        {missing > 0 && (
-          <span role="status" className="text-center text-[13px] font-semibold text-warn">
-            {missing === 1
-              ? 'Preencha carga e reps da série que falta pra salvar.'
-              : `Preencha carga e reps das ${missing} séries que faltam pra salvar.`}
-          </span>
-        )}
+        <Reveal gap={8}>
+          {missing > 0 && (
+            <span role="status" className="text-center text-[13px] font-semibold text-warn">
+              {missing === 1
+                ? 'Preencha carga e reps da série que falta pra salvar.'
+                : `Preencha carga e reps das ${missing} séries que faltam pra salvar.`}
+            </span>
+          )}
+        </Reveal>
         <PrimaryButton type="button" disabled={missing > 0} onClick={save}>
           Salvar séries
         </PrimaryButton>

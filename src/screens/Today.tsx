@@ -1,6 +1,7 @@
 import { formatKg, shortDate } from '../lib/date'
+import { useRoll } from '../lib/motion'
 import { dayStandings, exerciseStandings, mySets, type Day } from '../lib/score'
-import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { Eyebrow, Reveal, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 /** The day's workout: where you stand and, per exercise, your volume against the leader's. */
 export default function Today({ day, date, waitingCount }: { day: Day; date: string; waitingCount: number }) {
@@ -10,6 +11,8 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
   const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
   const left = day.exercises.length - done
   const trained = standings.filter((member) => member.volume > 0).length
+  const position = me?.position ?? null
+  const positionRef = useRoll<HTMLDivElement>(position !== null ? `${position}º` : '–', position ?? Infinity)
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin}>
@@ -23,7 +26,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
         <a
           href="#/convidar"
           aria-label="Convidar amigos"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
+          className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6" />
@@ -43,14 +46,18 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
         </p>
       ) : (
         <>
-          {day.workout.status === 'draft' && (
-            <p className="mt-4 mb-0 rounded-xl bg-surface px-4 py-3 text-[13px] text-warn">
-              Rascunho: só você vê este treino até publicar na aba Montar.
-            </p>
-          )}
+          <Reveal>
+            {day.workout.status === 'draft' && (
+              <p className="mt-4 mb-0 rounded-xl bg-surface px-4 py-3 text-[13px] text-warn">
+                Rascunho: só você vê este treino até publicar na aba Montar.
+              </p>
+            )}
+          </Reveal>
 
           <div className="mt-[18px] flex items-center gap-4 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
-            <div className="font-display text-[64px] leading-[0.9] font-bold">{me?.position != null ? `${me.position}º` : '–'}</div>
+            <div ref={positionRef} className="font-display text-[64px] leading-[0.9] font-bold">
+              {position !== null ? `${position}º` : '–'}
+            </div>
             <div className="flex flex-1 flex-col gap-1">
               <span className="font-display text-[26px] leading-none font-bold">
                 {me?.position != null ? `${formatKg(me.volume)} kg de volume` : 'Nada registrado ainda'}
@@ -93,7 +100,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
                         {exercise.sets} séries · {rivalText}
                       </span>
                     </div>
-                    <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
+                    <a href={`#/registrar/${exercise.exerciseId}`} className="pressable flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
                       Registrar
                     </a>
                   </li>
@@ -101,7 +108,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
               }
               return (
                 <li key={exercise.exerciseId}>
-                  <a href={`#/registrar/${exercise.exerciseId}`} className="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
+                  <a href={`#/registrar/${exercise.exerciseId}`} className="pressable flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
                     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-[22px] font-bold ${mine?.position === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
                       {mine?.position}º
                     </div>

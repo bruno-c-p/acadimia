@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { longDate, upcomingDays } from '../lib/date'
 import { messageFor } from '../lib/errors'
-import { ErrorNote, Eyebrow, PrimaryButton, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { ErrorNote, Eyebrow, PrimaryButton, Reveal, Segmented, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
 
@@ -20,6 +20,8 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const [sets, setSets] = useState(3)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Only rows the admin adds animate in, not the ones a day loads with.
+  const [animateRows, setAnimateRows] = useState(false)
 
   async function run(action: () => Promise<unknown>) {
     setError(null)
@@ -35,6 +37,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
 
   function add(event: FormEvent) {
     event.preventDefault()
+    setAnimateRows(true)
     void run(async () => {
       await addExercise({ groupId, date, name, sets })
       setName('')
@@ -52,20 +55,24 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
         <Title>Montar treino</Title>
       </div>
 
-      <div role="group" aria-label="Dia do treino" className="mt-4 grid grid-cols-5 gap-1.5">
-        {days.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={date === item.key}
-            onClick={() => { setDate(item.key); setError(null) }}
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : 'border border-dashed border-line-strong text-muted'}`}
-          >
-            <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
-            <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Dia do treino"
+        options={days.map((item) => ({
+          value: item.key,
+          label: (
+            <>
+              <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
+              <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
+            </>
+          ),
+        }))}
+        value={date}
+        onChange={(key) => { setDate(key); setError(null); setAnimateRows(false) }}
+        gap={6}
+        className="mt-4"
+        pillClassName="rounded-xl bg-chalk"
+        optionClassName={(selected) => `flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed ${selected ? 'border-transparent text-ink' : 'border-line-strong text-muted'}`}
+      />
 
       <div className="mt-5 mb-2.5">
         <SectionLabel>
@@ -79,7 +86,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
       ) : exercises.length === 0 ? (
         <p className="m-0 rounded-[14px] bg-surface px-4 py-3.5 text-sm text-muted">Nenhum exercício neste dia ainda. Adicione o primeiro abaixo.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <ul data-animate={animateRows} className="enter-rows m-0 flex list-none flex-col gap-2 p-0">
           {exercises.map((exercise) => (
             <li key={exercise.exerciseId} className="flex h-[60px] items-center gap-3 rounded-[14px] bg-surface pr-1 pl-4">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -94,7 +101,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
                   if (hasEntries && !window.confirm(`Remover ${exercise.name}? As séries já registradas nele são apagadas.`)) return
                   void run(() => removeExercise({ exerciseId: exercise.exerciseId }))
                 }}
-                className="flex h-11 w-11 items-center justify-center text-muted"
+                className="pressable flex h-11 w-11 items-center justify-center text-muted"
               >
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M6 6l12 12M18 6L6 18" />
@@ -119,26 +126,22 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           autoComplete="off"
           className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
-        <div role="group" aria-label="Número de séries" className="grid grid-cols-4 gap-1.5">
-          {SET_CHOICES.map((count) => (
-            <button
-              key={count}
-              type="button"
-              aria-pressed={sets === count}
-              onClick={() => setSets(count)}
-              className={`h-11 rounded-[10px] text-[13px] font-semibold ${sets === count ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
-            >
-              {count} séries
-            </button>
-          ))}
-        </div>
-        <button type="submit" disabled={busy || name.trim() === ''} className="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
+        <Segmented
+          label="Número de séries"
+          options={SET_CHOICES.map((count) => ({ value: count, label: `${count} séries` }))}
+          value={sets}
+          onChange={setSets}
+          gap={6}
+          pillClassName="rounded-[10px] bg-lime"
+          optionClassName={(selected) => `h-11 rounded-[10px] border text-[13px] font-semibold ${selected ? 'border-transparent text-ink' : 'border-line-strong text-chalk'}`}
+        />
+        <button type="submit" disabled={busy || name.trim() === ''} className="pressable h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
           Adicionar ao treino
         </button>
       </form>
 
       <div className="mt-4 flex flex-col gap-2">
-        {error !== null && <ErrorNote>{error}</ErrorNote>}
+        <Reveal gap={8}>{error !== null && <ErrorNote>{error}</ErrorNote>}</Reveal>
         {status === 'published' ? (
           <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
         ) : (
