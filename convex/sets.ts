@@ -1,0 +1,45 @@
+import { ConvexError, v } from "convex/values";
+import { mutation } from "./_generated/server";
+import { requireMember } from "./lib";
+
+/**
+ * Saves the caller's sets for one exercise. Every set of the exercise must
+ * come with both weight and reps. Saving again replaces the previous values,
+ * so the offline queue can safely resend the same call.
+ */
+export const save = mutation({
+  args: {
+    exerciseId: v.id("exercises"),
+    sets: v.array(v.object({ kg: v.number(), reps: v.number() })),
+  },
+  handler: async (ctx, args) => {
+    const exercise = await ctx.db.get("exercises", args.exerciseId);
+    if (exercise === null) throw new ConvexError("EXERCISE_NOT_FOUND");
+    const workout = await ctx.db.get("workouts", exercise.workoutId);
+    if (workout === null) throw new ConvexError("WORKOUT_NOT_FOUND");
+    const { userId } = await requireMember(ctx, workout.groupId);
+    if (workout.status !== "published") throw new ConvexError("WORKOUT_NOT_PUBLISHED");
+
+    if (args.sets.length !== exercise.sets) throw new ConvexError("ALL_SETS_REQUIRED");
+    for (const set of args.sets) {
+      if (!(set.kg > 0 && set.kg <= 1000)) throw new ConvexError("BAD_KG");
+      if (!(Number.isInteger(set.reps) && set.reps > 0 && set.reps <= 999)) throw new ConvexError("BAD_REPS");
+    }
+
+    for (let setIndex = 0; setIndex < args.sets.length; setIndex++) {
+      const { kg, reps } = args.sets[setIndex];
+      const existing = await ctx.db
+        .query("setEntries")
+        .withIndex("by_exercise_user_set", (q) =>
+          q.eq("exerciseId", args.exerciseId).eq("userId", userId).eq("setIndex", setIndex),
+        )
+        .unique();
+      if (existing !== null) {
+        await ctx.db.patch("setEntries", existing._id, { kg, reps });
+      } else {
+        await ctx.db.insert("setEntries", { workoutId: workout._id, exerciseId: args.exerciseId, userId, setIndex, kg, reps });
+      }
+    }
+    return null;
+  },
+});

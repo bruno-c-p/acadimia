@@ -1,0 +1,55 @@
+# Acadimia
+
+PWA de disputa de treino entre amigos. O admin monta o treino do dia, todo
+mundo executa, e o ranking é por volume: carga × repetições, somando todas as
+séries de todos os exercícios.
+
+## Stack
+
+- **App:** React + TypeScript + Vite, Tailwind, instalável como PWA (`vite-plugin-pwa`).
+- **Backend:** [Convex](https://convex.dev) (banco, funções e tempo real).
+- **Login:** Convex Auth com apelido + passkey, sem senha.
+
+## Rodar localmente
+
+```bash
+npm install
+npx convex dev   # backend; sem conta, escolha "Start without an account"
+npm run dev      # app em http://localhost:5173
+```
+
+`npx convex dev` grava `VITE_CONVEX_URL` em `.env.local`.
+
+## Publicar
+
+1. Crie o projeto no Convex (`npx convex login` e `npx convex dev`) e publique
+   o backend com `npx convex deploy`.
+2. **Antes de qualquer pessoa criar conta**, configure o domínio do app no
+   deployment de produção. Passkeys ficam presas a esse domínio para sempre:
+
+   ```bash
+   npx convex env set SITE_URL https://seu-dominio
+   npx convex env set RP_ID seu-dominio
+   ```
+
+3. Faça o build com `npm run build` (usando o `VITE_CONVEX_URL` de produção) e
+   hospede a pasta `dist` em qualquer hospedagem de arquivos estáticos com HTTPS.
+
+## Estrutura
+
+- `convex/schema.ts`: grupos, membros, treinos, exercícios e séries.
+- `convex/groups.ts`, `workouts.ts`, `sets.ts`: funções do backend e permissões
+  (só o admin monta treino; cada um só grava as próprias séries).
+- `convex/ranking.ts`: ranking por volume na semana e no geral.
+- `src/screens/`: entrar, criar/entrar em grupo, treino do dia, registrar
+  séries, ranking, montar treino (admin) e convidar.
+- `src/lib/outbox.ts`: fila offline. A série é gravada no celular na hora e
+  enviada quando houver sinal; reenviar a mesma série não duplica nada.
+
+## Limitações conhecidas
+
+- Abrir o app do zero sem sinal mostra "Carregando" até a conexão voltar: a
+  fila offline cobre perder o sinal com o app já aberto (e guarda as séries
+  mesmo se o app for fechado), mas não o carregamento inicial.
+- Cada pessoa participa de um grupo só.
+- O "dia" do treino é a data do celular de cada um.
