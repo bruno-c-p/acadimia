@@ -1,4 +1,5 @@
 import { formatKg, shortDate } from '../lib/date'
+import { useRoll } from '../lib/motion'
 import { dayStandings, exerciseStandings, mySets, type Day } from '../lib/score'
 import { Eyebrow, Reveal, SectionLabel, TabScreen, Title } from '../lib/ui'
 
@@ -10,6 +11,8 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
   const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
   const left = day.exercises.length - done
   const trained = standings.filter((member) => member.volume > 0).length
+  const position = me?.position ?? null
+  const positionRef = useRoll<HTMLDivElement>(position !== null ? `${position}º` : '–', position ?? Infinity)
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin}>
@@ -52,7 +55,9 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
           </Reveal>
 
           <div className="mt-[18px] flex items-center gap-4 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
-            <div className="font-display text-[64px] leading-[0.9] font-bold">{me?.position != null ? `${me.position}º` : '–'}</div>
+            <div ref={positionRef} className="font-display text-[64px] leading-[0.9] font-bold">
+              {position !== null ? `${position}º` : '–'}
+            </div>
             <div className="flex flex-1 flex-col gap-1">
               <span className="font-display text-[26px] leading-none font-bold">
                 {me?.position != null ? `${formatKg(me.volume)} kg de volume` : 'Nada registrado ainda'}
