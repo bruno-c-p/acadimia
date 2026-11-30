@@ -23,7 +23,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
         <a
           href="#/convidar"
           aria-label="Convidar amigos"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
+          className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6" />
@@ -93,7 +93,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
                         {exercise.sets} séries · {rivalText}
                       </span>
                     </div>
-                    <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
+                    <a href={`#/registrar/${exercise.exerciseId}`} className="pressable flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
                       Registrar
                     </a>
                   </li>
@@ -101,7 +101,7 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
               }
               return (
                 <li key={exercise.exerciseId}>
-                  <a href={`#/registrar/${exercise.exerciseId}`} className="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
+                  <a href={`#/registrar/${exercise.exerciseId}`} className="pressable flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
                     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-[22px] font-bold ${mine?.position === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
                       {mine?.position}º
                     </div>

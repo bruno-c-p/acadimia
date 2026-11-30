@@ -40,13 +40,13 @@ export default function Invite({ day, onSignOut }: { day: Day; onSignOut: () => 
       <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
         <span className="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
         <span className="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">{day.group.code}</span>
-        <button type="button" onClick={() => void copy()} className="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
+        <button type="button" onClick={() => void copy()} className="pressable mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
           <span aria-live="polite">{copied ? 'Código copiado' : 'Copiar código'}</span>
         </button>
       </div>
 
       {canShare && (
-        <button type="button" onClick={() => void share()} className="mt-2.5 flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">
+        <button type="button" onClick={() => void share()} className="pressable mt-2.5 flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">
           Compartilhar link de convite
         </button>
       )}
@@ -70,7 +70,7 @@ export default function Invite({ day, onSignOut }: { day: Day; onSignOut: () => 
 
       <div className="mt-auto flex flex-col gap-1 pt-6">
       {day.isAdmin && (
-        <a href="#/montar" className="flex h-14 items-center justify-center rounded-2xl bg-chalk font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
+        <a href="#/montar" className="pressable flex h-14 items-center justify-center rounded-2xl bg-chalk font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
           Montar treino
         </a>
       )}

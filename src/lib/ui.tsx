@@ -21,7 +21,7 @@ export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes
   return (
     <button
       {...props}
-      className={`flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
+      className={`pressable flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
     />
   )
 }
@@ -30,7 +30,7 @@ export function TextButton({ className = '', ...props }: ButtonHTMLAttributes<HT
   return (
     <button
       {...props}
-      className={`flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
+      className={`pressable flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
     />
   )
 }
@@ -88,7 +88,7 @@ export function TabBar({ current, isAdmin }: { current: 'today' | 'ranking' | 'a
           key={tab.id}
           href={tab.href}
           aria-current={tab.id === current ? 'page' : undefined}
-          className={`flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
+          className={`pressable flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
         >
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d={TAB_ICONS[tab.id]} />
@@ -112,7 +112,7 @@ export function TabScreen({ current, isAdmin, children }: { current: 'today' | '
 
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <a href={href} aria-label={label} className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
+    <a href={href} aria-label={label} className="pressable -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M15 5l-7 7 7 7" />
       </svg>

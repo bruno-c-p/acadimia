@@ -94,7 +94,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
                   if (hasEntries && !window.confirm(`Remover ${exercise.name}? As séries já registradas nele são apagadas.`)) return
                   void run(() => removeExercise({ exerciseId: exercise.exerciseId }))
                 }}
-                className="flex h-11 w-11 items-center justify-center text-muted"
+                className="pressable flex h-11 w-11 items-center justify-center text-muted"
               >
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M6 6l12 12M18 6L6 18" />
@@ -132,7 +132,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
             </button>
           ))}
         </div>
-        <button type="submit" disabled={busy || name.trim() === ''} className="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
+        <button type="submit" disabled={busy || name.trim() === ''} className="pressable h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
           Adicionar ao treino
         </button>
       </form>
