@@ -1,6 +1,6 @@
 import { formatKg, shortDate } from '../lib/date'
 import { dayStandings, exerciseStandings, mySets, type Day } from '../lib/score'
-import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { Eyebrow, Reveal, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 /** The day's workout: where you stand and, per exercise, your volume against the leader's. */
 export default function Today({ day, date, waitingCount }: { day: Day; date: string; waitingCount: number }) {
@@ -43,11 +43,13 @@ export default function Today({ day, date, waitingCount }: { day: Day; date: str
         </p>
       ) : (
         <>
-          {day.workout.status === 'draft' && (
-            <p className="mt-4 mb-0 rounded-xl bg-surface px-4 py-3 text-[13px] text-warn">
-              Rascunho: só você vê este treino até publicar na aba Montar.
-            </p>
-          )}
+          <Reveal>
+            {day.workout.status === 'draft' && (
+              <p className="mt-4 mb-0 rounded-xl bg-surface px-4 py-3 text-[13px] text-warn">
+                Rascunho: só você vê este treino até publicar na aba Montar.
+              </p>
+            )}
+          </Reveal>
 
           <div className="mt-[18px] flex items-center gap-4 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
             <div className="font-display text-[64px] leading-[0.9] font-bold">{me?.position != null ? `${me.position}º` : '–'}</div>

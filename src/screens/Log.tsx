@@ -4,7 +4,7 @@ import { useFlip } from '../lib/motion'
 import { saveSets } from '../lib/outbox'
 import { navigate } from '../lib/router'
 import { exerciseStandings, mySets, rank, sumVolumes, type Day } from '../lib/score'
-import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel } from '../lib/ui'
+import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Reveal, Screen, SectionLabel } from '../lib/ui'
 
 function toNumber(text: string): number | null {
   const value = Number.parseFloat(text.replace(',', '.'))
@@ -144,13 +144,15 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       </ol>
 
       <div className="mt-auto flex flex-col gap-2 pt-6">
-        {missing > 0 && (
-          <span role="status" className="text-center text-[13px] font-semibold text-warn">
-            {missing === 1
-              ? 'Preencha carga e reps da série que falta pra salvar.'
-              : `Preencha carga e reps das ${missing} séries que faltam pra salvar.`}
-          </span>
-        )}
+        <Reveal gap={8}>
+          {missing > 0 && (
+            <span role="status" className="text-center text-[13px] font-semibold text-warn">
+              {missing === 1
+                ? 'Preencha carga e reps da série que falta pra salvar.'
+                : `Preencha carga e reps das ${missing} séries que faltam pra salvar.`}
+            </span>
+          )}
+        </Reveal>
         <PrimaryButton type="button" disabled={missing > 0} onClick={save}>
           Salvar séries
         </PrimaryButton>

@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { longDate, upcomingDays } from '../lib/date'
 import { messageFor } from '../lib/errors'
-import { ErrorNote, Eyebrow, PrimaryButton, Segmented, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { ErrorNote, Eyebrow, PrimaryButton, Reveal, Segmented, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
 
@@ -138,7 +138,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
       </form>
 
       <div className="mt-4 flex flex-col gap-2">
-        {error !== null && <ErrorNote>{error}</ErrorNote>}
+        <Reveal gap={8}>{error !== null && <ErrorNote>{error}</ErrorNote>}</Reveal>
         {status === 'published' ? (
           <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
         ) : (

@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import { messageFor } from '../lib/errors'
 import { recallNickname } from '../lib/nickname'
 import { navigate } from '../lib/router'
-import { ErrorNote, Eyebrow, Field, PrimaryButton, Screen, TextButton, Title } from '../lib/ui'
+import { ErrorNote, Eyebrow, Field, PrimaryButton, Reveal, Screen, TextButton, Title } from '../lib/ui'
 
 /** Signed in but in no group yet: join one by code, or create one and become its admin. */
 export default function GroupGate({ onSignOut }: { onSignOut: () => void }) {
@@ -84,7 +84,7 @@ export default function GroupGate({ onSignOut }: { onSignOut: () => void }) {
         />
 
         <div className="mt-auto flex flex-col gap-1 pt-6">
-          {error !== null && <ErrorNote>{error}</ErrorNote>}
+          <Reveal gap={4}>{error !== null && <ErrorNote>{error}</ErrorNote>}</Reveal>
           <PrimaryButton type="submit" disabled={busy || !ready}>
             {mode === 'join' ? 'Entrar na disputa' : 'Criar grupo'}
           </PrimaryButton>

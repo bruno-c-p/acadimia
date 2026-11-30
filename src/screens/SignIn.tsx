@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
-import { ErrorNote, Field, PrimaryButton, Screen } from '../lib/ui'
+import { ErrorNote, Field, PrimaryButton, Reveal, Screen } from '../lib/ui'
 
 /** Nickname + passkey. A free nickname creates the account; a known one signs in. */
 export default function SignIn() {
@@ -51,7 +51,7 @@ export default function SignIn() {
           required
           disabled={pending}
         />
-        {error !== null && <ErrorNote>{error}</ErrorNote>}
+        <Reveal gap={20}>{error !== null && <ErrorNote>{error}</ErrorNote>}</Reveal>
         <PrimaryButton type="submit" disabled={pending || nickname.trim() === ''}>
           {pending ? 'Confirme no aparelho…' : 'Entrar com passkey'}
         </PrimaryButton>

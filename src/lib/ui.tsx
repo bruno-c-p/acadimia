@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
+import { useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
 
 /** Full-height phone column every screen sits in. */
 export function Screen({ children }: { children: ReactNode }) {
@@ -62,6 +62,29 @@ export function ErrorNote({ children }: { children: ReactNode }) {
     <p role="alert" className="m-0 text-center text-[13px] font-semibold text-warn">
       {children}
     </p>
+  )
+}
+
+/**
+ * Opens a row for a message instead of popping it in, and keeps showing the
+ * last message while the row closes. `gap` is the parent's flex gap in px,
+ * cancelled while closed so the layout matches having no row at all.
+ */
+export function Reveal({ children, gap = 0 }: { children: ReactNode; gap?: number }) {
+  const open = children !== null && children !== undefined && children !== false
+  // `opens` keys the body, so each opening mounts it fresh and an alert inside is announced again.
+  const [last, setLast] = useState({ open, children, opens: 0 })
+  if (open !== last.open || (open && children !== last.children)) {
+    setLast({ open, children: open ? children : last.children, opens: open && !last.open ? last.opens + 1 : last.opens })
+  }
+  return (
+    <div className="reveal" data-open={open} inert={!open} style={{ '--reveal-gap': `${gap}px` } as CSSProperties}>
+      <div>
+        <div key={last.opens} className="reveal-body" data-enter={last.opens > 0}>
+          {open ? children : last.children}
+        </div>
+      </div>
+    </div>
   )
 }
 
