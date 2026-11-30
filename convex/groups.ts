@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
-import { cleanName, getMembership, requireUser } from "./lib";
+import { cleanName, getMembership, requireAdmin, requireUser } from "./lib";
 
 // No 0/O or 1/I, so a code read out loud at the gym is unambiguous.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -33,7 +33,11 @@ export const create = mutation({
   },
 });
 
-/** Joins a group by invite code. Joining twice just updates the nickname. */
+/**
+ * Asks to join a group by invite code. The admin has to accept before the
+ * person becomes a member. Asking again, or asking when already a member,
+ * just updates the nickname.
+ */
 export const join = mutation({
   args: { code: v.string(), nickname: v.string() },
   handler: async (ctx, args) => {
@@ -47,10 +51,76 @@ export const join = mutation({
     const existing = await getMembership(ctx, group._id, userId);
     if (existing !== null) {
       await ctx.db.patch("members", existing._id, { nickname });
-    } else {
-      await ctx.db.insert("members", { groupId: group._id, userId, nickname });
+      return { groupId: group._id, pending: false };
     }
-    return { groupId: group._id };
+    const request = await ctx.db
+      .query("joinRequests")
+      .withIndex("by_group_user", (q) => q.eq("groupId", group._id).eq("userId", userId))
+      .unique();
+    if (request !== null) {
+      await ctx.db.patch("joinRequests", request._id, { nickname });
+    } else {
+      await ctx.db.insert("joinRequests", { groupId: group._id, userId, nickname });
+    }
+    return { groupId: group._id, pending: true };
+  },
+});
+
+/** The caller's requests still waiting for an admin. Empty when signed out. */
+export const waiting = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const requests = await ctx.db.query("joinRequests").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const waiting = [];
+    for (const request of requests) {
+      const group = await ctx.db.get("groups", request.groupId);
+      if (group !== null) waiting.push({ groupId: group._id, name: group.name });
+    }
+    return waiting;
+  },
+});
+
+/** Withdraws the caller's own request to join a group. */
+export const cancelRequest = mutation({
+  args: { groupId: v.id("groups") },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const request = await ctx.db
+      .query("joinRequests")
+      .withIndex("by_group_user", (q) => q.eq("groupId", args.groupId).eq("userId", userId))
+      .unique();
+    if (request !== null) await ctx.db.delete("joinRequests", request._id);
+    return null;
+  },
+});
+
+/** Admin: who is waiting to get into the group. Empty for everyone else. */
+export const requests = query({
+  args: { groupId: v.id("groups") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const group = await ctx.db.get("groups", args.groupId);
+    if (group === null || group.adminId !== userId) return [];
+    const rows = await ctx.db.query("joinRequests").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
+    return rows.map((row) => ({ requestId: row._id, nickname: row.nickname }));
+  },
+});
+
+/** Admin: lets the person in, or turns the request down. */
+export const answer = mutation({
+  args: { requestId: v.id("joinRequests"), accept: v.boolean() },
+  handler: async (ctx, args) => {
+    const request = await ctx.db.get("joinRequests", args.requestId);
+    if (request === null) throw new ConvexError("REQUEST_NOT_FOUND");
+    await requireAdmin(ctx, request.groupId);
+    if (args.accept && (await getMembership(ctx, request.groupId, request.userId)) === null) {
+      await ctx.db.insert("members", { groupId: request.groupId, userId: request.userId, nickname: request.nickname });
+    }
+    await ctx.db.delete("joinRequests", request._id);
+    return null;
   },
 });
 

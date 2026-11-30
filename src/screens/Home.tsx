@@ -20,11 +20,13 @@ type Props = {
   groupId: Id<'groups'>
   /** Every group the person is in; unknown while there is no answer from the server. */
   groups?: { groupId: Id<'groups'>; name: string }[]
+  /** Groups the person asked to join and the admin has not answered yet. */
+  waiting?: { groupId: Id<'groups'>; name: string }[]
   onSignOut: () => void
   connected: boolean
 }
 
-export default function Home({ groupId, groups, onSignOut, connected }: Props) {
+export default function Home({ groupId, groups, waiting, onSignOut, connected }: Props) {
   const route = useRoute()
   const date = todayKey()
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date } : 'skip')
@@ -35,6 +37,8 @@ export default function Home({ groupId, groups, onSignOut, connected }: Props) {
     return snapshot !== null && snapshot.groupId === groupId ? snapshot.day : undefined
   }, [groupId, date])
   const live = fresh === undefined ? saved : fresh
+  // Admin only: people waiting to be let in.
+  const requests = useQuery(api.groups.requests, connected && live?.isAdmin ? { groupId } : 'skip')
 
   useEffect(() => {
     if (fresh != null) saveSnapshot({ groupId, date, day: fresh })
@@ -72,7 +76,7 @@ export default function Home({ groupId, groups, onSignOut, connected }: Props) {
   if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} />
   if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
   if (route.name === 'admin' && day.isAdmin) return <Admin groupId={groupId} />
-  if (route.name === 'invite') return <Invite day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
+  if (route.name === 'invite') return <Invite day={day} groupId={groupId} groups={groups} waiting={waiting} requests={requests} onSignOut={onSignOut} />
   return (
     <>
       {fresh === undefined && !online && (
@@ -85,7 +89,7 @@ export default function Home({ groupId, groups, onSignOut, connected }: Props) {
           <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
         </div>
       )}
-      <Today day={day} date={date} waitingCount={waitingCount} />
+      <Today day={day} date={date} waitingCount={waitingCount} requestCount={requests?.length ?? 0} />
     </>
   )
 }

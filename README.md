@@ -39,6 +39,7 @@ npm test         # regras de pontuação e permissões do backend
 ## Estrutura
 
 - `convex/schema.ts`: grupos, membros, treinos, exercícios e séries.
+- Entrar em grupo: o código só faz o pedido; o admin aceita ou recusa na tela de convite.
 - `convex/groups.ts`, `workouts.ts`, `sets.ts`: funções do backend e permissões
   (só o admin monta treino; cada um só grava as próprias séries).
 - `convex/ranking.ts`: ranking por volume na semana e no geral.

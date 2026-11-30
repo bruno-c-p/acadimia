@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   NAME_REQUIRED: 'Preencha o nome.',
   NAME_TOO_LONG: 'Nome longo demais.',
   NOT_A_MEMBER: 'Você não está nesse grupo.',
+  REQUEST_NOT_FOUND: 'Esse pedido não existe mais.',
   NOT_ADMIN: 'Só o admin pode fazer isso.',
   NO_EXERCISES: 'Adicione pelo menos um exercício antes de publicar.',
   BAD_SETS: 'Número de séries inválido.',

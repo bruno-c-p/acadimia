@@ -30,6 +30,8 @@ async function setup() {
   const stranger = as(strangerId);
   const { groupId, code } = await admin.mutation(api.groups.create, { name: "Os Monstros", nickname: "Rafa" });
   await friend.mutation(api.groups.join, { code: code.toLowerCase(), nickname: "Duda" });
+  const [request] = await admin.query(api.groups.requests, { groupId });
+  await admin.mutation(api.groups.answer, { requestId: request.requestId, accept: true });
   return { t, admin, friend, stranger, groupId, code };
 }
 
@@ -49,6 +51,32 @@ test("joining twice only changes the nickname", async () => {
   const day = await friend.query(api.workouts.forDate, { groupId, date: DATE });
   expect(day?.members.map((member) => member.nickname).sort()).toEqual(["Dudinha", "Rafa"]);
   expect(await friend.query(api.groups.preview, { code: invite })).toEqual({ name: "Os Monstros", members: 2 });
+});
+
+test("the code only asks to join; the admin decides", async () => {
+  const { admin, friend, stranger, groupId, code: invite } = await setup();
+  expect(await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" })).toEqual({ groupId, pending: true });
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caião" }); // asking again keeps one request
+  expect(await stranger.query(api.workouts.forDate, { groupId, date: DATE })).toBeNull();
+  expect(await stranger.query(api.groups.waiting, {})).toEqual([{ groupId, name: "Os Monstros" }]);
+
+  expect(await friend.query(api.groups.requests, { groupId })).toEqual([]);
+  const pending = await admin.query(api.groups.requests, { groupId });
+  expect(pending.map((request) => request.nickname)).toEqual(["Caião"]);
+  expect(await code(friend.mutation(api.groups.answer, { requestId: pending[0].requestId, accept: true }))).toBe("NOT_ADMIN");
+
+  await admin.mutation(api.groups.answer, { requestId: pending[0].requestId, accept: false });
+  expect(await stranger.query(api.groups.waiting, {})).toEqual([]);
+  expect(await stranger.query(api.groups.mine, {})).toEqual([]);
+
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" });
+  const [again] = await admin.query(api.groups.requests, { groupId });
+  await admin.mutation(api.groups.answer, { requestId: again.requestId, accept: true });
+  expect((await stranger.query(api.workouts.forDate, { groupId, date: DATE }))?.members).toHaveLength(3);
+
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Tito" });
+  await stranger.mutation(api.groups.cancelRequest, { groupId }); // already in: nothing to cancel, nickname changed
+  expect(await admin.query(api.groups.requests, { groupId })).toEqual([]);
 });
 
 test("only the admin builds and publishes the workout", async () => {

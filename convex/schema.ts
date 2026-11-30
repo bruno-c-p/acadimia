@@ -21,6 +21,16 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_group_user", ["groupId", "userId"]),
 
+  // Someone typed the group's code and is waiting for the admin to let them in.
+  joinRequests: defineTable({
+    groupId: v.id("groups"),
+    userId: v.id("users"),
+    nickname: v.string(),
+  })
+    .index("by_group", ["groupId"])
+    .index("by_user", ["userId"])
+    .index("by_group_user", ["groupId", "userId"]),
+
   // One workout per group per day. `date` is YYYY-MM-DD in the group's local time.
   workouts: defineTable({
     groupId: v.id("groups"),
