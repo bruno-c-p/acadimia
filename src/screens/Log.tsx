@@ -108,7 +108,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="kg"
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event.target.value)}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.kg === null ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none transition-[border-color] duration-160 ease-[ease] focus:border-lime ${set.kg === null ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
               <input
@@ -118,7 +118,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="reps"
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event.target.value)}
-                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none transition-[border-color] duration-160 ease-[ease] focus:border-lime ${set.reps === null ? 'border-warn' : 'border-line'}`}
               />
               <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : 'text-warn'}`}>
                 {done ? formatKg(set.kg! * set.reps!) : 'falta'}
