@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, weekRange } from '../lib/date'
@@ -33,6 +33,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
   // Podium order on screen: 2nd, 1st, 3rd.
   const steps = podium.length === 3 ? [podium[1], podium[0], podium[2]] : []
   const heights = ['h-[100px]', 'h-[140px]', 'h-[76px]']
+  const delays = ['60ms', '120ms', '0ms'] // rise 3rd, then 2nd, then 1st
 
   return (
     <TabScreen current="ranking" isAdmin={day.isAdmin}>
@@ -60,14 +61,14 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
       ) : (
         <>
           {steps.length === 3 && (
-            <div className="mt-[22px] grid grid-cols-3 items-end gap-2.5 border-b border-line">
+            <div key={period} className="mt-[22px] grid grid-cols-3 items-end gap-2.5 border-b border-line">
               {steps.map((member, at) => (
-                <div key={member.userId} className="flex flex-col items-center gap-2">
+                <div key={member.userId} className="podium-step flex flex-col items-center gap-2" style={{ '--delay': delays[at] } as CSSProperties}>
                   <div className={`flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 font-display text-lg font-bold ${member.isMe ? 'border-2 border-lime' : ''}`}>
                     {initials(member.nickname)}
                   </div>
                   <span className="max-w-full truncate text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
-                  <div className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${heights[at]} ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
+                  <div className={`podium-bar flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${heights[at]} ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
                     <span className={`font-display leading-none font-bold ${at === 1 ? 'text-5xl' : 'text-4xl'}`}>{member.position}º</span>
                     <span className={`text-[13px] ${at === 1 ? 'font-semibold' : 'text-muted'}`}>{formatKg(member.volume)} kg</span>
                   </div>

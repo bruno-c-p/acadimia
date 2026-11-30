@@ -87,6 +87,14 @@ a {
       border-color 160ms ease;
   }
 
+  /* Podium: bars rise from the floor, 3rd then 2nd then 1st (--delay per step). */
+  .podium-step > * {
+    animation: fade-up 240ms ease-out var(--delay) both;
+  }
+  .podium-step > .podium-bar {
+    animation: podium-rise 340ms var(--ease-out) var(--delay) both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pressable:active:not(:disabled) {
       transform: none;
@@ -94,5 +102,31 @@ a {
     .segmented-pill {
       transition: none;
     }
+    .podium-step > * {
+      animation-name: fade-in;
+    }
+    .podium-step > .podium-bar {
+      animation: none;
+    }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes podium-rise {
+  from {
+    clip-path: inset(100% 0 0 0 round 14px 14px 0 0);
+  }
+  to {
+    clip-path: inset(0 round 14px 14px 0 0);
   }
 }
