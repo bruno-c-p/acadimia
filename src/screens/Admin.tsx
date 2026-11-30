@@ -20,6 +20,8 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const [sets, setSets] = useState(3)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Only rows the admin adds animate in, not the ones a day loads with.
+  const [animateRows, setAnimateRows] = useState(false)
 
   async function run(action: () => Promise<unknown>) {
     setError(null)
@@ -35,6 +37,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
 
   function add(event: FormEvent) {
     event.preventDefault()
+    setAnimateRows(true)
     void run(async () => {
       await addExercise({ groupId, date, name, sets })
       setName('')
@@ -64,7 +67,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           ),
         }))}
         value={date}
-        onChange={(key) => { setDate(key); setError(null) }}
+        onChange={(key) => { setDate(key); setError(null); setAnimateRows(false) }}
         gap={6}
         className="mt-4"
         pillClassName="rounded-xl bg-chalk"
@@ -83,7 +86,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
       ) : exercises.length === 0 ? (
         <p className="m-0 rounded-[14px] bg-surface px-4 py-3.5 text-sm text-muted">Nenhum exercício neste dia ainda. Adicione o primeiro abaixo.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <ul data-animate={animateRows} className="enter-rows m-0 flex list-none flex-col gap-2 p-0">
           {exercises.map((exercise) => (
             <li key={exercise.exerciseId} className="flex h-[60px] items-center gap-3 rounded-[14px] bg-surface pr-1 pl-4">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">

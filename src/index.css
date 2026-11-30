@@ -151,6 +151,19 @@ a {
     }
   }
 
+  /* Rows added after the list first shows rise into place. */
+  .enter-rows[data-animate='true'] > li {
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 220ms var(--ease-out);
+  }
+  @starting-style {
+    .enter-rows[data-animate='true'] > li {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pressable:active:not(:disabled) {
       transform: none;
@@ -173,6 +186,9 @@ a {
     }
     .reveal .reveal-body {
       transform: none;
+      transition-property: opacity;
+    }
+    .enter-rows[data-animate='true'] > li {
       transition-property: opacity;
     }
   }
