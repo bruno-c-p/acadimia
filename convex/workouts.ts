@@ -38,24 +38,20 @@ export const forDate = query({
     const memberRows = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     const members = memberRows.map((row) => ({ userId: row.userId, nickname: row.nickname, isMe: row.userId === userId }));
 
-    const workout = await findWorkout(ctx, args.groupId, args.date);
-    if (workout === null || (workout.status === "draft" && !isAdmin)) {
-      return { group: { name: group.name, code: group.code }, isAdmin, members, workout: null, exercises: [], entries: [] };
-    }
+    // Members never see a draft; for them it is the same as no workout yet.
+    const found = await findWorkout(ctx, args.groupId, args.date);
+    const workout = found !== null && (found.status === "published" || isAdmin) ? found : null;
 
-    const exercises = (await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect())
-      .sort((a, b) => a.order - b.order)
-      .map((e) => ({ exerciseId: e._id, name: e.name, sets: e.sets }));
-    const entries = (await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect())
-      .map((s) => ({ exerciseId: s.exerciseId, userId: s.userId, setIndex: s.setIndex, kg: s.kg, reps: s.reps }));
+    const exerciseRows = workout === null ? [] : await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
+    const entryRows = workout === null ? [] : await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
 
     return {
       group: { name: group.name, code: group.code },
       isAdmin,
       members,
-      workout: { workoutId: workout._id, date: workout.date, status: workout.status },
-      exercises,
-      entries,
+      workout: workout === null ? null : { workoutId: workout._id, date: workout.date, status: workout.status },
+      exercises: exerciseRows.sort((a, b) => a.order - b.order).map((e) => ({ exerciseId: e._id, name: e.name, sets: e.sets })),
+      entries: entryRows.map((s) => ({ exerciseId: s.exerciseId, userId: s.userId, setIndex: s.setIndex, kg: s.kg, reps: s.reps })),
     };
   },
 });

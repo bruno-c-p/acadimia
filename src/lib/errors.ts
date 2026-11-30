@@ -19,6 +19,13 @@ const MESSAGES: Record<string, string> = {
   NAME_TOO_LONG: 'Nome longo demais.',
   NOT_A_MEMBER: 'Você não está nesse grupo.',
   NOT_ADMIN: 'Só o admin pode fazer isso.',
+  NO_EXERCISES: 'Adicione pelo menos um exercício antes de publicar.',
+  BAD_SETS: 'Número de séries inválido.',
+  EXERCISE_NOT_FOUND: 'Esse exercício foi removido do treino.',
+  WORKOUT_NOT_PUBLISHED: 'O treino ainda não foi publicado.',
+  ALL_SETS_REQUIRED: 'Faltou preencher alguma série.',
+  BAD_KG: 'Carga inválida.',
+  BAD_REPS: 'Repetições inválidas.',
 }
 
 const FALLBACK = 'Algo deu errado. Tente de novo.'

@@ -1,74 +1,132 @@
-import { useQuery } from 'convex/react'
-import { api } from '../../convex/_generated/api'
-import type { Id } from '../../convex/_generated/dataModel'
-import { formatKg, todayKey } from '../lib/date'
-import { Eyebrow, Screen, TextButton, Title } from '../lib/ui'
+import { formatKg, shortDate } from '../lib/date'
+import { dayStandings, exerciseStandings, mySets, type Day } from '../lib/score'
+import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
 
-type Group = { groupId: Id<'groups'>; name: string; code: string; nickname: string; isAdmin: boolean }
-
-/**
- * The day's workout with the live volume ranking (kg x reps, all sets, all
- * exercises). Read-only for now: logging sets, the full ranking and the
- * admin's workout builder are the next screens to build.
- */
-export default function Today({ group, onSignOut }: { group: Group; onSignOut: () => void }) {
-  const day = useQuery(api.workouts.forDate, { groupId: group.groupId, date: todayKey() })
-
-  const totals = new Map<string, number>()
-  for (const entry of day?.entries ?? []) {
-    totals.set(entry.userId, (totals.get(entry.userId) ?? 0) + entry.kg * entry.reps)
-  }
-  const ranking = (day?.members ?? [])
-    .map((member) => ({ ...member, volume: totals.get(member.userId) ?? 0 }))
-    .sort((a, b) => b.volume - a.volume)
+/** The day's workout: where you stand and, per exercise, your volume against the leader's. */
+export default function Today({ day, date, waitingCount }: { day: Day; date: string; waitingCount: number }) {
+  const standings = dayStandings(day)
+  const me = standings.find((member) => member.isMe)
+  const leader = standings[0]
+  const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
+  const left = day.exercises.length - done
+  const trained = standings.filter((member) => member.volume > 0).length
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-0.5">
-        <Eyebrow>
-          {group.name} · código {group.code}
-        </Eyebrow>
-        <Title>Treino do dia</Title>
+    <TabScreen current="today" isAdmin={day.isAdmin}>
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Eyebrow>
+            {shortDate(date)} · {day.group.name}
+          </Eyebrow>
+          <Title>Treino do dia</Title>
+        </div>
+        <a
+          href="#/convidar"
+          aria-label="Convidar amigos"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6" />
+          </svg>
+        </a>
       </div>
 
-      {day === undefined || day === null ? (
-        <p className="mt-6 text-sm text-muted">Carregando…</p>
-      ) : day.workout === null ? (
-        <p className="mt-6 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">
-          {group.isAdmin
-            ? 'Você ainda não publicou o treino de hoje.'
-            : 'O admin ainda não publicou o treino de hoje.'}
+      {day.workout === null ? (
+        <p className="mt-5 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">
+          {day.isAdmin ? (
+            <>
+              Você ainda não publicou o treino de hoje. <a href="#/montar" className="font-semibold text-lime">Montar agora</a>
+            </>
+          ) : (
+            'O admin ainda não publicou o treino de hoje.'
+          )}
         </p>
       ) : (
-        <ul className="mt-6 flex list-none flex-col gap-2.5 p-0">
-          {day.exercises.map((exercise) => (
-            <li key={exercise.exerciseId} className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3.5">
-              <span className="text-base font-semibold">{exercise.name}</span>
-              <span className="text-xs text-muted">{exercise.sets} séries</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          {day.workout.status === 'draft' && (
+            <p className="mt-4 mb-0 rounded-xl bg-surface px-4 py-3 text-[13px] text-warn">
+              Rascunho: só você vê este treino até publicar na aba Montar.
+            </p>
+          )}
+
+          <div className="mt-[18px] flex items-center gap-4 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+            <div className="font-display text-[64px] leading-[0.9] font-bold">{me?.position != null ? `${me.position}º` : '–'}</div>
+            <div className="flex flex-1 flex-col gap-1">
+              <span className="font-display text-[26px] leading-none font-bold">
+                {me?.position != null ? `${formatKg(me.volume)} kg de volume` : 'Nada registrado ainda'}
+              </span>
+              <span className="text-[13px] leading-[1.35]">
+                {leader.volume <= 0
+                  ? 'Ninguém registrou ainda. Abra o placar.'
+                  : leader.isMe
+                    ? 'Você lidera o dia.'
+                    : `${leader.nickname} lidera com ${formatKg(leader.volume)} kg.`}{' '}
+                {left > 0 ? `${left === 1 ? 'Falta 1 exercício' : `Faltam ${left} exercícios`} pra você.` : 'Você fechou o treino.'}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
+            <SectionLabel>
+              {day.exercises.length} {day.exercises.length === 1 ? 'exercício' : 'exercícios'} · {done} {done === 1 ? 'feito' : 'feitos'}
+            </SectionLabel>
+            <span className="text-xs text-muted">volume = carga × reps</span>
+          </div>
+
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {day.exercises.map((exercise) => {
+              const sets = mySets(day, exercise.exerciseId)
+              const ranking = exerciseStandings(day, exercise.exerciseId)
+              const mine = ranking.find((member) => member.isMe)
+              const top = ranking[0]
+              const rival = top.isMe ? ranking[1] : top
+              const rivalText = rival !== undefined && rival.volume > 0 ? `${rival.nickname} ${formatKg(rival.volume)} kg` : 'ninguém ainda'
+              const sameSets = sets.every((set) => set.kg === sets[0]?.kg && set.reps === sets[0]?.reps)
+
+              if (sets.length === 0) {
+                return (
+                  <li key={exercise.exerciseId} className="flex items-center gap-3.5 rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-strong font-display text-[22px] font-bold text-muted">–</div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                      <span className="text-base font-semibold">{exercise.name}</span>
+                      <span className="text-xs text-muted">
+                        {exercise.sets} séries · {rivalText}
+                      </span>
+                    </div>
+                    <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
+                      Registrar
+                    </a>
+                  </li>
+                )
+              }
+              return (
+                <li key={exercise.exerciseId}>
+                  <a href={`#/registrar/${exercise.exerciseId}`} className="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-[22px] font-bold ${mine?.position === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
+                      {mine?.position}º
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                      <span className="text-base font-semibold">{exercise.name}</span>
+                      <span className="text-xs text-muted">
+                        {sets.length} séries{sameSets ? ` · ${formatKg(sets[0].kg)} kg × ${sets[0].reps}` : ''} · editar
+                      </span>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5">
+                      <span className="font-display text-[28px] leading-none font-bold">{formatKg(mine?.volume ?? 0)} kg</span>
+                      <span className={`text-xs ${mine?.position === 1 ? 'text-muted' : 'text-warn'}`}>{rivalText}</span>
+                    </div>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+
+          <p className="mt-4 mb-0 text-[13px] text-muted">
+            {trained} de {standings.length} já {trained === 1 ? 'treinou' : 'treinaram'} hoje.
+            {waitingCount > 0 && <span className="text-warn"> Suas séries estão salvas no celular e sobem quando o sinal voltar.</span>}
+          </p>
+        </>
       )}
-
-      <h2 className="mt-7 mb-2 text-xs font-semibold tracking-[0.08em] text-muted uppercase">Placar de hoje</h2>
-      <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {ranking.map((member, index) => (
-          <li
-            key={member.userId}
-            className={`flex h-12 items-center gap-3 rounded-xl px-3.5 ${member.isMe ? 'bg-lime text-ink' : 'bg-surface'}`}
-          >
-            <span className="w-7 font-display text-xl font-bold">{index + 1}º</span>
-            <span className="flex-1 text-[15px] font-semibold">{member.nickname}</span>
-            <span className="font-display text-[22px] font-bold">{formatKg(member.volume)} kg</span>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-auto pt-6">
-        <TextButton type="button" onClick={onSignOut} className="text-muted">
-          Sair desta conta
-        </TextButton>
-      </div>
-    </Screen>
+    </TabScreen>
   )
 }

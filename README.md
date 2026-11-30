@@ -40,12 +40,16 @@ npm run dev      # app em http://localhost:5173
 - `convex/schema.ts`: grupos, membros, treinos, exercícios e séries.
 - `convex/groups.ts`, `workouts.ts`, `sets.ts`: funções do backend e permissões
   (só o admin monta treino; cada um só grava as próprias séries).
-- `src/screens/`: telas. Prontas: entrar, criar/entrar em grupo e treino do
-  dia com placar ao vivo (somente leitura).
+- `convex/ranking.ts`: ranking por volume na semana e no geral.
+- `src/screens/`: entrar, criar/entrar em grupo, treino do dia, registrar
+  séries, ranking, montar treino (admin) e convidar.
+- `src/lib/outbox.ts`: fila offline. A série é gravada no celular na hora e
+  enviada quando houver sinal; reenviar a mesma série não duplica nada.
 
-## Falta fazer
+## Limitações conhecidas
 
-- Tela de registrar séries, ranking completo e tela do admin de montar treino
-  (o backend dessas três já existe).
-- Fila offline para salvar séries sem sinal.
-- Tela de convidar amigos.
+- Abrir o app do zero sem sinal mostra "Carregando" até a conexão voltar: a
+  fila offline cobre perder o sinal com o app já aberto (e guarda as séries
+  mesmo se o app for fechado), mas não o carregamento inicial.
+- Cada pessoa participa de um grupo só.
+- O "dia" do treino é a data do celular de cada um.

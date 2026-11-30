@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import { messageFor } from '../lib/errors'
 import { recallNickname } from '../lib/nickname'
+import { navigate } from '../lib/router'
 import { ErrorNote, Eyebrow, Field, PrimaryButton, Screen, TextButton, Title } from '../lib/ui'
 
 /** Signed in but in no group yet: join one by code, or create one and become its admin. */
@@ -10,7 +11,8 @@ export default function GroupGate({ onSignOut }: { onSignOut: () => void }) {
   const [mode, setMode] = useState<'join' | 'create'>('join')
   const join = useMutation(api.groups.join)
   const create = useMutation(api.groups.create)
-  const [code, setCode] = useState('')
+  // An invite link carries the code as ?codigo=XXXXXX.
+  const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get('codigo') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
   const [groupName, setGroupName] = useState('')
   const [nickname, setNickname] = useState(recallNickname)
   const [busy, setBusy] = useState(false)
@@ -22,7 +24,10 @@ export default function GroupGate({ onSignOut }: { onSignOut: () => void }) {
     setBusy(true)
     try {
       if (mode === 'join') await join({ code, nickname })
-      else await create({ name: groupName, nickname })
+      else {
+        await create({ name: groupName, nickname })
+        navigate('#/convidar')
+      }
     } catch (caught) {
       setError(messageFor(caught))
     } finally {

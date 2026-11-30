@@ -64,3 +64,62 @@ export function ErrorNote({ children }: { children: ReactNode }) {
     </p>
   )
 }
+
+const TAB_ICONS = {
+  today: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
+  ranking: 'M4 20V11h5v9M9 20V5h6v15M15 20v-6h5v6M3 20h18',
+  admin: 'M5 5h14v15H5zM9 3v4M15 3v4M9 12h6M9 16h4',
+}
+
+/** Bottom navigation. The "Montar" tab only exists for the group's admin. */
+export function TabBar({ current, isAdmin }: { current: 'today' | 'ranking' | 'admin'; isAdmin: boolean }) {
+  const tabs = [
+    { id: 'today' as const, href: '#/', label: 'Hoje' },
+    { id: 'ranking' as const, href: '#/ranking', label: 'Ranking' },
+    ...(isAdmin ? [{ id: 'admin' as const, href: '#/montar', label: 'Montar' }] : []),
+  ]
+  return (
+    <nav
+      aria-label="Principal"
+      className="sticky bottom-0 -mx-5 mt-auto grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+    >
+      {tabs.map((tab) => (
+        <a
+          key={tab.id}
+          href={tab.href}
+          aria-current={tab.id === current ? 'page' : undefined}
+          className={`flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
+        >
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d={TAB_ICONS[tab.id]} />
+          </svg>
+          {tab.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+/** Screen with the tab bar pinned to the bottom. */
+export function TabScreen({ current, isAdmin, children }: { current: 'today' | 'ranking' | 'admin'; isAdmin: boolean; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))]">
+      <div className="pb-6">{children}</div>
+      <TabBar current={current} isAdmin={isAdmin} />
+    </div>
+  )
+}
+
+export function BackLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a href={href} aria-label={label} className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </a>
+  )
+}
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return <h2 className="m-0 text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</h2>
+}

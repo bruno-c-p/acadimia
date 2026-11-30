@@ -4,7 +4,7 @@ import { api } from '../convex/_generated/api'
 import { Screen } from './lib/ui'
 import GroupGate from './screens/GroupGate'
 import SignIn from './screens/SignIn'
-import Today from './screens/Today'
+import Home from './screens/Home'
 
 export default function App() {
   const { isLoading, isAuthenticated } = useConvexAuth()
@@ -18,7 +18,7 @@ export default function App() {
   const onSignOut = () => void signOut()
   // One group per person for now: the first one they joined.
   if (groups.length === 0) return <GroupGate onSignOut={onSignOut} />
-  return <Today group={groups[0]} onSignOut={onSignOut} />
+  return <Home groupId={groups[0].groupId} onSignOut={onSignOut} />
 }
 
 function Loading() {
