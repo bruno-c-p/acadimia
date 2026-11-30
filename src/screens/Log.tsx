@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatKg } from '../lib/date'
+import { useFlip } from '../lib/motion'
 import { saveSets } from '../lib/outbox'
 import { navigate } from '../lib/router'
 import { exerciseStandings, mySets, rank, sumVolumes, type Day } from '../lib/score'
@@ -21,6 +22,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       reps: saved[i] === undefined ? '' : String(saved[i].reps),
     }))
   })
+  const boardRef = useFlip<HTMLOListElement>()
 
   if (exercise === undefined) {
     return (
@@ -131,9 +133,9 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       <div className="mt-[18px] mb-2">
         <SectionLabel>Placar ao vivo · {exercise.name}</SectionLabel>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-1 p-0">
+      <ol ref={boardRef} className="m-0 flex list-none flex-col gap-1 p-0">
         {board.map((member, at) => (
-          <li key={member.userId} className={`flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${member.isMe ? 'bg-lime text-ink' : 'bg-surface'}`}>
+          <li key={member.userId} data-key={member.userId} className={`flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${member.isMe ? 'bg-lime text-ink' : 'bg-surface'}`}>
             <span className="w-7 font-display text-lg font-bold">{member.position ?? at + 1}º</span>
             <span className="flex-1 text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
             <span className="font-display text-xl font-bold">{formatKg(member.volume)} kg</span>
