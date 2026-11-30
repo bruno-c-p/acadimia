@@ -1,0 +1,40 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import 'tailwindcss';
+
+/* "Placar" look: near-black ground, chalk text, lime for you/leading,
+   orange for behind/missing. Condensed display type for numbers and titles. */
+@theme {
+  --color-ink: #0f100d;
+  --color-surface: #1a1c17;
+  --color-surface-2: #24271f;
+  --color-line: #2f3329;
+  --color-line-strong: #4a4f40;
+  --color-chalk: #f3f1e7;
+  --color-muted: #a3a698;
+  --color-lime: #c6f135;
+  --color-warn: #ff9a62;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Inter', sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-chalk);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+input::placeholder {
+  color: #8b8e80;
+}
