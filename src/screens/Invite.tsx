@@ -1,4 +1,6 @@
+import { useMutation } from 'convex/react'
 import { useState } from 'react'
+import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { selectGroup } from '../lib/group'
 import { navigate } from '../lib/router'
@@ -10,10 +12,15 @@ type Props = {
   day: Day
   groupId: Id<'groups'>
   groups?: { groupId: Id<'groups'>; name: string }[]
+  waiting?: { groupId: Id<'groups'>; name: string }[]
+  /** Admin only: people asking to get in. */
+  requests?: { requestId: Id<'joinRequests'>; nickname: string }[]
   onSignOut: () => void
 }
 
-export default function Invite({ day, groupId, groups, onSignOut }: Props) {
+export default function Invite({ day, groupId, groups, waiting = [], requests = [], onSignOut }: Props) {
+  const answer = useMutation(api.groups.answer)
+  const cancelRequest = useMutation(api.groups.cancelRequest)
   const [copied, setCopied] = useState(false)
   const link = `${window.location.origin}/?codigo=${day.group.code}`
   const canShare = typeof navigator.share === 'function'
@@ -48,7 +55,7 @@ export default function Invite({ day, groupId, groups, onSignOut }: Props) {
       <div className="mt-1 flex flex-col gap-1.5">
         <Eyebrow>{justCreated ? `Passo 2 de 2 · ${day.group.name} criado` : day.group.name}</Eyebrow>
         <Title>Chame a galera</Title>
-        <p className="m-0 text-[15px] leading-[1.45] text-muted">Mande o código ou o link. Quem entrar já aparece no placar.</p>
+        <p className="m-0 text-[15px] leading-[1.45] text-muted">Mande o código ou o link. Quem usar pede pra entrar, e o admin aceita.</p>
       </div>
 
       <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
@@ -70,6 +77,29 @@ export default function Invite({ day, groupId, groups, onSignOut }: Props) {
           </svg>
           Compartilhar link de convite
         </button>
+      )}
+
+      {requests.length > 0 && (
+        <>
+          <div className="mt-[26px] mb-2.5">
+            <SectionLabel>
+              Pedindo pra entrar · {requests.length} {requests.length === 1 ? 'pessoa' : 'pessoas'}
+            </SectionLabel>
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {requests.map((request) => (
+              <li key={request.requestId} className="flex h-14 items-center gap-2 rounded-xl border border-warn pr-1.5 pl-3.5">
+                <span className="flex-1 truncate text-[15px] font-semibold">{request.nickname}</span>
+                <button type="button" aria-label={`Recusar ${request.nickname}`} onClick={() => void answer({ requestId: request.requestId, accept: false })} className="h-11 px-3 text-[13px] font-semibold text-muted">
+                  Recusar
+                </button>
+                <button type="button" aria-label={`Aceitar ${request.nickname}`} onClick={() => void answer({ requestId: request.requestId, accept: true })} className="h-11 rounded-[10px] bg-lime px-4 text-sm font-semibold text-ink">
+                  Aceitar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <div className="mt-[26px] mb-2.5">
@@ -111,6 +141,17 @@ export default function Invite({ day, groupId, groups, onSignOut }: Props) {
                 >
                   <span className="flex-1 truncate">{group.name}</span>
                   {group.groupId === groupId && <span className="rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime">Aberto</span>}
+                </button>
+              </li>
+            ))}
+            {waiting.map((group) => (
+              <li key={group.groupId} className="flex h-14 items-center gap-3 rounded-xl border border-dashed border-line-strong pr-1 pl-3.5">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-semibold">{group.name}</span>
+                  <span className="text-xs text-warn">falta o admin aceitar</span>
+                </span>
+                <button type="button" onClick={() => void cancelRequest({ groupId: group.groupId })} className="h-11 px-3 text-[13px] font-semibold text-muted">
+                  Cancelar
                 </button>
               </li>
             ))}

@@ -10,7 +10,7 @@ import { BackLink, ErrorNote, Eyebrow, Field, PrimaryButton, Screen, TextButton,
 const ADMIN_FACTS = [
   'Só você monta e publica o treino de cada dia.',
   'Você também treina e entra no ranking como todo mundo.',
-  'Quem tiver o código do grupo entra direto.',
+  'Quem tiver o código pede pra entrar, e você aceita ou recusa.',
 ]
 
 // Already opened from the home screen: no need to suggest installing.
@@ -38,9 +38,10 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
     setBusy(true)
     try {
       if (mode === 'join') {
-        const { groupId } = await join({ code, nickname })
-        selectGroup(groupId)
-        navigate('#/')
+        const { groupId, pending } = await join({ code, nickname })
+        // Not in yet: the admin has to accept. The waiting state shows on the next screen.
+        if (!pending) selectGroup(groupId)
+        navigate(pending && extra ? '#/convidar' : '#/')
       } else {
         const { groupId } = await create({ name: groupName, nickname })
         selectGroup(groupId)
@@ -83,7 +84,7 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
         <Title>{mode === 'join' ? 'Entrar no grupo' : 'Criar grupo'}</Title>
         <p className="m-0 text-[15px] leading-[1.45] text-muted">
           {mode === 'join'
-            ? 'Peça o código de 6 letras pra quem criou o grupo.'
+            ? 'Peça o código de 6 letras pra quem criou o grupo. O admin aceita seu pedido.'
             : 'Dê um nome pra disputa. O código de convite aparece no próximo passo.'}
         </p>
       </div>
@@ -154,7 +155,7 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
           )}
           {error !== null && <ErrorNote>{error}</ErrorNote>}
           <PrimaryButton type="submit" disabled={busy || !ready}>
-            {mode === 'join' ? 'Entrar na disputa' : 'Criar grupo'}
+            {mode === 'join' ? 'Pedir pra entrar' : 'Criar grupo'}
           </PrimaryButton>
           {mode === 'join' && (
             <TextButton type="button" onClick={() => { setMode('create'); setError(null) }}>
