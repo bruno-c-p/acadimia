@@ -54,6 +54,22 @@ export const join = mutation({
   },
 });
 
+/**
+ * What the join screen shows under the code field before joining: the group's
+ * name and how many people are in. Null when the code matches nothing.
+ */
+export const preview = query({
+  args: { code: v.string() },
+  handler: async (ctx, args) => {
+    if ((await getAuthUserId(ctx)) === null) return null;
+    const code = args.code.trim().toUpperCase();
+    const group = await ctx.db.query("groups").withIndex("by_code", (q) => q.eq("code", code)).unique();
+    if (group === null) return null;
+    const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", group._id)).collect();
+    return { name: group.name, members: members.length };
+  },
+});
+
 /** Groups the caller belongs to. Empty when signed out. */
 export const mine = query({
   args: {},
