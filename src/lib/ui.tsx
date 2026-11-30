@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 
 /** Full-height phone column every screen sits in. */
 export function Screen({ children }: { children: ReactNode }) {
@@ -122,4 +122,40 @@ export function BackLink({ href, label }: { href: string; label: string }) {
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <h2 className="m-0 text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</h2>
+}
+
+/** A row of toggle buttons with one pill that slides to the selected option. */
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  gap,
+  pad = 0,
+  className = '',
+  pillClassName,
+  optionClassName,
+}: {
+  label: string
+  options: { value: T; label: ReactNode }[]
+  value: T
+  onChange: (value: T) => void
+  gap: number
+  pad?: number
+  className?: string
+  pillClassName: string
+  optionClassName: (selected: boolean) => string
+}) {
+  const index = options.findIndex((option) => option.value === value)
+  const style = { '--count': options.length, '--index': index, '--gap': `${gap}px`, '--pad': `${pad}px` } as CSSProperties
+  return (
+    <div role="group" aria-label={label} className={`segmented ${className}`} style={style}>
+      <span aria-hidden="true" className={`segmented-pill ${pillClassName}`} />
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={optionClassName(option.value === value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
 }

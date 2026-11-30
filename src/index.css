@@ -64,9 +64,35 @@ a {
     transform: scale(0.97);
   }
 
+  /* Segmented picker: one pill slides under the options. */
+  .segmented {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--count), 1fr);
+    gap: var(--gap);
+    padding: var(--pad);
+  }
+  .segmented-pill {
+    position: absolute;
+    inset-block: var(--pad);
+    left: var(--pad);
+    width: calc((100% - 2 * var(--pad) - (var(--count) - 1) * var(--gap)) / var(--count));
+    transform: translateX(calc(var(--index) * (100% + var(--gap))));
+    transition: transform 240ms var(--ease-in-out);
+  }
+  .segmented > button {
+    position: relative;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pressable:active:not(:disabled) {
       transform: none;
+    }
+    .segmented-pill {
+      transition: none;
     }
   }
 }

@@ -4,13 +4,13 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, weekRange } from '../lib/date'
 import { dayStandings, rank, type Day, type Standing } from '../lib/score'
-import { Eyebrow, TabScreen, Title } from '../lib/ui'
+import { Eyebrow, Segmented, TabScreen, Title } from '../lib/ui'
 
 type Period = 'today' | 'week' | 'all'
-const PERIODS: { id: Period; label: string }[] = [
-  { id: 'today', label: 'Hoje' },
-  { id: 'week', label: 'Semana' },
-  { id: 'all', label: 'Geral' },
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'today', label: 'Hoje' },
+  { value: 'week', label: 'Semana' },
+  { value: 'all', label: 'Geral' },
 ]
 
 function initials(name: string): string {
@@ -43,19 +43,17 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
         <Title>Ranking</Title>
       </div>
 
-      <div role="group" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
-        {PERIODS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={period === item.id}
-            onClick={() => setPeriod(item.id)}
-            className={`h-11 rounded-[10px] text-sm font-semibold ${period === item.id ? 'bg-chalk text-ink' : 'text-muted'}`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Período"
+        options={PERIODS}
+        value={period}
+        onChange={setPeriod}
+        gap={4}
+        pad={4}
+        className="mt-4 rounded-[14px] bg-surface"
+        pillClassName="rounded-[10px] bg-chalk"
+        optionClassName={(selected) => `h-11 rounded-[10px] text-sm font-semibold ${selected ? 'text-ink' : 'text-muted'}`}
+      />
 
       {standings === undefined ? (
         <p className="mt-6 text-sm text-muted">Carregando…</p>

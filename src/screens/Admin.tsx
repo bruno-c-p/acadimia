@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { longDate, upcomingDays } from '../lib/date'
 import { messageFor } from '../lib/errors'
-import { ErrorNote, Eyebrow, PrimaryButton, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { ErrorNote, Eyebrow, PrimaryButton, Segmented, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
 
@@ -52,20 +52,24 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
         <Title>Montar treino</Title>
       </div>
 
-      <div role="group" aria-label="Dia do treino" className="mt-4 grid grid-cols-5 gap-1.5">
-        {days.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={date === item.key}
-            onClick={() => { setDate(item.key); setError(null) }}
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : 'border border-dashed border-line-strong text-muted'}`}
-          >
-            <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
-            <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Dia do treino"
+        options={days.map((item) => ({
+          value: item.key,
+          label: (
+            <>
+              <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
+              <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
+            </>
+          ),
+        }))}
+        value={date}
+        onChange={(key) => { setDate(key); setError(null) }}
+        gap={6}
+        className="mt-4"
+        pillClassName="rounded-xl bg-chalk"
+        optionClassName={(selected) => `flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed ${selected ? 'border-transparent text-ink' : 'border-line-strong text-muted'}`}
+      />
 
       <div className="mt-5 mb-2.5">
         <SectionLabel>
@@ -119,19 +123,15 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           autoComplete="off"
           className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
-        <div role="group" aria-label="Número de séries" className="grid grid-cols-4 gap-1.5">
-          {SET_CHOICES.map((count) => (
-            <button
-              key={count}
-              type="button"
-              aria-pressed={sets === count}
-              onClick={() => setSets(count)}
-              className={`h-11 rounded-[10px] text-[13px] font-semibold ${sets === count ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
-            >
-              {count} séries
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Número de séries"
+          options={SET_CHOICES.map((count) => ({ value: count, label: `${count} séries` }))}
+          value={sets}
+          onChange={setSets}
+          gap={6}
+          pillClassName="rounded-[10px] bg-lime"
+          optionClassName={(selected) => `h-11 rounded-[10px] border text-[13px] font-semibold ${selected ? 'border-transparent text-ink' : 'border-line-strong text-chalk'}`}
+        />
         <button type="submit" disabled={busy || name.trim() === ''} className="pressable h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
           Adicionar ao treino
         </button>
