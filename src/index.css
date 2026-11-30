@@ -95,6 +95,25 @@ a {
     animation: podium-rise 340ms var(--ease-out) var(--delay) both;
   }
 
+  /* Two stacked labels that crossfade in place. */
+  .morph-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition:
+      opacity 200ms ease,
+      filter 200ms ease,
+      transform 200ms var(--ease-out);
+  }
+  .morph-label[data-hidden='true'] {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(4px) scale(0.98);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pressable:active:not(:disabled) {
       transform: none;
@@ -107,6 +126,10 @@ a {
     }
     .podium-step > .podium-bar {
       animation: none;
+    }
+    .morph-label[data-hidden='true'] {
+      filter: none;
+      transform: none;
     }
   }
 }

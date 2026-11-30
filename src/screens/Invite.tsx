@@ -40,8 +40,14 @@ export default function Invite({ day, onSignOut }: { day: Day; onSignOut: () => 
       <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
         <span className="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
         <span className="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">{day.group.code}</span>
-        <button type="button" onClick={() => void copy()} className="pressable mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
-          <span aria-live="polite">{copied ? 'Código copiado' : 'Copiar código'}</span>
+        <button type="button" onClick={() => void copy()} className="pressable relative mt-2.5 h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-chalk">
+          <span aria-live="polite" className="sr-only">{copied ? 'Código copiado' : 'Copiar código'}</span>
+          <span aria-hidden="true" className="morph-label" data-hidden={copied}>
+            Copiar código
+          </span>
+          <span aria-hidden="true" className="morph-label" data-hidden={!copied}>
+            ✓ Código copiado
+          </span>
         </button>
       </div>
 
