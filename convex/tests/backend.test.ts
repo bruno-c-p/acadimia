@@ -180,3 +180,27 @@ test("removing an exercise removes its sets", async () => {
   await admin.mutation(api.workouts.removeExercise, { exerciseId });
   expect(await t.run((ctx) => ctx.db.query("setEntries").collect())).toEqual([]);
 });
+
+test("profile: my days, places and records in the group", async () => {
+  const { admin, friend, stranger, groupId } = await setup();
+  const plan = async (date: string, name: string) => {
+    const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date, name, sets: 2 });
+    await admin.mutation(api.workouts.publish, { groupId, date });
+    return exerciseId;
+  };
+  const first = await plan("2026-11-30", "Supino");
+  const second = await plan("2026-12-01", "supino");
+  await plan("2026-12-05", "Agachamento"); // after "today": left out
+  await friend.mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 60, reps: 10 }, { kg: 70, reps: 8 }] });
+  await admin.mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 100, reps: 10 }] });
+  await friend.mutation(api.sets.save, { exerciseId: second, sets: [{ kg: 70, reps: 10 }] });
+
+  const profile = await friend.query(api.profile.mine, { groupId, today: "2026-12-02" });
+  expect(profile?.nickname).toBe("Duda");
+  expect(profile?.days).toEqual([
+    { date: "2026-11-30", volume: 1160, position: 1, people: 2 },
+    { date: "2026-12-01", volume: 700, position: 1, people: 1 },
+  ]);
+  expect(profile?.records).toEqual([{ name: "supino", kg: 70, reps: 10, date: "2026-12-01" }]);
+  expect(await stranger.query(api.profile.mine, { groupId, today: "2026-12-02" })).toBeNull();
+});

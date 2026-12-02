@@ -12,6 +12,7 @@ import { ErrorNote, Screen, TextButton } from '../lib/ui'
 import Admin from './Admin'
 import Invite from './Invite'
 import Log from './Log'
+import Profile from './Profile'
 import Ranking from './Ranking'
 import Today from './Today'
 
@@ -75,6 +76,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} />
   if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
+  if (route.name === 'profile') return <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
   if (route.name === 'admin' && day.isAdmin) return <Admin groupId={groupId} />
   if (route.name === 'invite') return <Invite day={day} groupId={groupId} groups={groups} waiting={waiting} requests={requests} onSignOut={onSignOut} />
   return (

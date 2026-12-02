@@ -7,6 +7,7 @@ export type Route =
   | { name: 'admin' }
   | { name: 'invite' }
   | { name: 'groups' }
+  | { name: 'profile' }
 
 function parse(hash: string): Route {
   const [, first, second] = hash.replace(/^#/, '').split('/')
@@ -15,6 +16,7 @@ function parse(hash: string): Route {
   if (first === 'montar') return { name: 'admin' }
   if (first === 'convidar') return { name: 'invite' }
   if (first === 'grupos') return { name: 'groups' }
+  if (first === 'perfil') return { name: 'profile' }
   return { name: 'today' }
 }
 
@@ -29,6 +31,6 @@ export function useRoute(): Route {
   return parse(hash)
 }
 
-export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | `#/registrar/${string}`) {
+export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | '#/perfil' | `#/registrar/${string}`) {
   window.location.hash = path
 }
