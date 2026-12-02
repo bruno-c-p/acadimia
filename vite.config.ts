@@ -56,6 +56,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // injectRegister: false turns these off in vite-plugin-pwa, which left each new
+        // deploy's service worker waiting forever behind the old one. Keep them on.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
         // Never answer the version check from the service worker.
