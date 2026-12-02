@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, shortDate } from '../lib/date'
 import { dayStandings, exerciseStandings, mySets, nameList, type Day } from '../lib/score'
 import { summarize, type ShareSummary } from '../lib/shareCard'
@@ -6,7 +7,19 @@ import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
 import ShareSheet from './ShareSheet'
 
 /** The day's workout: where you stand and, per exercise, your volume against the leader's. */
-export default function Today({ day, date, waitingCount, requestCount }: { day: Day; date: string; waitingCount: number; requestCount: number }) {
+export default function Today({
+  day,
+  date,
+  groupId,
+  waitingCount,
+  requestCount,
+}: {
+  day: Day
+  date: string
+  groupId: Id<'groups'>
+  waitingCount: number
+  requestCount: number
+}) {
   const standings = dayStandings(day)
   const me = standings.find((member) => member.isMe)
   const leader = standings[0]
@@ -26,18 +39,16 @@ export default function Today({ day, date, waitingCount, requestCount }: { day: 
           <Title>Treino do dia</Title>
         </div>
         <div className="flex shrink-0 gap-2">
-          {day.workout !== null && (
-            <button
-              type="button"
-              aria-label="Compartilhar treino"
-              onClick={() => setSharing(summarize(day, date))}
-              className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
-            >
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-              </svg>
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={day.workout !== null ? 'Compartilhar treino' : 'Compartilhar ranking'}
+            onClick={() => setSharing(summarize(day, date))}
+            className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+            </svg>
+          </button>
           <a
             href="#/convidar"
             aria-label={requestCount === 0 ? 'Convidar amigos' : `Convidar amigos · ${requestCount === 1 ? '1 pedido' : `${requestCount} pedidos`} pra entrar`}
@@ -55,7 +66,9 @@ export default function Today({ day, date, waitingCount, requestCount }: { day: 
         </div>
       </div>
 
-      {sharing !== null && <ShareSheet summary={sharing} fileDate={date} onClose={() => setSharing(null)} />}
+      {sharing !== null && (
+        <ShareSheet summary={sharing} fileDate={date} groupId={groupId} hasWorkout={day.workout !== null} onClose={() => setSharing(null)} />
+      )}
 
       {day.workout === null ? (
         <p className="mt-5 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">

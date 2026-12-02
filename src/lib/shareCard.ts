@@ -1,9 +1,10 @@
-import { formatKg, longDate } from './date'
-import { dayStandings, exerciseStandings, exercisesDone, mySets, type Day } from './score'
+import { formatKg, longDate, shortDate } from './date'
+import { dayStandings, exerciseStandings, exercisesDone, mySets, type Day, type Standing } from './score'
 
 export type ShareFormat = 'square' | 'story'
-/** My workout, or the whole group's ranking of the day. */
-export type ShareKind = 'workout' | 'ranking'
+/** My workout of the day, or the group's ranking for a period. */
+export type ShareKind = 'workout' | 'today' | 'week' | 'all'
+export type RankingPeriod = Exclude<ShareKind, 'workout'>
 
 export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }> = {
   square: { width: 1080, height: 1080 },
@@ -23,7 +24,10 @@ const DISPLAY = "'Barlow Condensed', 'Inter', sans-serif"
 const SANS = "'Inter', system-ui, sans-serif"
 
 type ExerciseLine = { name: string; detail: string; volume: number; position: number | null; done: boolean }
-type RankLine = { nickname: string; isMe: boolean; volume: number; position: number | null; exercisesDone: number }
+type RankLine = { nickname: string; isMe: boolean; volume: number; position: number | null; detail: string }
+
+/** One ranking image: its title, the line above the rows, the rows and the footer note. */
+export type RankingCard = { title: string; label: string; note: string; rows: RankLine[] }
 
 /** What the image shows: my day, as of now. */
 export type ShareSummary = {
@@ -35,7 +39,7 @@ export type ShareSummary = {
   headline: string
   trained: number
   exercises: ExerciseLine[]
-  ranking: RankLine[]
+  ranking: RankingCard
 }
 
 export function summarize(day: Day, date: string): ShareSummary {
@@ -55,13 +59,12 @@ export function summarize(day: Day, date: string): ShareSummary {
     return { name: exercise.name, detail, volume: mine?.volume ?? 0, position: sets.length > 0 ? (mine?.position ?? null) : null, done: sets.length > 0 }
   })
   const done = exercisesDone(day)
-  const ranking = standings.map((member) => ({
-    nickname: member.nickname,
-    isMe: member.isMe,
-    volume: member.volume,
-    position: member.position,
-    exercisesDone: done.get(member.userId) ?? 0,
-  }))
+  const trained = standings.filter((member) => member.volume > 0).length
+  const ranking = rankingCard('today', standings, { from: date, to: date }, (member) => {
+    const count = done.get(member.userId) ?? 0
+    return member.position === null ? 'ainda não treinou' : `${count} ${count === 1 ? 'exercício' : 'exercícios'}`
+  })
+  ranking.note = `${trained} de ${standings.length} já ${trained === 1 ? 'treinou' : 'treinaram'} hoje`
   const left = exercises.filter((exercise) => !exercise.done).length
   const headline =
     me?.position == null
@@ -82,6 +85,43 @@ export function summarize(day: Day, date: string): ShareSummary {
     trained: standings.filter((member) => member.volume > 0).length,
     exercises,
     ranking,
+  }
+}
+
+const PERIOD_TEXT: Record<RankingPeriod, { title: string; label: string; idle: string }> = {
+  today: { title: 'RANKING DO DIA', label: 'VOLUME TOTAL DO DIA', idle: 'ainda não treinou' },
+  week: { title: 'RANKING DA SEMANA', label: 'VOLUME DA SEMANA', idle: 'sem treino na semana' },
+  all: { title: 'RANKING GERAL', label: 'VOLUME DE TODOS OS TREINOS', idle: 'sem treino ainda' },
+}
+
+/** Builds a ranking image from standings already ranked by volume. */
+export function rankingCard(
+  period: RankingPeriod,
+  standings: Standing[],
+  range: { from?: string; to?: string },
+  detail?: (member: Standing) => string,
+): RankingCard {
+  const text = PERIOD_TEXT[period]
+  const count = standings.length
+  const trained = standings.filter((member) => member.position !== null).length
+  const leader = standings[0]?.volume ?? 0
+  const note =
+    period === 'week' && range.from !== undefined && range.to !== undefined
+      ? `Semana de ${shortDate(range.from).split(' · ')[1]} a ${shortDate(range.to).split(' · ')[1]}`
+      : `${trained} de ${count} com volume`
+  return {
+    title: text.title,
+    label: `${count} ${count === 1 ? 'PESSOA' : 'PESSOAS'} · ${text.label}`,
+    note,
+    rows: standings.map((member) => ({
+      nickname: member.nickname,
+      isMe: member.isMe,
+      volume: member.volume,
+      position: member.position,
+      detail:
+        detail?.(member) ??
+        (member.position === null ? text.idle : member.position === 1 ? 'lidera' : `${formatKg(leader - member.volume)} kg atrás do 1º`),
+    })),
   }
 }
 
@@ -147,13 +187,13 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   return y
 }
 
-function drawFooter(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat) {
+function drawFooter(ctx: CanvasRenderingContext2D, note: string, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const footerSize = format === 'story' ? 30 : 24
   ctx.font = font(500, footerSize, SANS)
   ctx.fillStyle = MUTED
-  ctx.fillText(`${summary.trained} de ${summary.memberCount} já ${summary.trained === 1 ? 'treinou' : 'treinaram'} hoje`, L.pad, L.footer)
+  ctx.fillText(note, L.pad, L.footer)
   ctx.font = font(700, footerSize + 6, DISPLAY)
   ctx.fillStyle = LIME
   tracked(ctx, 'VOLUME = CARGA × REPS', width - L.pad, L.footer, 1, 'right')
@@ -225,22 +265,22 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSumma
     ctx.fillText('O treino de hoje ainda não foi publicado.', L.pad, y + 40)
   }
 
-  drawFooter(ctx, summary, format)
+  drawFooter(ctx, `${summary.trained} de ${summary.memberCount} já ${summary.trained === 1 ? 'treinou' : 'treinaram'} hoje`, format)
 }
 
-/** The group's ranking of the day: everyone's volume, me highlighted, a bar against the leader. */
-export function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat) {
+/** A ranking: everyone's volume, me highlighted, a bar against the leader. */
+export function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, card: RankingCard, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const big = format === 'story'
   const inner = width - L.pad * 2
-  let y = drawHeader(ctx, summary, format, 'RANKING DO DIA')
+  let y = drawHeader(ctx, summary, format, card.title)
 
   y += big ? 56 : 36
   const label = big ? 28 : 23
   ctx.font = font(600, label, SANS)
   ctx.fillStyle = MUTED
-  tracked(ctx, `${summary.memberCount} ${summary.memberCount === 1 ? 'PESSOA' : 'PESSOAS'} · VOLUME TOTAL DO DIA`, L.pad, y + label, 2)
+  tracked(ctx, card.label, L.pad, y + label, 2)
   y += label + (big ? 24 : 16)
 
   const rowH = big ? 120 : 84
@@ -248,17 +288,17 @@ export function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSum
   const footerSize = big ? 30 : 24
   const bottom = L.footer - footerSize - (big ? 40 : 28)
   const room = Math.max(Math.floor((bottom - y + gap) / (rowH + gap)), 1)
-  const leader = Math.max(...summary.ranking.map((member) => member.volume), 0)
+  const leader = Math.max(...card.rows.map((member) => member.volume), 0)
 
   // When not everyone fits, keep the top and make sure my row is still there.
-  let rows = summary.ranking
+  let rows = card.rows
   let hidden = 0
   if (rows.length > room) {
     const myIndex = rows.findIndex((member) => member.isMe)
     const keep = room - 1
     const top = rows.slice(0, myIndex >= keep ? keep - 1 : keep)
     rows = myIndex >= keep ? [...top, rows[myIndex]] : top
-    hidden = summary.ranking.length - rows.length
+    hidden = card.rows.length - rows.length
   }
 
   for (const member of rows) {
@@ -273,7 +313,7 @@ export function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSum
     ctx.textAlign = 'left'
   }
 
-  drawFooter(ctx, summary, format)
+  drawFooter(ctx, card.note, format)
 }
 
 function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
@@ -315,8 +355,7 @@ function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number,
   ctx.fillText(fit(ctx, member.isMe ? `${member.nickname} (eu)` : member.nickname, textW), nameX, y + h / 2 - (big ? 4 : 3))
   ctx.font = font(400, big ? 27 : 21, SANS)
   ctx.fillStyle = sub
-  const detail = trained ? `${member.exercisesDone} ${member.exercisesDone === 1 ? 'exercício' : 'exercícios'}` : 'ainda não treinou'
-  ctx.fillText(fit(ctx, detail, textW), nameX, y + h / 2 + (big ? 32 : 25))
+  ctx.fillText(fit(ctx, member.detail, textW), nameX, y + h / 2 + (big ? 32 : 25))
 }
 
 function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: number, y: number, w: number, h: number, big: boolean) {
@@ -374,7 +413,7 @@ function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: numbe
 }
 
 /** Renders the card to a PNG. Waits for the app fonts so the canvas doesn't fall back. */
-export async function renderShareImage(summary: ShareSummary, format: ShareFormat, kind: ShareKind = 'workout'): Promise<Blob> {
+export async function renderShareImage(summary: ShareSummary, format: ShareFormat, ranking?: RankingCard): Promise<Blob> {
   await Promise.all([
     document.fonts.load(font(700, 40, DISPLAY)),
     document.fonts.load(font(400, 20, SANS)),
@@ -387,7 +426,7 @@ export async function renderShareImage(summary: ShareSummary, format: ShareForma
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (ctx === null) throw new Error('CANVAS_UNAVAILABLE')
-  if (kind === 'ranking') drawRankingCard(ctx, summary, format)
+  if (ranking !== undefined) drawRankingCard(ctx, summary, ranking, format)
   else drawShareCard(ctx, summary, format)
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob === null ? reject(new Error('CANVAS_EXPORT_FAILED')) : resolve(blob)), 'image/png')

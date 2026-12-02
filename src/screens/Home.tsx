@@ -91,7 +91,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
           <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
         </div>
       )}
-      <Today day={day} date={date} waitingCount={waitingCount} requestCount={requests?.length ?? 0} />
+      <Today day={day} date={date} groupId={groupId} waitingCount={waitingCount} requestCount={requests?.length ?? 0} />
     </>
   )
 }
