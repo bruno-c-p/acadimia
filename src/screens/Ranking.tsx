@@ -48,21 +48,28 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
           </Eyebrow>
           <Title>Ranking</Title>
         </div>
-        {day.workout !== null && (
-          <button
-            type="button"
-            aria-label="Compartilhar ranking do dia"
-            onClick={() => setSharing(summarize(day, todayKey()))}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
-          >
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-            </svg>
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label="Compartilhar ranking"
+          onClick={() => setSharing(summarize(day, todayKey()))}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+          </svg>
+        </button>
       </div>
 
-      {sharing !== null && <ShareSheet summary={sharing} fileDate={todayKey()} initialKind="ranking" onClose={() => setSharing(null)} />}
+      {sharing !== null && (
+        <ShareSheet
+          summary={sharing}
+          fileDate={todayKey()}
+          groupId={groupId}
+          hasWorkout={day.workout !== null}
+          initialKind={period}
+          onClose={() => setSharing(null)}
+        />
+      )}
 
       <div role="group" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
         {PERIODS.map((item) => (
