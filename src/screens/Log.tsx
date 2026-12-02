@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatKg } from '../lib/date'
+import { clearDraft, loadDraft, saveDraft } from '../lib/drafts'
 import { saveSets } from '../lib/outbox'
 import { navigate } from '../lib/router'
 import { exerciseStandings, mySets, rank, sumVolumes, type Day } from '../lib/score'
@@ -16,9 +17,11 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
   const exercise = day.exercises[index]
   const [rows, setRows] = useState(() => {
     const saved = exercise === undefined ? [] : mySets(day, exerciseId)
+    // Unsaved typing wins over saved sets, so leaving and coming back keeps it.
+    const draft = loadDraft(exerciseId)
     return Array.from({ length: exercise?.sets ?? 0 }, (_, i) => ({
-      kg: saved[i] === undefined ? '' : String(saved[i].kg).replace('.', ','),
-      reps: saved[i] === undefined ? '' : String(saved[i].reps),
+      kg: draft?.[i]?.kg ?? (saved[i] === undefined ? '' : String(saved[i].kg).replace('.', ',')),
+      reps: draft?.[i]?.reps ?? (saved[i] === undefined ? '' : String(saved[i].reps)),
     }))
   })
 
@@ -47,11 +50,14 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
 
   function update(i: number, field: 'kg' | 'reps', value: string) {
     const clean = value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6)
-    setRows(rows.map((row, at) => (at === i ? { ...row, [field]: clean } : row)))
+    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean } : row))
+    setRows(next)
+    saveDraft(exerciseId, next)
   }
 
   function save() {
     saveSets(exerciseId, complete.map((set) => ({ kg: set.kg, reps: Math.round(set.reps) })))
+    clearDraft(exerciseId)
     navigate('#/')
   }
 
