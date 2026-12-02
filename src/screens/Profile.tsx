@@ -5,6 +5,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, shortDate, todayKey } from '../lib/date'
 import { profileStats } from '../lib/profile'
 import type { Day } from '../lib/score'
+import { ProfileNumbersSkeleton } from './Skeletons'
 import { Eyebrow, SectionLabel, TabScreen, TextButton, Title } from '../lib/ui'
 
 type Props = {
@@ -43,7 +44,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
       </div>
 
       {profile === undefined ? (
-        <p className="mt-6 text-sm text-muted">Carregando…</p>
+        <ProfileNumbersSkeleton />
       ) : profile === null ? null : (
         <Numbers days={profile.days} records={profile.records} today={today} />
       )}

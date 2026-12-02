@@ -7,6 +7,7 @@ import { dayStandings, exercisesDone, rank, type Day, type Standing } from '../l
 import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Eyebrow, TabScreen, Title } from '../lib/ui'
 import ShareSheet from './ShareSheet'
+import { RankingListSkeleton } from './Skeletons'
 
 type Period = 'today' | 'week' | 'all'
 const PERIODS: { id: Period; label: string }[] = [
@@ -86,7 +87,8 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
       </div>
 
       {standings === undefined ? (
-        <p className="mt-6 text-sm text-muted">Carregando…</p>
+        // One row per member, with the podium once there are enough people for one.
+        <RankingListSkeleton rows={day.members.length} podium={day.members.length >= 3} />
       ) : (
         <>
           {steps.length === 3 && (
@@ -130,13 +132,19 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
               </li>
             ))}
           </ol>
-
-          <p className="mt-3.5 mb-0 text-xs leading-[1.45] text-muted">
-            Volume = carga × repetições, somando todas as séries de todos os exercícios
-            {period === 'today' ? ' do dia. O placar fecha às 23:59.' : period === 'week' ? ' de segunda a domingo.' : ' desde o começo do grupo.'}
-          </p>
         </>
       )}
+
+      <RankingFootnote period={period} />
     </TabScreen>
+  )
+}
+
+export function RankingFootnote({ period }: { period: Period }) {
+  return (
+    <p className="mt-3.5 mb-0 text-xs leading-[1.45] text-muted">
+      Volume = carga × repetições, somando todas as séries de todos os exercícios
+      {period === 'today' ? ' do dia. O placar fecha às 23:59.' : period === 'week' ? ' de segunda a domingo.' : ' desde o começo do grupo.'}
+    </p>
   )
 }

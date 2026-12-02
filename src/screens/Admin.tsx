@@ -4,6 +4,8 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { longDate, upcomingDays, weekdayName } from '../lib/date'
 import { messageFor } from '../lib/errors'
+import { TextBone } from '../lib/skeleton'
+import { AdminListSkeleton } from './Skeletons'
 import { ErrorNote, Eyebrow, PrimaryButton, SectionLabel, TabScreen, Title } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
@@ -71,13 +73,19 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
 
       <div className="mt-5 mb-2.5">
         <SectionLabel>
-          {longDate(date)} · {exercises.length} {exercises.length === 1 ? 'exercício' : 'exercícios'}
-          {status === 'published' ? ' · publicado' : status === 'draft' ? ' · rascunho' : ''}
+          {day === undefined ? (
+            <TextBone>{longDate(date)} · 4 exercícios</TextBone>
+          ) : (
+            <>
+              {longDate(date)} · {exercises.length} {exercises.length === 1 ? 'exercício' : 'exercícios'}
+              {status === 'published' ? ' · publicado' : status === 'draft' ? ' · rascunho' : ''}
+            </>
+          )}
         </SectionLabel>
       </div>
 
       {day === undefined ? (
-        <p className="text-sm text-muted">Carregando…</p>
+        <AdminListSkeleton />
       ) : exercises.length === 0 ? (
         <p className="m-0 rounded-[14px] bg-surface px-4 py-3.5 text-sm text-muted">Nenhum exercício neste dia ainda. Adicione o primeiro abaixo.</p>
       ) : (
