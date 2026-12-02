@@ -69,14 +69,18 @@ const TAB_ICONS = {
   today: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
   ranking: 'M4 20V11h5v9M9 20V5h6v15M15 20v-6h5v6M3 20h18',
   admin: 'M5 5h14v15H5zM9 3v4M15 3v4M9 12h6M9 16h4',
+  profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
 }
 
+type Tab = 'today' | 'ranking' | 'admin' | 'profile'
+
 /** Bottom navigation. The "Montar" tab only exists for the group's admin. */
-export function TabBar({ current, isAdmin }: { current: 'today' | 'ranking' | 'admin'; isAdmin: boolean }) {
+export function TabBar({ current, isAdmin }: { current: Tab; isAdmin: boolean }) {
   const tabs = [
     { id: 'today' as const, href: '#/', label: 'Hoje' },
     { id: 'ranking' as const, href: '#/ranking', label: 'Ranking' },
     ...(isAdmin ? [{ id: 'admin' as const, href: '#/montar', label: 'Montar' }] : []),
+    { id: 'profile' as const, href: '#/perfil', label: 'Perfil' },
   ]
   return (
     <nav
@@ -101,7 +105,7 @@ export function TabBar({ current, isAdmin }: { current: 'today' | 'ranking' | 'a
 }
 
 /** Screen with the tab bar pinned to the bottom. */
-export function TabScreen({ current, isAdmin, children }: { current: 'today' | 'ranking' | 'admin'; isAdmin: boolean; children: ReactNode }) {
+export function TabScreen({ current, isAdmin, children }: { current: Tab; isAdmin: boolean; children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))]">
       <div className="pb-6">{children}</div>

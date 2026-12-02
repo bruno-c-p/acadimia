@@ -1,0 +1,165 @@
+import { useQuery } from 'convex/react'
+import type { FunctionReturnType } from 'convex/server'
+import { api } from '../../convex/_generated/api'
+import type { Id } from '../../convex/_generated/dataModel'
+import { formatKg, shortDate, todayKey } from '../lib/date'
+import { profileStats } from '../lib/profile'
+import type { Day } from '../lib/score'
+import { Eyebrow, SectionLabel, TabScreen, TextButton, Title } from '../lib/ui'
+
+type Props = {
+  day: Day
+  groupId: Id<'groups'>
+  /** Every group the person is in; unknown while there is no answer from the server. */
+  groups?: { groupId: Id<'groups'>; name: string }[]
+  onSignOut: () => void
+}
+
+/** Your numbers in this group: total volume, streak, wins, records and recent workouts. */
+export default function Profile({ day, groupId, groups, onSignOut }: Props) {
+  const today = todayKey()
+  const profile = useQuery(api.profile.mine, { groupId, today })
+  const me = day.members.find((member) => member.isMe)
+  const nickname = profile?.nickname ?? me?.nickname ?? ''
+
+  return (
+    <TabScreen current="profile" isAdmin={day.isAdmin}>
+      <div className="flex flex-col gap-0.5">
+        <Eyebrow>{day.group.name}</Eyebrow>
+        <Title>Perfil</Title>
+      </div>
+
+      <div className="mt-[18px] flex items-center gap-3.5">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
+          {nickname.slice(0, 2).toUpperCase()}
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
+          <span className="flex items-center gap-2 text-[13px] text-muted">
+            {day.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
+            {groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${day.members.length} ${day.members.length === 1 ? 'pessoa' : 'pessoas'} no grupo`}
+          </span>
+        </div>
+      </div>
+
+      {profile === undefined ? (
+        <p className="mt-6 text-sm text-muted">Carregando…</p>
+      ) : profile === null ? null : (
+        <Numbers days={profile.days} records={profile.records} today={today} />
+      )}
+
+      <div className="mt-6 flex flex-col gap-1">
+        <a href="#/convidar" className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">
+          Grupos e convites
+        </a>
+        <TextButton type="button" onClick={onSignOut} className="text-muted">
+          Sair desta conta
+        </TextButton>
+      </div>
+    </TabScreen>
+  )
+}
+
+type Data = NonNullable<FunctionReturnType<typeof api.profile.mine>>
+
+function Numbers({ days, records, today }: { days: Data['days']; records: Data['records']; today: string }) {
+  const stats = profileStats(days, today)
+  const recent = days.slice(-10)
+  const tallest = Math.max(1, ...recent.map((item) => item.volume))
+  const history = [...days].reverse().filter((item) => item.volume > 0).slice(0, 8)
+
+  if (days.length === 0) {
+    return (
+      <p className="mt-6 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">
+        Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.
+      </p>
+    )
+  }
+
+  return (
+    <>
+      <div className="mt-5 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+        <span className="text-xs font-semibold tracking-[0.08em] uppercase">Volume total no grupo</span>
+        <span className="font-display text-[56px] leading-[0.95] font-bold">{formatKg(stats.total)} kg</span>
+        <span className="text-[13px] leading-[1.35]">
+          {stats.best === null ? 'Nada registrado ainda.' : `Melhor dia: ${formatKg(stats.best.volume)} kg em ${shortDate(stats.best.date)}.`}
+        </span>
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+        <Stat value={`${stats.trained}`} label={`de ${stats.workouts} treinos`} />
+        <Stat value={`${stats.streak}`} label={stats.streak === 1 ? 'treino seguido' : 'seguidos'} highlight={stats.streak >= 3} />
+        <Stat value={`${stats.wins}`} label={stats.wins === 1 ? 'vez em 1º' : 'vezes em 1º'} highlight={stats.wins > 0} />
+      </div>
+
+      <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
+        <SectionLabel>Últimos treinos</SectionLabel>
+        <span className="text-xs text-muted">lima = 1º lugar</span>
+      </div>
+      <div className="flex h-[96px] items-end gap-1.5 rounded-2xl bg-surface px-3 pt-3 pb-2" role="img" aria-label="Volume nos últimos treinos">
+        {recent.map((item) => (
+          <div key={item.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+            <div
+              className={`w-full rounded-t-md ${item.volume <= 0 ? 'bg-line' : item.position === 1 ? 'bg-lime' : 'bg-line-strong'}`}
+              style={{ height: item.volume <= 0 ? 3 : `${Math.max(6, (item.volume / tallest) * 100)}%` }}
+            />
+            <span className="text-[10px] leading-none text-muted">{Number(item.date.slice(8))}</span>
+          </div>
+        ))}
+      </div>
+
+      {records.length > 0 && (
+        <>
+          <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
+            <SectionLabel>Recordes</SectionLabel>
+            <span className="text-xs text-muted">maior carga por exercício</span>
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {records.map((record) => (
+              <li key={record.name} className="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-semibold">{record.name}</span>
+                  <span className="text-xs text-muted">{shortDate(record.date)}</span>
+                </span>
+                <span className="font-display text-[22px] font-bold">
+                  {formatKg(record.kg)} kg <span className="text-muted">× {record.reps}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {history.length > 0 && (
+        <>
+          <div className="mt-[22px] mb-2.5">
+            <SectionLabel>Histórico</SectionLabel>
+          </div>
+          <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {history.map((item) => (
+              <li key={item.date} className="flex h-[52px] items-center gap-3 rounded-xl bg-surface px-3.5">
+                <span className={`w-9 font-display text-xl font-bold ${item.position === 1 ? 'text-lime' : ''}`}>{item.position}º</span>
+                <span className="flex flex-1 flex-col">
+                  <span className="text-[15px] font-semibold">{item.date === today ? 'Hoje' : shortDate(item.date)}</span>
+                  <span className="text-xs text-muted">
+                    de {item.people} {item.people === 1 ? 'pessoa' : 'pessoas'}
+                  </span>
+                </span>
+                <span className="font-display text-[22px] font-bold">{formatKg(item.volume)} kg</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </>
+  )
+}
+
+function Stat({ value, label, highlight = false }: { value: string; label: string; highlight?: boolean }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl bg-surface px-3.5 py-3">
+      <span className={`font-display text-[34px] leading-none font-bold ${highlight ? 'text-lime' : ''}`}>{value}</span>
+      <span className="text-xs leading-tight text-muted">{label}</span>
+    </div>
+  )
+}
