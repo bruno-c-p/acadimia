@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { formatKg, shortDate } from '../lib/date'
 import { dayStandings, exerciseStandings, mySets, nameList, type Day } from '../lib/score'
+import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
+import ShareSheet from './ShareSheet'
 
 /** The day's workout: where you stand and, per exercise, your volume against the leader's. */
 export default function Today({ day, date, waitingCount, requestCount }: { day: Day; date: string; waitingCount: number; requestCount: number }) {
@@ -10,6 +13,8 @@ export default function Today({ day, date, waitingCount, requestCount }: { day: 
   const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
   const left = day.exercises.length - done
   const idle = standings.filter((member) => member.volume <= 0 && !member.isMe).map((member) => member.nickname)
+  // Snapshot of the day taken on tap, so the image doesn't redraw while the sheet is open.
+  const [sharing, setSharing] = useState<ShareSummary | null>(null)
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin}>
@@ -20,21 +25,37 @@ export default function Today({ day, date, waitingCount, requestCount }: { day: 
           </Eyebrow>
           <Title>Treino do dia</Title>
         </div>
-        <a
-          href="#/convidar"
-          aria-label={requestCount === 0 ? 'Convidar amigos' : `Convidar amigos · ${requestCount === 1 ? '1 pedido' : `${requestCount} pedidos`} pra entrar`}
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
-        >
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6" />
-          </svg>
-          {requestCount > 0 && (
-            <span aria-hidden="true" className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-warn px-1 text-[11px] font-bold text-ink">
-              {requestCount}
-            </span>
+        <div className="flex shrink-0 gap-2">
+          {day.workout !== null && (
+            <button
+              type="button"
+              aria-label="Compartilhar treino"
+              onClick={() => setSharing(summarize(day, date))}
+              className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
+            >
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+              </svg>
+            </button>
           )}
-        </a>
+          <a
+            href="#/convidar"
+            aria-label={requestCount === 0 ? 'Convidar amigos' : `Convidar amigos · ${requestCount === 1 ? '1 pedido' : `${requestCount} pedidos`} pra entrar`}
+            className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6" />
+            </svg>
+            {requestCount > 0 && (
+              <span aria-hidden="true" className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-warn px-1 text-[11px] font-bold text-ink">
+                {requestCount}
+              </span>
+            )}
+          </a>
+        </div>
       </div>
+
+      {sharing !== null && <ShareSheet summary={sharing} fileDate={date} onClose={() => setSharing(null)} />}
 
       {day.workout === null ? (
         <p className="mt-5 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">
