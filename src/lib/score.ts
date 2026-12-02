@@ -45,6 +45,22 @@ export function rank(members: { userId: string; nickname: string; isMe: boolean 
   })
 }
 
+/**
+ * How tall a podium step is, in px: the leader gets the full height and
+ * everyone else gets the same share of it as their share of the leader's
+ * volume (half the kg, half the height). Never shorter than `min`, so the
+ * position and kg still fit inside.
+ */
+export function podiumHeight(volume: number, leader: number, min = 56, max = 140): number {
+  return Math.max(min, Math.round(max * shareOfLeader(volume, leader)))
+}
+
+/** Share of the leader's volume, 0 to 1, for bars drawn against the leader. */
+export function shareOfLeader(volume: number, leader: number): number {
+  if (leader <= 0) return 0
+  return Math.min(Math.max(volume / leader, 0), 1)
+}
+
 export function sumVolumes(entries: Entry[]): Map<string, number> {
   const volumes = new Map<string, number>()
   for (const entry of entries) {

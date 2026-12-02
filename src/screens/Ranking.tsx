@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, todayKey, weekRange } from '../lib/date'
-import { dayStandings, exercisesDone, rank, type Day, type Standing } from '../lib/score'
+import { dayStandings, exercisesDone, podiumHeight, rank, shareOfLeader, type Day, type Standing } from '../lib/score'
 import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Eyebrow, TabScreen, Title } from '../lib/ui'
 import ShareSheet from './ShareSheet'
@@ -36,7 +36,8 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
   const rest = standings?.filter((member) => !podium.includes(member)) ?? []
   // Podium order on screen: 2nd, 1st, 3rd.
   const steps = podium.length === 3 ? [podium[1], podium[0], podium[2]] : []
-  const heights = ['h-[100px]', 'h-[140px]', 'h-[76px]']
+  // Steps and bars are sized by volume against the leader, not by position.
+  const leader = scored[0]?.volume ?? 0
   const sizes = ['text-4xl', 'text-5xl', 'text-3xl']
   const done = exercisesDone(day)
 
@@ -104,7 +105,10 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
                     {initials(member.nickname)}
                   </div>
                   <span className="max-w-full truncate text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
-                  <div className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${heights[at]} ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
+                  <div
+                    style={{ height: podiumHeight(member.volume, leader) }}
+                    className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}
+                  >
                     <span className={`font-display leading-none font-bold ${sizes[at]}`}>{member.position}º</span>
                     <span className={`text-[13px] ${at === 1 ? 'font-semibold' : 'text-muted'}`}>{formatKg(member.volume)} kg</span>
                   </div>
@@ -115,7 +119,15 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
 
           <ol className="m-0 mt-3.5 flex list-none flex-col gap-1.5 p-0">
             {rest.map((member) => (
-              <li key={member.userId} className={`flex h-[52px] items-center gap-3 rounded-xl px-3.5 ${member.isMe && member.position !== null ? 'bg-lime text-ink' : 'bg-surface'}`}>
+              <li key={member.userId} className={`relative flex h-[52px] items-center gap-3 overflow-hidden rounded-xl px-3.5 ${member.isMe && member.position !== null ? 'bg-lime text-ink' : 'bg-surface'}`}>
+                {member.position !== null && leader > 0 && (
+                  // Bar against the leader's volume, like on the share image.
+                  <span
+                    aria-hidden="true"
+                    style={{ width: `${shareOfLeader(member.volume, leader) * 100}%` }}
+                    className={`absolute bottom-0 left-0 h-1 ${member.isMe ? 'bg-ink/25' : member.position === 1 ? 'bg-lime' : 'bg-line-strong'}`}
+                  />
+                )}
                 <span className={`w-7 font-display text-xl font-bold ${member.position === null ? 'text-muted' : ''}`}>
                   {member.position !== null ? `${member.position}º` : '–'}
                 </span>

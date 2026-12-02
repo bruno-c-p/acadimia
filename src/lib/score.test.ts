@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dayStandings, exerciseStandings, exercisesDone, mySets, nameList, rank, withPending, type Day } from './score'
+import { dayStandings, exerciseStandings, exercisesDone, mySets, nameList, podiumHeight, rank, shareOfLeader, withPending, type Day } from './score'
 
 const id = <T>(value: string) => value as unknown as T
 
@@ -81,4 +81,20 @@ test('a set left undone on the phone is not counted and keeps the others in plac
     ['eu', 'supino', 1, 50, 10],
   ]), { supino: [null, { kg: 70, reps: 8 }, { kg: 70, reps: 6 }] })
   expect(mySets(merged, 'supino')).toEqual([{ setIndex: 1, kg: 70, reps: 8 }, { setIndex: 2, kg: 70, reps: 6 }])
+})
+
+test('podium steps follow volume, not position', () => {
+  expect(podiumHeight(5000, 5000)).toBe(140)
+  expect(podiumHeight(2500, 5000)).toBe(70) // half the kg, half the height
+  expect(podiumHeight(4900, 5000)).toBe(137)
+  expect(podiumHeight(500, 5000)).toBe(56) // floor so the text still fits
+  expect(podiumHeight(4000, 5000)).toBe(podiumHeight(4000, 5000)) // ties are the same height
+  expect(podiumHeight(0, 5000)).toBe(56)
+  expect(podiumHeight(10, 0)).toBe(56)
+})
+
+test('bars are a share of the leader', () => {
+  expect(shareOfLeader(2500, 5000)).toBe(0.5)
+  expect(shareOfLeader(5000, 5000)).toBe(1)
+  expect(shareOfLeader(1, 0)).toBe(0)
 })
