@@ -11,7 +11,10 @@ function toNumber(text: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null
 }
 
-/** Log weight and reps for every set of one exercise. Saving needs both, on every set. */
+/**
+ * Log weight and reps for the sets of one exercise. Sets left blank are saved
+ * as not done (zero volume); a set with only weight or only reps blocks saving.
+ */
 export default function Log({ day, exerciseId }: { day: Day; exerciseId: string }) {
   const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
   const exercise = day.exercises[index]
@@ -19,10 +22,13 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
     const saved = exercise === undefined ? [] : mySets(day, exerciseId)
     // Unsaved typing wins over saved sets, so leaving and coming back keeps it.
     const draft = loadDraft(exerciseId)
-    return Array.from({ length: exercise?.sets ?? 0 }, (_, i) => ({
-      kg: draft?.[i]?.kg ?? (saved[i] === undefined ? '' : String(saved[i].kg).replace('.', ',')),
-      reps: draft?.[i]?.reps ?? (saved[i] === undefined ? '' : String(saved[i].reps)),
-    }))
+    return Array.from({ length: exercise?.sets ?? 0 }, (_, i) => {
+      const set = saved.find((item) => item.setIndex === i)
+      return {
+        kg: draft?.[i]?.kg ?? (set === undefined ? '' : String(set.kg).replace('.', ',')),
+        reps: draft?.[i]?.reps ?? (set === undefined ? '' : String(set.reps)),
+      }
+    })
   })
 
   if (exercise === undefined) {
@@ -36,7 +42,11 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
 
   const parsed = rows.map((row) => ({ kg: toNumber(row.kg), reps: toNumber(row.reps) }))
   const complete = parsed.filter((set) => set.kg !== null && set.reps !== null) as { kg: number; reps: number }[]
-  const missing = parsed.length - complete.length
+  // A set with only one of the two filled in is a typo in progress, not a skipped set.
+  const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
+  const skipped = parsed.length - complete.length - half
+  const hadSaved = mySets(day, exerciseId).length > 0
+  const canSave = half === 0 && (complete.length > 0 || hadSaved)
   const total = complete.reduce((sum, set) => sum + set.kg * set.reps, 0)
 
   // Live board for this exercise: everyone else's saved volume, mine as typed.
@@ -56,7 +66,8 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
   }
 
   function save() {
-    saveSets(exerciseId, complete.map((set) => ({ kg: set.kg, reps: Math.round(set.reps) })))
+    if (!canSave) return
+    saveSets(exerciseId, parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null)))
     clearDraft(exerciseId)
     navigate('#/')
   }
@@ -104,6 +115,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
         {rows.map((row, i) => {
           const set = parsed[i]
           const done = set.kg !== null && set.reps !== null
+          const blank = set.kg === null && set.reps === null
           return (
             <div key={i} className="flex items-center gap-2">
               <span className="w-[26px] font-display text-xl font-bold text-muted">{i + 1}ª</span>
@@ -114,7 +126,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="kg"
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event.target.value)}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.kg === null ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
               <input
@@ -124,10 +136,10 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="reps"
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event.target.value)}
-                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />
-              <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : 'text-warn'}`}>
-                {done ? formatKg(set.kg! * set.reps!) : 'falta'}
+              <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
+                {done ? formatKg(set.kg! * set.reps!) : blank ? '–' : 'falta'}
               </span>
             </div>
           )
@@ -148,15 +160,19 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       </ol>
 
       <div className="mt-auto flex flex-col gap-2 pt-6">
-        {missing > 0 && (
+        {half > 0 ? (
           <span role="status" className="text-center text-[13px] font-semibold text-warn">
-            {missing === 1
-              ? 'Preencha carga e reps da série que falta pra salvar.'
-              : `Preencha carga e reps das ${missing} séries que faltam pra salvar.`}
+            {half === 1
+              ? 'Uma série tem só carga ou só reps. Complete ou apague pra salvar.'
+              : `${half} séries têm só carga ou só reps. Complete ou apague pra salvar.`}
           </span>
-        )}
-        <PrimaryButton type="button" disabled={missing > 0} onClick={save}>
-          Salvar séries
+        ) : complete.length > 0 && skipped > 0 ? (
+          <span role="status" className="text-center text-[13px] font-semibold text-muted">
+            {skipped === 1 ? 'A série em branco fica como não feita.' : `As ${skipped} séries em branco ficam como não feitas.`}
+          </span>
+        ) : null}
+        <PrimaryButton type="button" disabled={!canSave} onClick={save}>
+          {complete.length > 0 && skipped > 0 && half === 0 ? `Salvar ${complete.length} de ${parsed.length} séries` : 'Salvar séries'}
         </PrimaryButton>
       </div>
     </Screen>

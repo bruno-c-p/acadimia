@@ -23,6 +23,7 @@ export function withPending(day: Day, pending: PendingSets): Day {
   const entries = day.entries.filter((entry) => !(entry.userId === me.userId && waitingIds.has(entry.exerciseId)))
   for (const [exerciseId, sets] of waiting) {
     sets.forEach((set, setIndex) => {
+      if (set === null) return // a set left undone is not stored
       entries.push({ exerciseId: exerciseId as Entry['exerciseId'], userId: me.userId, setIndex, kg: set.kg, reps: set.reps })
     })
   }
@@ -62,13 +63,13 @@ export function exerciseStandings(day: Day, exerciseId: string): Standing[] {
   return rank(day.members, sumVolumes(day.entries.filter((entry) => entry.exerciseId === exerciseId)))
 }
 
-/** The signed-in member's sets for one exercise, in order. */
-export function mySets(day: Day, exerciseId: string): { kg: number; reps: number }[] {
+/** The signed-in member's logged sets for one exercise, in order. Sets left undone are absent. */
+export function mySets(day: Day, exerciseId: string): { setIndex: number; kg: number; reps: number }[] {
   const me = day.members.find((member) => member.isMe)
   return day.entries
     .filter((entry) => entry.exerciseId === exerciseId && entry.userId === me?.userId)
     .sort((a, b) => a.setIndex - b.setIndex)
-    .map(({ kg, reps }) => ({ kg, reps }))
+    .map(({ setIndex, kg, reps }) => ({ setIndex, kg, reps }))
 }
 
 /** How many of the day's exercises each member has logged. */

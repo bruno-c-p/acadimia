@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   EXERCISE_NOT_FOUND: 'Esse exercício foi removido do treino.',
   WORKOUT_NOT_PUBLISHED: 'O treino ainda não foi publicado.',
   ALL_SETS_REQUIRED: 'Faltou preencher alguma série.',
+  TOO_MANY_SETS: 'Esse exercício tem menos séries agora.',
   BAD_KG: 'Carga inválida.',
   BAD_REPS: 'Repetições inválidas.',
 }

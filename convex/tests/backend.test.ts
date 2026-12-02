@@ -2,7 +2,7 @@
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
 
@@ -109,20 +109,48 @@ test("people outside the group see and save nothing", async () => {
   expect(await code(stranger.mutation(api.sets.save, { exerciseId, sets: [{ kg: 50, reps: 10 }] }))).toBe("NOT_A_MEMBER");
 });
 
-test("every set needs weight and reps, and saving again replaces", async () => {
+test("sets can be left undone, each one needs weight and reps, and saving again replaces", async () => {
   const { admin, friend, groupId } = await setup();
-  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 2 });
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 3 });
   await admin.mutation(api.workouts.publish, { groupId, date: DATE });
-  const save = (sets: { kg: number; reps: number }[]) => code(friend.mutation(api.sets.save, { exerciseId, sets }));
+  type Set = { kg: number; reps: number } | null;
+  const save = (sets: Set[]) => code(friend.mutation(api.sets.save, { exerciseId, sets }));
+  const mine = async () =>
+    (await friend.query(api.workouts.forDate, { groupId, date: DATE }))?.entries
+      .map((entry) => [entry.setIndex, entry.kg, entry.reps])
+      .sort();
 
-  expect(await save([{ kg: 50, reps: 10 }])).toBe("ALL_SETS_REQUIRED");
-  expect(await save([{ kg: 0, reps: 10 }, { kg: 50, reps: 10 }])).toBe("BAD_KG");
-  expect(await save([{ kg: 50, reps: 2.5 }, { kg: 50, reps: 10 }])).toBe("BAD_REPS");
+  expect(await save([{ kg: 0, reps: 10 }])).toBe("BAD_KG");
+  expect(await save([{ kg: 50, reps: 2.5 }])).toBe("BAD_REPS");
+  expect(await save([null, null, null, null])).toBe("TOO_MANY_SETS");
 
-  expect(await save([{ kg: 50, reps: 10 }, { kg: 50, reps: 10 }])).toBe("NO_ERROR");
-  expect(await save([{ kg: 60, reps: 10 }, { kg: 60, reps: 8 }])).toBe("NO_ERROR"); // the offline queue resends
-  const day = await friend.query(api.workouts.forDate, { groupId, date: DATE });
-  expect(day?.entries.map((entry) => entry.kg * entry.reps).sort()).toEqual([480, 600]);
+  // Only the first set done: the missing ones at the end count as undone.
+  expect(await save([{ kg: 50, reps: 10 }])).toBe("NO_ERROR");
+  expect(await mine()).toEqual([[0, 50, 10]]);
+
+  // Skipping the middle set keeps the third in its place.
+  expect(await save([{ kg: 60, reps: 10 }, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR");
+  expect(await save([{ kg: 60, reps: 10 }, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR"); // the offline queue resends
+  expect(await mine()).toEqual([[0, 60, 10], [2, 60, 8]]);
+
+  // A set that was saved and is now blank is removed.
+  expect(await save([null, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR");
+  expect(await mine()).toEqual([[2, 60, 8]]);
+});
+
+test("the cleanup deletes only 1 kg x 1 rep sets, and its dry run changes nothing", async () => {
+  const { t, admin, friend, groupId } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 4 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 1, reps: 1 }, { kg: 50, reps: 5 }, { kg: 1, reps: 1 }, { kg: 0.5, reps: 1 }] });
+
+  const dry = await t.mutation(internal.maintenance.clearBypassSets, { dryRun: true });
+  expect(dry).toMatchObject({ totalRows: 4, rowsToDelete: 2, membersAffected: 1, exercisesPartlySkipped: 1, nearMissesLeftAlone: 1 });
+  expect(await t.run((ctx) => ctx.db.query("setEntries").collect())).toHaveLength(4);
+
+  await t.mutation(internal.maintenance.clearBypassSets, { dryRun: false });
+  const left = await t.run((ctx) => ctx.db.query("setEntries").collect());
+  expect(left.map((entry) => entry.setIndex).sort()).toEqual([1, 3]);
 });
 
 test("the ranking adds up published workouts in the period only", async () => {

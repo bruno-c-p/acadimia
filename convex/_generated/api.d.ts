@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as groups from "../groups.js";
 import type * as lib from "../lib.js";
+import type * as maintenance from "../maintenance.js";
 import type * as ranking from "../ranking.js";
 import type * as sets from "../sets.js";
 import type * as users from "../users.js";
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   groups: typeof groups;
   lib: typeof lib;
+  maintenance: typeof maintenance;
   ranking: typeof ranking;
   sets: typeof sets;
   users: typeof users;
