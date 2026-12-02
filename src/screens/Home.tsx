@@ -14,6 +14,7 @@ import Invite from './Invite'
 import Log from './Log'
 import Profile from './Profile'
 import Ranking from './Ranking'
+import { ScreenSkeleton } from './Skeletons'
 import Today from './Today'
 
 /** Everything after joining a group. One live subscription to today's workout feeds every screen. */
@@ -51,13 +52,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     flushOutbox()
   }, [])
 
-  if (live === undefined) {
-    return (
-      <Screen>
-        <p className="m-auto text-sm text-muted">Carregando…</p>
-      </Screen>
-    )
-  }
+  if (live === undefined) return <ScreenSkeleton route={route} />
   if (live === null) {
     return (
       <Screen>

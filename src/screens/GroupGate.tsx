@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from 'convex/react'
 import { useState, type FormEvent } from 'react'
+import { TextBone } from '../lib/skeleton'
 import { api } from '../../convex/_generated/api'
 import { messageFor } from '../lib/errors'
 import { selectGroup } from '../lib/group'
@@ -100,11 +101,13 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
             autoCapitalize="characters"
             className="h-16 text-center font-display text-4xl font-bold tracking-[0.3em] uppercase"
             hint={
-              code.length < 6 || found === undefined
+              code.length < 6
                 ? undefined
-                : found === null
-                  ? 'Não achei nenhum grupo com esse código.'
-                  : `Grupo "${found.name}" · ${found.members === 1 ? '1 pessoa já está dentro' : `${found.members} pessoas já estão dentro`}`
+                : found === undefined
+                  ? <TextBone>Grupo "Academia" · 3 pessoas já estão dentro</TextBone>
+                  : found === null
+                    ? 'Não achei nenhum grupo com esse código.'
+                    : `Grupo "${found.name}" · ${found.members === 1 ? '1 pessoa já está dentro' : `${found.members} pessoas já estão dentro`}`
             }
             required
           />

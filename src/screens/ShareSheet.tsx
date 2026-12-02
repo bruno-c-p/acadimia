@@ -177,7 +177,11 @@ export default function ShareSheet({
             {current !== undefined ? (
               <img src={current.url} alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`} className="block h-full w-full" />
             ) : (
-              <span className="absolute inset-0 flex items-center justify-center text-sm text-muted">{failed ? '' : 'Gerando imagem…'}</span>
+              !failed && (
+                <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
+                  <span className="sr-only">Gerando imagem…</span>
+                </span>
+              )
             )}
           </div>
         </div>
