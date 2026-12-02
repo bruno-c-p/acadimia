@@ -10,7 +10,8 @@ import { convex } from './convex'
  * the app), then to the server. `sets.save` replaces the previous values, so
  * sending the same sets twice is harmless.
  */
-export type PendingSets = Record<string, { kg: number; reps: number }[]>
+/** One entry per set of the exercise, in order; null is a set left undone. */
+export type PendingSets = Record<string, ({ kg: number; reps: number } | null)[]>
 
 const KEY = 'acadimia.outbox'
 const listeners = new Set<() => void>()
@@ -67,7 +68,7 @@ async function send(exerciseId: string) {
 }
 
 /** Saves the sets on the phone right away and sends them when there is signal. */
-export function saveSets(exerciseId: string, sets: { kg: number; reps: number }[]) {
+export function saveSets(exerciseId: string, sets: PendingSets[string]) {
   rejected = null
   write({ ...pending, [exerciseId]: sets })
   void send(exerciseId)

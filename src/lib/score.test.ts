@@ -52,7 +52,7 @@ test('sets waiting on the phone replace what the server has for that exercise', 
     ['eu', 'supino', 1, 50, 10],
     ['rafa', 'supino', 0, 60, 10],
   ]), { supino: [{ kg: 70, reps: 10 }, { kg: 70, reps: 8 }], removido: [{ kg: 1, reps: 1 }] })
-  expect(mySets(merged, 'supino')).toEqual([{ kg: 70, reps: 10 }, { kg: 70, reps: 8 }])
+  expect(mySets(merged, 'supino')).toEqual([{ setIndex: 0, kg: 70, reps: 10 }, { setIndex: 1, kg: 70, reps: 8 }])
   expect(merged.entries).toHaveLength(3) // rafa's set stays, the removed exercise is ignored
 })
 
@@ -73,4 +73,12 @@ test('name lists read naturally', () => {
   expect(nameList(['Caio', 'Tito'])).toBe('Caio e Tito')
   expect(nameList(['Caio', 'Tito', 'Lia'])).toBe('Caio, Tito e Lia')
   expect(nameList(['Caio', 'Tito', 'Lia', 'Bia'])).toBe('Caio, Tito e mais 2')
+})
+
+test('a set left undone on the phone is not counted and keeps the others in place', () => {
+  const merged = withPending(day([
+    ['eu', 'supino', 0, 50, 10],
+    ['eu', 'supino', 1, 50, 10],
+  ]), { supino: [null, { kg: 70, reps: 8 }, { kg: 70, reps: 6 }] })
+  expect(mySets(merged, 'supino')).toEqual([{ setIndex: 1, kg: 70, reps: 8 }, { setIndex: 2, kg: 70, reps: 6 }])
 })

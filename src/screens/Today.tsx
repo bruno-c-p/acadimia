@@ -136,7 +136,7 @@ export default function Today({ day, date, waitingCount, requestCount }: { day: 
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
-                        {sets.length} séries{sameSets ? ` · ${formatKg(sets[0].kg)} kg × ${sets[0].reps}` : ''} · editar
+                        {sets.length < exercise.sets ? `${sets.length} de ${exercise.sets}` : sets.length} séries{sameSets ? ` · ${formatKg(sets[0].kg)} kg × ${sets[0].reps}` : ''} · editar
                       </span>
                     </div>
                     <div className="flex flex-col items-end gap-0.5">
