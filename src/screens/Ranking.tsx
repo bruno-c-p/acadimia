@@ -2,9 +2,11 @@ import { useQuery } from 'convex/react'
 import { useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { formatKg, weekRange } from '../lib/date'
+import { formatKg, todayKey, weekRange } from '../lib/date'
 import { dayStandings, exercisesDone, rank, type Day, type Standing } from '../lib/score'
+import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Eyebrow, TabScreen, Title } from '../lib/ui'
+import ShareSheet from './ShareSheet'
 
 type Period = 'today' | 'week' | 'all'
 const PERIODS: { id: Period; label: string }[] = [
@@ -20,6 +22,7 @@ function initials(name: string): string {
 /** Volume ranking for today (live), this week or all time. */
 export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'groups'> }) {
   const [period, setPeriod] = useState<Period>('today')
+  const [sharing, setSharing] = useState<ShareSummary | null>(null)
   const range = period === 'week' ? weekRange() : {}
   const totals = useQuery(api.ranking.totals, period === 'today' ? 'skip' : { groupId, ...range })
 
@@ -38,12 +41,28 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
 
   return (
     <TabScreen current="ranking" isAdmin={day.isAdmin}>
-      <div className="flex flex-col gap-0.5">
-        <Eyebrow>
-          {day.group.name} · {day.members.length} {day.members.length === 1 ? 'pessoa' : 'pessoas'}
-        </Eyebrow>
-        <Title>Ranking</Title>
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Eyebrow>
+            {day.group.name} · {day.members.length} {day.members.length === 1 ? 'pessoa' : 'pessoas'}
+          </Eyebrow>
+          <Title>Ranking</Title>
+        </div>
+        {day.workout !== null && (
+          <button
+            type="button"
+            aria-label="Compartilhar ranking do dia"
+            onClick={() => setSharing(summarize(day, todayKey()))}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+            </svg>
+          </button>
+        )}
       </div>
+
+      {sharing !== null && <ShareSheet summary={sharing} fileDate={todayKey()} initialKind="ranking" onClose={() => setSharing(null)} />}
 
       <div role="group" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
         {PERIODS.map((item) => (
