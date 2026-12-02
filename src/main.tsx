@@ -6,6 +6,7 @@ import { api } from '../convex/_generated/api'
 import App from './App.tsx'
 import './index.css'
 import { convex } from './lib/convex'
+import UpdateBanner from './lib/UpdateBanner'
 
 // Reload as soon as a new deploy's service worker takes over, and check for one
 // every 30 minutes and whenever the app comes back to the foreground, so an
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
       }}
     >
       <App />
+      <UpdateBanner />
     </ConvexAuthProvider>
   </StrictMode>,
 )

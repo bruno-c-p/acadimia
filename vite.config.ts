@@ -1,10 +1,38 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { execSync } from 'node:child_process'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/** Which build this is: the deployed commit on Vercel, else the local commit, else the build time. */
+function buildId(): string {
+  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA
+  try {
+    return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return String(Date.now())
+  }
+}
+
+const BUILD_ID = buildId()
+
+/** Writes /version.json next to the app so open tabs can tell a newer deploy is live. */
+function versionFile(): Plugin {
+  return {
+    name: 'acadimia-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: BUILD_ID }) })
+    },
+  }
+}
+
 export default defineConfig({
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
   plugins: [
+    versionFile(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -30,6 +58,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
+        // Never answer the version check from the service worker.
+        navigateFallbackDenylist: [/^\/version\.json/],
       },
     }),
   ],
