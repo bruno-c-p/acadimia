@@ -39,204 +39,31 @@ input::placeholder {
   color: #8b8e80;
 }
 
-/* Motion. Shared curves; every effect drops movement and blur under reduced motion. */
-:root {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+/* Share sheet: a modal <dialog> pinned to the bottom that slides up. */
+.share-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  max-height: 100dvh;
+  transition:
+    transform 260ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 200ms ease;
 }
-
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
+.share-sheet::backdrop {
+  background: rgb(0 0 0 / 0.65);
 }
-
-@layer components {
-  .pressable {
-    transition: transform 160ms var(--ease-out);
-  }
-  .pressable.fade-fill {
-    transition:
-      background-color 200ms ease,
-      color 200ms ease,
-      transform 160ms var(--ease-out);
-  }
-  .pressable:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-
-  /* Segmented picker: one pill slides under the options. */
-  .segmented {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(var(--count), 1fr);
-    gap: var(--gap);
-    padding: var(--pad);
-  }
-  .segmented-pill {
-    position: absolute;
-    inset-block: var(--pad);
-    left: var(--pad);
-    width: calc((100% - 2 * var(--pad) - (var(--count) - 1) * var(--gap)) / var(--count));
-    transform: translateX(calc(var(--index) * (100% + var(--gap))));
-    transition: transform 240ms var(--ease-in-out);
-  }
-  .segmented > button {
-    position: relative;
-    transition:
-      color 160ms ease,
-      border-color 160ms ease;
-  }
-
-  /* Podium: bars rise from the floor, 3rd then 2nd then 1st (--delay per step). */
-  .podium-step > * {
-    animation: fade-up 240ms ease-out var(--delay) both;
-  }
-  .podium-step > .podium-bar {
-    animation: podium-rise 340ms var(--ease-out) var(--delay) both;
-  }
-
-  /* Two stacked labels that crossfade in place. */
-  .morph-label {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    transition:
-      opacity 200ms ease,
-      filter 200ms ease,
-      transform 200ms var(--ease-out);
-  }
-  .morph-label[data-hidden='true'] {
+@starting-style {
+  .share-sheet[open] {
+    transform: translateY(24px);
     opacity: 0;
-    filter: blur(3px);
-    transform: translateY(4px) scale(0.98);
   }
-
-  /* Reveal: the row opens before its text fades in, and closes faster. */
-  .reveal {
-    display: grid;
-    grid-template-rows: 0fr;
-    margin-bottom: calc(-1 * var(--reveal-gap));
-    transition: grid-template-rows 150ms var(--ease-out);
-  }
-  .reveal[data-open='true'] {
-    grid-template-rows: 1fr;
-    transition-duration: 200ms;
-  }
-  .reveal > div {
-    overflow: hidden;
-  }
-  .reveal-body {
-    display: flex;
-    flex-direction: column;
-    padding-bottom: var(--reveal-gap);
-    opacity: 0;
-    transform: translateY(-4px);
-    transition:
-      opacity 150ms ease,
-      transform 150ms var(--ease-out);
-  }
-  .reveal[data-open='true'] .reveal-body {
-    opacity: 1;
-    transform: none;
-    transition-duration: 200ms;
-    transition-delay: 40ms;
-  }
-  @starting-style {
-    .reveal[data-open='true'] .reveal-body[data-enter='true'] {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
-  }
-
-  /* Rows added after the list first shows rise into place. */
-  .enter-rows[data-animate='true'] > li {
-    transition:
-      opacity 220ms var(--ease-out),
-      transform 220ms var(--ease-out);
-  }
-  @starting-style {
-    .enter-rows[data-animate='true'] > li {
-      opacity: 0;
-      transform: translateY(6px) scale(0.98);
-    }
-  }
-
-  /* Share sheet: a modal <dialog> pinned to the bottom that slides up. */
+}
+@media (prefers-reduced-motion: reduce) {
   .share-sheet {
-    position: fixed;
-    inset: auto 0 0 0;
-    max-height: 100dvh;
-    transition:
-      transform 260ms var(--ease-out),
-      opacity 200ms ease;
-  }
-  .share-sheet::backdrop {
-    background: rgb(0 0 0 / 0.65);
+    transition-property: opacity;
   }
   @starting-style {
     .share-sheet[open] {
-      transform: translateY(24px);
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .pressable:active:not(:disabled) {
       transform: none;
     }
-    .segmented-pill {
-      transition: none;
-    }
-    .podium-step > * {
-      animation-name: fade-in;
-    }
-    .podium-step > .podium-bar {
-      animation: none;
-    }
-    .morph-label[data-hidden='true'] {
-      filter: none;
-      transform: none;
-    }
-    .reveal {
-      transition: none;
-    }
-    .reveal .reveal-body {
-      transform: none;
-      transition-property: opacity;
-    }
-    .enter-rows[data-animate='true'] > li {
-      transition-property: opacity;
-    }
-    .share-sheet {
-      transition-property: opacity;
-    }
-    @starting-style {
-      .share-sheet[open] {
-        transform: none;
-      }
-    }
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@keyframes podium-rise {
-  from {
-    clip-path: inset(100% 0 0 0 round 14px 14px 0 0);
-  }
-  to {
-    clip-path: inset(0 round 14px 14px 0 0);
   }
 }

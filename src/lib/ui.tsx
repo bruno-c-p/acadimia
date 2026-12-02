@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
 /** Full-height phone column every screen sits in. */
 export function Screen({ children }: { children: ReactNode }) {
@@ -21,7 +21,7 @@ export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes
   return (
     <button
       {...props}
-      className={`pressable fade-fill flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
+      className={`flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
     />
   )
 }
@@ -30,7 +30,7 @@ export function TextButton({ className = '', ...props }: ButtonHTMLAttributes<HT
   return (
     <button
       {...props}
-      className={`pressable flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
+      className={`flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
     />
   )
 }
@@ -65,29 +65,6 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * Opens a row for a message instead of popping it in, and keeps showing the
- * last message while the row closes. `gap` is the parent's flex gap in px,
- * cancelled while closed so the layout matches having no row at all.
- */
-export function Reveal({ children, gap = 0 }: { children: ReactNode; gap?: number }) {
-  const open = children !== null && children !== undefined && children !== false
-  // `opens` keys the body, so each opening mounts it fresh and an alert inside is announced again.
-  const [last, setLast] = useState({ open, children, opens: 0 })
-  if (open !== last.open || (open && children !== last.children)) {
-    setLast({ open, children: open ? children : last.children, opens: open && !last.open ? last.opens + 1 : last.opens })
-  }
-  return (
-    <div className="reveal" data-open={open} inert={!open} style={{ '--reveal-gap': `${gap}px` } as CSSProperties}>
-      <div>
-        <div key={last.opens} className="reveal-body" data-enter={last.opens > 0}>
-          {open ? children : last.children}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 const TAB_ICONS = {
   today: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
   ranking: 'M4 20V11h5v9M9 20V5h6v15M15 20v-6h5v6M3 20h18',
@@ -111,7 +88,7 @@ export function TabBar({ current, isAdmin }: { current: 'today' | 'ranking' | 'a
           key={tab.id}
           href={tab.href}
           aria-current={tab.id === current ? 'page' : undefined}
-          className={`pressable flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
+          className={`flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
         >
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d={TAB_ICONS[tab.id]} />
@@ -135,7 +112,7 @@ export function TabScreen({ current, isAdmin, children }: { current: 'today' | '
 
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <a href={href} aria-label={label} className="pressable -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
+    <a href={href} aria-label={label} className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M15 5l-7 7 7 7" />
       </svg>
@@ -145,40 +122,4 @@ export function BackLink({ href, label }: { href: string; label: string }) {
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <h2 className="m-0 text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</h2>
-}
-
-/** A row of toggle buttons with one pill that slides to the selected option. */
-export function Segmented<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-  gap,
-  pad = 0,
-  className = '',
-  pillClassName,
-  optionClassName,
-}: {
-  label: string
-  options: { value: T; label: ReactNode }[]
-  value: T
-  onChange: (value: T) => void
-  gap: number
-  pad?: number
-  className?: string
-  pillClassName: string
-  optionClassName: (selected: boolean) => string
-}) {
-  const index = options.findIndex((option) => option.value === value)
-  const style = { '--count': options.length, '--index': index, '--gap': `${gap}px`, '--pad': `${pad}px` } as CSSProperties
-  return (
-    <div role="group" aria-label={label} className={`segmented ${className}`} style={style}>
-      <span aria-hidden="true" className={`segmented-pill ${pillClassName}`} />
-      {options.map((option) => (
-        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={optionClassName(option.value === value)}>
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
 }

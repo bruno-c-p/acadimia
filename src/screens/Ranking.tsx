@@ -1,16 +1,16 @@
 import { useQuery } from 'convex/react'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, weekRange } from '../lib/date'
-import { dayStandings, rank, type Day, type Standing } from '../lib/score'
-import { Eyebrow, Segmented, TabScreen, Title } from '../lib/ui'
+import { dayStandings, exercisesDone, rank, type Day, type Standing } from '../lib/score'
+import { Eyebrow, TabScreen, Title } from '../lib/ui'
 
 type Period = 'today' | 'week' | 'all'
-const PERIODS: { value: Period; label: string }[] = [
-  { value: 'today', label: 'Hoje' },
-  { value: 'week', label: 'Semana' },
-  { value: 'all', label: 'Geral' },
+const PERIODS: { id: Period; label: string }[] = [
+  { id: 'today', label: 'Hoje' },
+  { id: 'week', label: 'Semana' },
+  { id: 'all', label: 'Geral' },
 ]
 
 function initials(name: string): string {
@@ -33,7 +33,8 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
   // Podium order on screen: 2nd, 1st, 3rd.
   const steps = podium.length === 3 ? [podium[1], podium[0], podium[2]] : []
   const heights = ['h-[100px]', 'h-[140px]', 'h-[76px]']
-  const delays = ['60ms', '120ms', '0ms'] // rise 3rd, then 2nd, then 1st
+  const sizes = ['text-4xl', 'text-5xl', 'text-3xl']
+  const done = exercisesDone(day)
 
   return (
     <TabScreen current="ranking" isAdmin={day.isAdmin}>
@@ -44,32 +45,39 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
         <Title>Ranking</Title>
       </div>
 
-      <Segmented
-        label="Período"
-        options={PERIODS}
-        value={period}
-        onChange={setPeriod}
-        gap={4}
-        pad={4}
-        className="mt-4 rounded-[14px] bg-surface"
-        pillClassName="rounded-[10px] bg-chalk"
-        optionClassName={(selected) => `h-11 rounded-[10px] text-sm font-semibold ${selected ? 'text-ink' : 'text-muted'}`}
-      />
+      <div role="group" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
+        {PERIODS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={period === item.id}
+            onClick={() => setPeriod(item.id)}
+            className={`h-11 rounded-[10px] text-sm font-semibold ${period === item.id ? 'bg-chalk text-ink' : 'text-muted'}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       {standings === undefined ? (
         <p className="mt-6 text-sm text-muted">Carregando…</p>
       ) : (
         <>
           {steps.length === 3 && (
-            <div key={period} className="mt-[22px] grid grid-cols-3 items-end gap-2.5 border-b border-line">
+            <div className="mt-[22px] grid grid-cols-3 items-end gap-2.5 border-b border-line">
               {steps.map((member, at) => (
-                <div key={member.userId} className="podium-step flex flex-col items-center gap-2" style={{ '--delay': delays[at] } as CSSProperties}>
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 font-display text-lg font-bold ${member.isMe ? 'border-2 border-lime' : ''}`}>
+                <div key={member.userId} className="flex flex-col items-center gap-2">
+                  {at === 1 && (
+                    <svg role="img" aria-label={period === 'today' ? 'Líder do dia' : period === 'week' ? 'Líder da semana' : 'Líder geral'} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-lime">
+                      <path d="M4 18l-1-10 5 4 4-7 4 7 5-4-1 10z" />
+                    </svg>
+                  )}
+                  <div className={`flex items-center justify-center rounded-full bg-surface-2 font-display font-bold ${at === 1 ? 'h-14 w-14 text-xl' : 'h-12 w-12 text-lg'} ${member.isMe ? 'border-2 border-lime' : ''}`}>
                     {initials(member.nickname)}
                   </div>
                   <span className="max-w-full truncate text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
-                  <div className={`podium-bar flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${heights[at]} ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
-                    <span className={`font-display leading-none font-bold ${at === 1 ? 'text-5xl' : 'text-4xl'}`}>{member.position}º</span>
+                  <div className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${heights[at]} ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
+                    <span className={`font-display leading-none font-bold ${sizes[at]}`}>{member.position}º</span>
                     <span className={`text-[13px] ${at === 1 ? 'font-semibold' : 'text-muted'}`}>{formatKg(member.volume)} kg</span>
                   </div>
                 </div>
@@ -84,6 +92,11 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
                   {member.position !== null ? `${member.position}º` : '–'}
                 </span>
                 <span className="flex-1 truncate text-[15px] font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
+                {member.position !== null && period === 'today' && day.exercises.length > 0 && (
+                  <span className={`text-xs ${member.isMe ? '' : 'text-muted'}`}>
+                    {done.get(member.userId) ?? 0} de {day.exercises.length} feitos
+                  </span>
+                )}
                 {member.position === null && <span className="text-xs text-warn">{period === 'today' ? 'ainda não treinou' : 'sem volume'}</span>}
                 <span className={`w-[84px] text-right font-display text-[22px] font-bold ${member.position === null ? 'text-muted' : ''}`}>
                   {formatKg(member.volume)} kg
@@ -94,7 +107,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
 
           <p className="mt-3.5 mb-0 text-xs leading-[1.45] text-muted">
             Volume = carga × repetições, somando todas as séries de todos os exercícios
-            {period === 'today' ? ' do dia.' : period === 'week' ? ' de segunda a domingo.' : ' desde o começo do grupo.'}
+            {period === 'today' ? ' do dia. O placar fecha às 23:59.' : period === 'week' ? ' de segunda a domingo.' : ' desde o começo do grupo.'}
           </p>
         </>
       )}

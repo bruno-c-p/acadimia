@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { renderShareImage, shareImage, SHARE_SIZES, type ShareFormat, type ShareSummary } from '../lib/shareCard'
-import { ErrorNote, PrimaryButton, Segmented, TextButton } from '../lib/ui'
+import { ErrorNote, PrimaryButton, TextButton } from '../lib/ui'
 
 type Rendered = { blob: Blob; url: string }
 
@@ -79,17 +79,19 @@ export default function ShareSheet({ summary, fileDate, onClose }: { summary: Sh
           Compartilhar treino
         </h2>
 
-        <Segmented
-          label="Formato da imagem"
-          options={FORMATS}
-          value={format}
-          onChange={setFormat}
-          gap={4}
-          pad={4}
-          className="rounded-2xl bg-ink"
-          pillClassName="rounded-xl bg-surface-2"
-          optionClassName={(selected) => `h-11 rounded-xl text-sm font-semibold ${selected ? 'text-chalk' : 'text-muted'}`}
-        />
+        <div role="group" aria-label="Formato da imagem" className="grid grid-cols-2 gap-1 rounded-2xl bg-ink p-1">
+          {FORMATS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={option.value === format}
+              onClick={() => setFormat(option.value)}
+              className={`h-11 rounded-xl text-sm font-semibold transition-colors duration-150 ${option.value === format ? 'bg-surface-2 text-chalk' : 'text-muted'}`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
 
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <div
