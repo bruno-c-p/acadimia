@@ -111,6 +111,112 @@ export const removeExercise = mutation({
   },
 });
 
+/**
+ * Admin: fixes an exercise's name or set count. Sets already logged stay; the
+ * count can't go below the highest set someone already logged, so nothing is lost.
+ */
+export const updateExercise = mutation({
+  args: { exerciseId: v.id("exercises"), name: v.string(), sets: v.number() },
+  handler: async (ctx, args) => {
+    const exercise = await ctx.db.get("exercises", args.exerciseId);
+    if (exercise === null) throw new ConvexError("EXERCISE_NOT_FOUND");
+    const workout = await ctx.db.get("workouts", exercise.workoutId);
+    if (workout === null) throw new ConvexError("WORKOUT_NOT_FOUND");
+    await requireAdmin(ctx, workout.groupId);
+    const name = cleanName(args.name, 40);
+    if (!Number.isInteger(args.sets) || args.sets < 1 || args.sets > 10) throw new ConvexError("BAD_SETS");
+
+    if (args.sets < exercise.sets) {
+      const entries = await ctx.db
+        .query("setEntries")
+        .withIndex("by_exercise_user_set", (q) => q.eq("exerciseId", args.exerciseId))
+        .collect();
+      if (entries.some((entry) => entry.setIndex >= args.sets)) throw new ConvexError("SETS_ALREADY_LOGGED");
+    }
+    await ctx.db.patch("exercises", args.exerciseId, { name, sets: args.sets });
+    return null;
+  },
+});
+
+/** Admin: swaps an exercise with the one above or below it. */
+export const moveExercise = mutation({
+  args: { exerciseId: v.id("exercises"), direction: v.union(v.literal("up"), v.literal("down")) },
+  handler: async (ctx, args) => {
+    const exercise = await ctx.db.get("exercises", args.exerciseId);
+    if (exercise === null) throw new ConvexError("EXERCISE_NOT_FOUND");
+    const workout = await ctx.db.get("workouts", exercise.workoutId);
+    if (workout === null) throw new ConvexError("WORKOUT_NOT_FOUND");
+    await requireAdmin(ctx, workout.groupId);
+
+    const list = (await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect()).sort(
+      (a, b) => a.order - b.order,
+    );
+    const from = list.findIndex((e) => e._id === args.exerciseId);
+    const to = args.direction === "up" ? from - 1 : from + 1;
+    if (to < 0 || to >= list.length) return null;
+    [list[from], list[to]] = [list[to], list[from]];
+    // Renumber the whole list, which also repairs any duplicate orders.
+    for (const [index, item] of list.entries()) {
+      if (item.order !== index) await ctx.db.patch("exercises", item._id, { order: index });
+    }
+    return null;
+  },
+});
+
+/** Admin: the last days before `before` that had a workout, to copy exercises from. */
+export const recent = query({
+  args: { groupId: v.id("groups"), before: v.string() },
+  handler: async (ctx, args) => {
+    checkDate(args.before);
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return [];
+    const group = await ctx.db.get("groups", args.groupId);
+    if (group === null || group.adminId !== userId) return [];
+    const workouts = await ctx.db
+      .query("workouts")
+      .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lt("date", args.before))
+      .order("desc")
+      .take(8);
+    const result = [];
+    for (const workout of workouts) {
+      const exercises = (await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect()).sort(
+        (a, b) => a.order - b.order,
+      );
+      if (exercises.length > 0) result.push({ date: workout.date, exercises: exercises.map((e) => ({ name: e.name, sets: e.sets })) });
+    }
+    return result;
+  },
+});
+
+/**
+ * Admin: appends the exercises of another day's workout to this day's,
+ * creating the draft if needed. Only the plan is copied, never anyone's sets.
+ */
+export const copyFrom = mutation({
+  args: { groupId: v.id("groups"), date: v.string(), fromDate: v.string() },
+  handler: async (ctx, args) => {
+    checkDate(args.date);
+    checkDate(args.fromDate);
+    await requireAdmin(ctx, args.groupId);
+    if (args.date === args.fromDate) throw new ConvexError("SAME_DAY");
+    const source = await findWorkout(ctx, args.groupId, args.fromDate);
+    if (source === null) throw new ConvexError("WORKOUT_NOT_FOUND");
+    const sourceExercises = (await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", source._id)).collect()).sort(
+      (a, b) => a.order - b.order,
+    );
+    if (sourceExercises.length === 0) throw new ConvexError("NO_EXERCISES");
+
+    const workout = await findWorkout(ctx, args.groupId, args.date);
+    const workoutId = workout?._id ?? (await ctx.db.insert("workouts", { groupId: args.groupId, date: args.date, status: "draft" }));
+    const existing = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workoutId)).collect();
+    let order = existing.reduce((max, e) => Math.max(max, e.order), -1) + 1;
+    for (const exercise of sourceExercises) {
+      await ctx.db.insert("exercises", { workoutId, name: exercise.name, sets: exercise.sets, order: order++ });
+    }
+    return sourceExercises.length;
+  },
+});
+
 /** Admin: makes the day's workout visible to the group. */
 export const publish = mutation({
   args: { groupId: v.id("groups"), date: v.string() },

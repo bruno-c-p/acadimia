@@ -28,6 +28,9 @@ const MESSAGES: Record<string, string> = {
   TOO_MANY_SETS: 'Esse exercício tem menos séries agora.',
   BAD_KG: 'Carga inválida.',
   BAD_REPS: 'Repetições inválidas.',
+  SETS_ALREADY_LOGGED: 'Já tem gente com séries lançadas além desse número. Escolha mais séries.',
+  SAME_DAY: 'Escolha outro dia pra copiar.',
+  WORKOUT_NOT_FOUND: 'Não achei o treino desse dia.',
 }
 
 const FALLBACK = 'Algo deu errado. Tente de novo.'
