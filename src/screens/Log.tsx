@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { formatKg } from '../lib/date'
-import { clearDraft, loadDraft, saveDraft } from '../lib/drafts'
+import { useEffect, useRef, useState } from 'react'
+import { formatKg, longDate } from '../lib/date'
+import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { saveSets } from '../lib/outbox'
 import { navigate } from '../lib/router'
+import { kgText, nextExercise, suggestedKg, type LastLoad } from '../lib/logging'
 import { exerciseStandings, mySets, rank, sumVolumes, type Day } from '../lib/score'
-import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel } from '../lib/ui'
+import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
 
 function toNumber(text: string): number | null {
   const value = Number.parseFloat(text.replace(',', '.'))
@@ -14,22 +15,43 @@ function toNumber(text: string): number | null {
 /**
  * Log weight and reps for the sets of one exercise. Sets left blank are saved
  * as not done (zero volume); a set with only weight or only reps blocks saving.
+ * Weight fields start with what the person lifted last time (`auto`); such a
+ * set without reps still counts as blank. Saving moves on to the next exercise.
  */
-export default function Log({ day, exerciseId }: { day: Day; exerciseId: string }) {
+export default function Log({ day, exerciseId, lastLoad }: { day: Day; exerciseId: string; lastLoad?: LastLoad }) {
   const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
   const exercise = day.exercises[index]
-  const [rows, setRows] = useState(() => {
+  const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : mySets(day, exerciseId)
     // Unsaved typing wins over saved sets, so leaving and coming back keeps it.
     const draft = loadDraft(exerciseId)
     return Array.from({ length: exercise?.sets ?? 0 }, (_, i) => {
+      const kept = draft?.[i]
+      if (kept !== undefined) return kept
       const set = saved.find((item) => item.setIndex === i)
-      return {
-        kg: draft?.[i]?.kg ?? (set === undefined ? '' : String(set.kg).replace('.', ',')),
-        reps: draft?.[i]?.reps ?? (set === undefined ? '' : String(set.reps)),
-      }
+      if (set !== undefined) return { kg: kgText(set.kg), reps: String(set.reps) }
+      const suggestion = suggestedKg(lastLoad, i)
+      return suggestion === null ? { kg: '', reps: '' } : { kg: kgText(suggestion), reps: '', auto: true }
     })
   })
+
+  // Last time's weights can arrive after the screen opens: fill the sets still empty, once.
+  const filled = useRef(lastLoad !== undefined)
+  useEffect(() => {
+    if (lastLoad === undefined || filled.current) return
+    filled.current = true
+    setRows((current) =>
+      current.map((row, i) => {
+        const suggestion = suggestedKg(lastLoad, i)
+        return row.kg === '' && row.reps === '' && suggestion !== null ? { kg: kgText(suggestion), reps: '', auto: true } : row
+      }),
+    )
+  }, [lastLoad])
+
+  // Coming from the previous exercise, start at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
 
   if (exercise === undefined) {
     return (
@@ -40,7 +62,12 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
     )
   }
 
-  const parsed = rows.map((row) => ({ kg: toNumber(row.kg), reps: toNumber(row.reps) }))
+  // A weight filled in from last time with no reps is a set not done yet, not half a set.
+  const parsed = rows.map((row) => {
+    const reps = toNumber(row.reps)
+    return { kg: row.auto && reps === null ? null : toNumber(row.kg), reps }
+  })
+  const hasAuto = rows.some((row) => row.auto)
   const complete = parsed.filter((set) => set.kg !== null && set.reps !== null) as { kg: number; reps: number }[]
   // A set with only one of the two filled in is a typo in progress, not a skipped set.
   const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
@@ -60,16 +87,19 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
 
   function update(i: number, field: 'kg' | 'reps', value: string) {
     const clean = value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6)
-    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean } : row))
+    // Touching the weight makes it the person's own.
+    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto } : row))
     setRows(next)
     saveDraft(exerciseId, next)
   }
 
-  function save() {
+  const next = nextExercise(day, exerciseId)
+
+  function save(goNext: boolean) {
     if (!canSave) return
     saveSets(exerciseId, parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null)))
     clearDraft(exerciseId)
-    navigate('#/')
+    navigate(goNext && next !== undefined ? `#/registrar/${next.exerciseId}` : '#/')
   }
 
   return (
@@ -85,6 +115,9 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
       <div className="mt-1 flex flex-col gap-1">
         <h1 className="m-0 font-display text-[40px] leading-none font-bold uppercase">{exercise.name}</h1>
         <span className="text-sm text-muted">Volume = carga × reps, somando as {exercise.sets} séries.</span>
+        {hasAuto && lastLoad !== undefined && (
+          <span className="text-sm text-lime">Carga da última vez ({longDate(lastLoad.date)}). É só pôr as reps.</span>
+        )}
       </div>
 
       <div className="mt-3.5 flex flex-col gap-1.5 rounded-[20px] bg-surface px-[18px] py-3.5">
@@ -126,7 +159,7 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
                 placeholder="kg"
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event.target.value)}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${row.auto && set.reps === null ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
               <input
@@ -171,9 +204,21 @@ export default function Log({ day, exerciseId }: { day: Day; exerciseId: string 
             {skipped === 1 ? 'A série em branco fica como não feita.' : `As ${skipped} séries em branco ficam como não feitas.`}
           </span>
         ) : null}
-        <PrimaryButton type="button" disabled={!canSave} onClick={save}>
-          {complete.length > 0 && skipped > 0 && half === 0 ? `Salvar ${complete.length} de ${parsed.length} séries` : 'Salvar séries'}
+        <PrimaryButton type="button" disabled={!canSave} onClick={() => save(true)}>
+          {next !== undefined
+            ? 'Salvar e ir pro próximo'
+            : complete.length > 0 && skipped > 0 && half === 0
+              ? `Salvar ${complete.length} de ${parsed.length} séries`
+              : 'Salvar séries'}
         </PrimaryButton>
+        {next !== undefined && (
+          <>
+            <span className="text-center text-[13px] text-muted">Próximo: {next.name}</span>
+            <TextButton type="button" disabled={!canSave} onClick={() => save(false)}>
+              Salvar e voltar pra lista
+            </TextButton>
+          </>
+        )}
       </div>
     </Screen>
   )

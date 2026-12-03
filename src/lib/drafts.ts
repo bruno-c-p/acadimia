@@ -6,7 +6,8 @@ import { todayKey } from './date'
  * was lost on the way back in. Kept on the phone (it survives closing the
  * app) and only for today: yesterday's half-typed sets are dropped.
  */
-export type DraftRow = { kg: string; reps: string }
+/** `auto` marks a weight filled in from last time that the person has not touched. */
+export type DraftRow = { kg: string; reps: string; auto?: boolean }
 
 type Drafts = { date: string; rows: Record<string, DraftRow[]> }
 
