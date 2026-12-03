@@ -69,6 +69,12 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
       )}
 
       <div className="mt-6 flex flex-col gap-1">
+        <a
+          href={`#/dia/${today}`}
+          className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline"
+        >
+          {day.isAdmin ? 'Corrigir séries (suas ou do grupo)' : 'Corrigir séries de outro dia'}
+        </a>
         <a href="#/convidar" className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">
           Grupos e convites
         </a>
@@ -199,20 +205,23 @@ function Numbers({ days, records, today }: { days: Data['days']; records: Data['
 
       {history.length > 0 && (
         <>
-          <div className="mt-[22px] mb-2.5">
+          <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
             <SectionLabel>Histórico</SectionLabel>
+            <span className="text-xs text-muted">toque pra corrigir</span>
           </div>
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
             {history.map((item) => (
-              <li key={item.date} className="flex h-[52px] items-center gap-3 rounded-xl bg-surface px-3.5">
-                <span className={`w-9 font-display text-xl font-bold ${item.position === 1 ? 'text-lime' : ''}`}>{item.position}º</span>
-                <span className="flex flex-1 flex-col">
-                  <span className="text-[15px] font-semibold">{item.date === today ? 'Hoje' : shortDate(item.date)}</span>
-                  <span className="text-xs text-muted">
-                    de {item.people} {item.people === 1 ? 'pessoa' : 'pessoas'}
+              <li key={item.date}>
+                <a href={`#/dia/${item.date}`} className="flex h-[52px] items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
+                  <span className={`w-9 font-display text-xl font-bold ${item.position === 1 ? 'text-lime' : ''}`}>{item.position}º</span>
+                  <span className="flex flex-1 flex-col">
+                    <span className="text-[15px] font-semibold">{item.date === today ? 'Hoje' : shortDate(item.date)}</span>
+                    <span className="text-xs text-muted">
+                      de {item.people} {item.people === 1 ? 'pessoa' : 'pessoas'}
+                    </span>
                   </span>
-                </span>
-                <span className="font-display text-[22px] font-bold">{formatKg(item.volume)} kg</span>
+                  <span className="font-display text-[22px] font-bold">{formatKg(item.volume)} kg</span>
+                </a>
               </li>
             ))}
           </ol>

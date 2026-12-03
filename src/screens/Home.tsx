@@ -5,13 +5,15 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
-import { useRoute } from '../lib/router'
-import { withPending } from '../lib/score'
+import { useRoute, type Route } from '../lib/router'
+import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
-import { ErrorNote, Screen, TextButton } from '../lib/ui'
+import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
+import { Loading } from '../lib/skeleton'
 import Admin from './Admin'
 import Invite from './Invite'
 import Log from './Log'
+import PastDay from './PastDay'
 import Profile from './Profile'
 import Ranking from './Ranking'
 import { ScreenSkeleton } from './Skeletons'
@@ -72,6 +74,10 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const day = withPending(live, pending)
   const waitingCount = day.exercises.filter((exercise) => pending[exercise.exerciseId] !== undefined).length
 
+  if (route.name === 'day' || route.name === 'fix') {
+    // Today's sets come from the live subscription above; other days load on their own.
+    return route.date === date ? <DayRoute route={route} day={day} today={date} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} />
+  }
   if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)} />
   if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
   if (route.name === 'profile') return <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
@@ -92,4 +98,44 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
       <Today day={day} date={date} groupId={groupId} waitingCount={waitingCount} requestCount={requests?.length ?? 0} />
     </>
   )
+}
+
+type DayRouteName = Extract<Route, { name: 'day' | 'fix' }>
+
+function DayRoute({ route, day, today }: { route: DayRouteName; day: Day; today: string }) {
+  if (route.name === 'day') return <PastDay day={day} date={route.date} today={today} userId={route.userId} />
+  // The admin is the only one who can open someone else's sets; Log checks the person is in the group.
+  const userId = day.isAdmin ? route.userId : undefined
+  return (
+    <Log
+      key={`${route.exerciseId}/${userId ?? ''}`}
+      day={day}
+      exerciseId={route.exerciseId}
+      userId={userId}
+      past={{ backHref: route.userId === undefined ? `#/dia/${route.date}` : `#/dia/${route.date}/de/${route.userId}`, date: route.date }}
+    />
+  )
+}
+
+/** A day other than today, to fix sets in it. Needs signal: past days are not kept on the phone. */
+function OtherDay({ route, groupId, today, connected }: { route: DayRouteName; groupId: Id<'groups'>; today: string; connected: boolean }) {
+  const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
+  const pending = usePendingSets()
+  if (fresh === undefined) {
+    return (
+      <Screen>
+        <BackLink href="#/perfil" label="Voltar para o perfil" />
+        <Loading className="m-auto text-sm text-muted">Carregando o dia…</Loading>
+      </Screen>
+    )
+  }
+  if (fresh === null) {
+    return (
+      <Screen>
+        <BackLink href="#/perfil" label="Voltar para o perfil" />
+        <ErrorNote>Você não está mais neste grupo.</ErrorNote>
+      </Screen>
+    )
+  }
+  return <DayRoute route={route} day={withPending(fresh, pending)} today={today} />
 }

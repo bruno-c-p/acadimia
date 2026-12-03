@@ -67,8 +67,10 @@ export const lastLoads = query({
 });
 
 /**
- * Saves the caller's sets for one exercise. `sets[i]` is the i-th set of the
- * exercise, or null for a set the member did not do: that set is not stored
+ * Saves one member's sets for one exercise, on any day: a typo from last week
+ * can be fixed too. By default the sets are the caller's; the group's admin
+ * can pass `userId` to correct (or clear) another member's sets.
+ * `sets[i]` is the i-th set of the exercise, or null for a set the member did not do: that set is not stored
  * (and a value saved for it before is removed), so it counts zero volume.
  * Missing entries at the end are the same as null. Saving again replaces the
  * previous values, so the offline queue can safely resend the same call.
@@ -76,6 +78,8 @@ export const lastLoads = query({
 export const save = mutation({
   args: {
     exerciseId: v.id("exercises"),
+    /** Whose sets. Left out (or the caller's own id) means the caller's. */
+    userId: v.optional(v.id("users")),
     sets: v.array(v.union(v.null(), v.object({ kg: v.number(), reps: v.number() }))),
   },
   handler: async (ctx, args) => {
@@ -83,7 +87,12 @@ export const save = mutation({
     if (exercise === null) throw new ConvexError("EXERCISE_NOT_FOUND");
     const workout = await ctx.db.get("workouts", exercise.workoutId);
     if (workout === null) throw new ConvexError("WORKOUT_NOT_FOUND");
-    const { userId } = await requireMember(ctx, workout.groupId);
+    const caller = await requireMember(ctx, workout.groupId);
+    const userId = args.userId ?? caller.userId;
+    if (userId !== caller.userId) {
+      if (caller.group.adminId !== caller.userId) throw new ConvexError("NOT_ADMIN");
+      if ((await getMembership(ctx, workout.groupId, userId)) === null) throw new ConvexError("MEMBER_NOT_FOUND");
+    }
     if (workout.status !== "published") throw new ConvexError("WORKOUT_NOT_PUBLISHED");
 
     if (args.sets.length > exercise.sets) throw new ConvexError("TOO_MANY_SETS");
