@@ -41,6 +41,9 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const live = fresh === undefined ? saved : fresh
   // Admin only: people waiting to be let in.
   const requests = useQuery(api.groups.requests, connected && live?.isAdmin ? { groupId } : 'skip')
+  // Weights from the last time each of today's exercises came up, to fill the log screen.
+  // Loaded here so it is ready by the time someone opens an exercise.
+  const lastLoads = useQuery(api.sets.lastLoads, connected ? { groupId, date } : 'skip')
 
   useEffect(() => {
     if (fresh != null) saveSnapshot({ groupId, date, day: fresh })
@@ -69,7 +72,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const day = withPending(live, pending)
   const waitingCount = day.exercises.filter((exercise) => pending[exercise.exerciseId] !== undefined).length
 
-  if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} />
+  if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)} />
   if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
   if (route.name === 'profile') return <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
   if (route.name === 'admin' && day.isAdmin) return <Admin groupId={groupId} />

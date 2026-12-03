@@ -410,3 +410,28 @@ test("the admin removes members and passes the admin", async () => {
   // No longer admin, so the old admin can now leave.
   expect(await admin.mutation(api.groups.leave, { groupId })).toEqual({ deleted: false });
 });
+
+test("last loads: my weights from the last time the same exercise showed up", async () => {
+  const { admin, friend, stranger, groupId } = await setup();
+  const add = async (date: string, name: string, sets: number) => {
+    const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date, name, sets });
+    return exerciseId;
+  };
+  const older = await add("2026-11-20", "Supino reto", 3);
+  await admin.mutation(api.workouts.publish, { groupId, date: "2026-11-20" });
+  const newer = await add("2026-11-25", "supino  RETO", 2);
+  const squat = await add("2026-11-25", "Agachamento", 3);
+  await admin.mutation(api.workouts.publish, { groupId, date: "2026-11-25" });
+  await friend.mutation(api.sets.save, { exerciseId: older, sets: [{ kg: 40, reps: 10 }, { kg: 40, reps: 10 }, { kg: 45, reps: 8 }] });
+  await friend.mutation(api.sets.save, { exerciseId: newer, sets: [null, { kg: 50, reps: 8 }] });
+  await admin.mutation(api.sets.save, { exerciseId: squat, sets: [{ kg: 100, reps: 5 }] });
+
+  const bench = await add(DATE, "Supino Reto", 3);
+  const today = await add(DATE, "Agachamento", 3);
+  await add(DATE, "Remada", 3);
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+
+  expect(await friend.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: bench, date: "2026-11-25", kg: [null, 50] }]);
+  expect(await admin.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: today, date: "2026-11-25", kg: [100] }]);
+  expect(await stranger.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([]);
+});
