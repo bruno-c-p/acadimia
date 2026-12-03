@@ -191,6 +191,61 @@ test("removing an exercise removes its sets", async () => {
   expect(await t.run((ctx) => ctx.db.query("setEntries").collect())).toEqual([]);
 });
 
+test("editing an exercise keeps its sets and can't drop sets already logged", async () => {
+  const { t, admin, friend, groupId } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supno", sets: 3 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 50, reps: 10 }, { kg: 50, reps: 8 }] });
+
+  expect(await code(friend.mutation(api.workouts.updateExercise, { exerciseId, name: "Supino", sets: 3 }))).toBe("NOT_ADMIN");
+  await admin.mutation(api.workouts.updateExercise, { exerciseId, name: "  Supino   reto ", sets: 4 });
+  expect(await code(admin.mutation(api.workouts.updateExercise, { exerciseId, name: "Supino reto", sets: 1 }))).toBe("SETS_ALREADY_LOGGED");
+  await admin.mutation(api.workouts.updateExercise, { exerciseId, name: "Supino reto", sets: 2 });
+
+  const day = await friend.query(api.workouts.forDate, { groupId, date: DATE });
+  expect(day?.exercises).toEqual([{ exerciseId, name: "Supino reto", sets: 2 }]);
+  expect((await t.run((ctx) => ctx.db.query("setEntries").collect())).length).toBe(2);
+});
+
+test("the admin reorders exercises with up and down", async () => {
+  const { admin, friend, groupId } = await setup();
+  const a = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "A", sets: 3 });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "B", sets: 3 });
+  const c = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "C", sets: 3 });
+  const names = async () => (await admin.query(api.workouts.forDate, { groupId, date: DATE }))?.exercises.map((e) => e.name);
+
+  await admin.mutation(api.workouts.moveExercise, { exerciseId: c, direction: "up" });
+  expect(await names()).toEqual(["A", "C", "B"]);
+  await admin.mutation(api.workouts.moveExercise, { exerciseId: a, direction: "down" });
+  expect(await names()).toEqual(["C", "A", "B"]);
+  await admin.mutation(api.workouts.moveExercise, { exerciseId: c, direction: "up" }); // already first
+  expect(await names()).toEqual(["C", "A", "B"]);
+  expect(await code(friend.mutation(api.workouts.moveExercise, { exerciseId: a, direction: "up" }))).toBe("NOT_ADMIN");
+});
+
+test("copying another day brings its exercises but nobody's sets", async () => {
+  const { t, admin, friend, groupId } = await setup();
+  const before = "2026-11-27";
+  const supino = await admin.mutation(api.workouts.addExercise, { groupId, date: before, name: "Supino", sets: 4 });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: before, name: "Remada", sets: 3 });
+  await admin.mutation(api.workouts.publish, { groupId, date: before });
+  await friend.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 50, reps: 10 }] });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Agachamento", sets: 5 });
+
+  expect(await friend.query(api.workouts.recent, { groupId, before: DATE })).toEqual([]);
+  expect(await admin.query(api.workouts.recent, { groupId, before: DATE })).toEqual([
+    { date: before, exercises: [{ name: "Supino", sets: 4 }, { name: "Remada", sets: 3 }] },
+  ]);
+  expect(await code(friend.mutation(api.workouts.copyFrom, { groupId, date: DATE, fromDate: before }))).toBe("NOT_ADMIN");
+  expect(await admin.mutation(api.workouts.copyFrom, { groupId, date: DATE, fromDate: before })).toBe(2);
+
+  const day = await admin.query(api.workouts.forDate, { groupId, date: DATE });
+  expect(day?.workout?.status).toBe("draft");
+  expect(day?.exercises.map((e) => `${e.name} ${e.sets}`)).toEqual(["Agachamento 5", "Supino 4", "Remada 3"]);
+  expect(day?.entries).toEqual([]);
+  expect((await t.run((ctx) => ctx.db.query("setEntries").collect())).length).toBe(1);
+});
+
 test("profile: my days, places and records in the group", async () => {
   const { admin, friend, stranger, groupId } = await setup();
   const plan = async (date: string, name: string) => {

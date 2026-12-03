@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
   ADMIN_MUST_TRANSFER: 'Passe o admin pra alguém antes de sair do grupo.',
   CANNOT_REMOVE_SELF: 'Pra sair, use "Sair do grupo".',
   MEMBER_NOT_FOUND: 'Essa pessoa não está mais no grupo.',
+  SETS_ALREADY_LOGGED: 'Já tem gente com séries lançadas além desse número. Escolha mais séries.',
+  SAME_DAY: 'Escolha outro dia pra copiar.',
+  WORKOUT_NOT_FOUND: 'Não achei o treino desse dia.',
 }
 
 const FALLBACK = 'Algo deu errado. Tente de novo.'
