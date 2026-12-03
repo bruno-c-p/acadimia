@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { weekRange } from '../lib/date'
@@ -120,6 +120,49 @@ export default function ShareSheet({
   const current = images[`${kind}-${format}`]
   const { width, height } = SHARE_SIZES[format]
 
+  // Swipe down to close: drag the sheet from anywhere on it; let go past a quarter
+  // of its height (or with a quick flick) and it slides away, otherwise it snaps back.
+  const drag = useRef<{ id: number; startY: number; startTime: number; dy: number; active: boolean } | null>(null)
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    drag.current = { id: event.pointerId, startY: event.clientY, startTime: event.timeStamp, dy: 0, active: false }
+  }
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current
+    const dialog = dialogRef.current
+    if (state === null || dialog === null || event.pointerId !== state.id) return
+    state.dy = Math.max(0, event.clientY - state.startY)
+    if (!state.active) {
+      if (event.clientY - state.startY < -8) drag.current = null
+      if (state.dy <= 8) return
+      state.active = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+      dialog.style.transition = 'none'
+    }
+    dialog.style.transform = `translateY(${state.dy}px)`
+  }
+  function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current
+    const dialog = dialogRef.current
+    if (state === null || dialog === null || event.pointerId !== state.id) return
+    drag.current = null
+    if (!state.active) return
+    const speed = state.dy / Math.max(1, event.timeStamp - state.startTime)
+    const dismiss = event.type === 'pointerup' && (state.dy > event.currentTarget.offsetHeight / 4 || (speed > 0.5 && state.dy > 24))
+    dialog.style.transition = ''
+    if (!dismiss) {
+      dialog.style.transform = ''
+      return
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      dialog.close()
+      return
+    }
+    dialog.style.transform = 'translateY(100%)'
+    dialog.addEventListener('transitionend', () => dialog.close(), { once: true })
+    setTimeout(() => dialog.open && dialog.close(), 400)
+  }
+
   async function share() {
     if (current === undefined) return
     setNote(null)
@@ -135,7 +178,12 @@ export default function ShareSheet({
       onClick={(event) => event.target === dialogRef.current && dialogRef.current?.close()}
       className="share-sheet m-0 mt-auto w-full max-w-none border-0 bg-transparent p-0 text-chalk"
     >
-      <div className="mx-auto flex max-h-[100dvh] w-full max-w-md flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        className="mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
         <h2 id="share-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
           Compartilhar
@@ -175,7 +223,7 @@ export default function ShareSheet({
             style={{ aspectRatio: `${width} / ${height}`, height: format === 'story' ? '46dvh' : undefined, width: format === 'square' ? 'min(100%, 46dvh)' : undefined }}
           >
             {current !== undefined ? (
-              <img src={current.url} alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`} className="block h-full w-full" />
+              <img src={current.url} alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`} draggable={false} className="block h-full w-full select-none" />
             ) : (
               !failed && (
                 <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
