@@ -25,3 +25,7 @@ dist-ssr
 
 # Convex local deployment state
 .convex
+
+# Hallmark render screenshots
+.hallmark/shots
+**/.hallmark/shots

@@ -1,0 +1,28 @@
+[
+ {
+  "shape": "Split Studio",
+  "theme": "sport",
+  "axes": "dark/display-condensed/chromatic-volt",
+  "hero": "Stage",
+  "nav": "masthead",
+  "footer": "letter close",
+  "imagery": "screenshots 7 (existing captures)",
+  "photos": [],
+  "entry": "/sobre/",
+  "fingerprint": "split-studio/stage/masthead/letter/calc/rows",
+  "sections": [
+   "hero",
+   "calculator",
+   "split",
+   "split",
+   "share pair",
+   "rows",
+   "close band"
+  ],
+  "signature": "volume calculator, carga x reps",
+  "waived": [],
+  "prompt": "landing page Acadimia",
+  "date": "2026-12-03",
+  "mode": "build"
+ }
+]

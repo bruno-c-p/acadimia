@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F100D" />
+    <title>Acadimia: disputa de treino entre amigos</title>
+    <meta name="description" content="O admin publica o treino do dia, a turma registra as séries e o ranking é por volume: carga × repetições." />
+    <meta property="og:title" content="Acadimia" />
+    <meta property="og:description" content="Disputa de treino entre amigos: quem move mais peso sobe no ranking." />
+    <meta property="og:image" content="/sobre/card-ranking.webp" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./sobre.css" />
+  </head>
+  <body>
+    <header class="mast">
+      <div class="container mast__row">
+        <a class="mast__word" href="/sobre/" aria-label="Acadimia, início">Acadimia</a>
+        <a class="btn btn--quiet mast__go" href="/">Entrar</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero__grid">
+          <div class="hero__text">
+            <h1>Quem move mais peso lidera</h1>
+            <p class="lead">Cada série que você registra soma no ranking da turma.</p>
+            <div class="actions">
+              <a class="btn btn--primary" href="/">Abrir o app</a>
+              <a class="btn btn--quiet" href="#volume">Ver como pontua</a>
+            </div>
+          </div>
+          <div class="hero__screens">
+            <figure class="screen screen--lead" data-slot="hero-ranking" data-kind="product" data-alt="Ranking do dia, você em primeiro no pódio">
+              <img src="/sobre/ranking.webp" width="780" height="1520" alt="Tela de ranking do dia: você em primeiro com 8.200 kg, Ana em segundo e Caio em terceiro" fetchpriority="high" />
+            </figure>
+            <figure class="screen screen--back" data-slot="hero-hoje" data-kind="product" data-alt="Treino do dia com o volume de cada exercício">
+              <img src="/sobre/hoje.webp" width="780" height="1677" alt="Tela do treino do dia: quatro exercícios, o volume de cada um e quem lidera" />
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="volume" id="volume" aria-labelledby="volume-h">
+        <div class="container volume__grid">
+          <div class="volume__head">
+            <h2 id="volume-h">Volume é carga × reps</h2>
+            <p class="lead">Soma todas as séries de todos os exercícios. Mude os números e veja o placar mexer.</p>
+          </div>
+          <form class="calc" data-calc aria-label="Calculadora de volume">
+            <table>
+              <thead>
+                <tr><th scope="col">Série</th><th scope="col">Carga (kg)</th><th scope="col">Reps</th><th scope="col" class="r">Volume</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">1ª</th>
+                  <td><input type="number" inputmode="decimal" min="0" step="0.5" value="50" aria-label="Carga da série 1" /></td>
+                  <td><input type="number" inputmode="numeric" min="0" step="1" value="10" aria-label="Reps da série 1" /></td>
+                  <td class="r num" data-out>500 kg</td>
+                </tr>
+                <tr>
+                  <th scope="row">2ª</th>
+                  <td><input type="number" inputmode="decimal" min="0" step="0.5" value="50" aria-label="Carga da série 2" /></td>
+                  <td><input type="number" inputmode="numeric" min="0" step="1" value="10" aria-label="Reps da série 2" /></td>
+                  <td class="r num" data-out>500 kg</td>
+                </tr>
+                <tr>
+                  <th scope="row">3ª</th>
+                  <td><input type="number" inputmode="decimal" min="0" step="0.5" value="55" aria-label="Carga da série 3" /></td>
+                  <td><input type="number" inputmode="numeric" min="0" step="1" value="8" aria-label="Reps da série 3" /></td>
+                  <td class="r num" data-out>440 kg</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="calc__total">
+              <output class="figure" data-total aria-live="polite">1.440 kg</output>
+              <small>de volume no exercício</small>
+            </p>
+          </form>
+        </div>
+      </section>
+
+      <section class="pair pair--lead" aria-labelledby="montar-h">
+        <div class="container pair__grid">
+          <div class="pair__text">
+            <h2 id="montar-h">O admin monta, a turma vê</h2>
+            <ul class="facts">
+              <li>Escolhe os exercícios e quantas séries cada um tem.</li>
+              <li>Copia o treino de outro dia com um toque.</li>
+              <li>Publicou, aparece pra todo mundo na hora.</li>
+            </ul>
+          </div>
+          <figure class="screen" data-slot="montar" data-kind="product" data-alt="Aba Montar treino do admin">
+            <img src="/sobre/montar.webp" width="780" height="1736" alt="Aba Montar treino: três exercícios do dia com as séries e o botão de copiar de outro dia" loading="lazy" />
+          </figure>
+        </div>
+      </section>
+
+      <section class="pair" aria-labelledby="registrar-h">
+        <div class="container pair__grid">
+          <div class="pair__text">
+            <h2 id="registrar-h">Registrar leva segundos</h2>
+            <ul class="facts">
+              <li>A carga da última vez já vem preenchida. É só pôr as reps.</li>
+              <li>O placar ao vivo mostra quanto falta pra passar o próximo.</li>
+              <li>Errou um número ontem? Dá pra corrigir depois.</li>
+            </ul>
+          </div>
+          <figure class="screen" data-slot="registrar" data-kind="product" data-alt="Tela de registrar séries com a carga preenchida">
+            <img src="/sobre/registrar.webp" width="780" height="1688" alt="Tela de registrar séries do supino reto: cargas da última vez preenchidas e placar ao vivo" loading="lazy" />
+          </figure>
+        </div>
+      </section>
+
+      <section class="share" aria-labelledby="share-h">
+        <div class="container share__grid">
+          <div class="share__head">
+            <h2 id="share-h">Pro grupo do zap ver</h2>
+            <p class="lead">O treino e o ranking viram card pros stories ou quadrado, num toque.</p>
+          </div>
+          <figure class="card card--a" data-slot="card-treino" data-kind="product" data-alt="Card de stories do treino do dia">
+            <img src="/sobre/card-treino.webp" width="780" height="1387" alt="Card do treino do dia: primeiro lugar com 8.280 kg e a lista de exercícios" loading="lazy" />
+          </figure>
+          <figure class="card card--b" data-slot="card-ranking" data-kind="product" data-alt="Card de stories do ranking do dia">
+            <img src="/sobre/card-ranking.webp" width="780" height="1387" alt="Card do ranking do dia com seis pessoas e o volume de cada uma" loading="lazy" />
+          </figure>
+        </div>
+      </section>
+
+      <section class="needs" aria-labelledby="needs-h">
+        <div class="container needs__grid">
+          <h2 id="needs-h">O que precisa</h2>
+          <dl class="rows">
+            <div><dt>Um celular</dt><dd>iPhone ou Android. Abre no navegador e fica na tela de início, sem loja.</dd></div>
+            <div><dt>Um apelido</dt><dd>Sem senha: você entra com apelido e passkey.</dd></div>
+            <div><dt>Um código</dt><dd>Quem tem o código pede pra entrar e o admin aprova.</dd></div>
+            <div><dt>Sinal, às vezes</dt><dd>O treino do dia abre offline e as séries sobem quando a rede volta.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="close" aria-labelledby="close-h">
+        <div class="container close__grid">
+          <div class="close__text">
+            <h2 id="close-h">Chama a turma</h2>
+            <p class="lead">Crie o grupo, mande o código e publique o primeiro treino.</p>
+            <div class="actions">
+              <a class="btn btn--primary" href="/">Abrir o app</a>
+            </div>
+            <p class="close__tip">No iPhone, toque em Compartilhar e depois em Adicionar à Tela de Início. No Android, o Chrome oferece instalar.</p>
+          </div>
+          <figure class="screen" data-slot="perfil" data-kind="product" data-alt="Aba Perfil com volume total, sequência e recordes">
+            <img src="/sobre/perfil.webp" width="780" height="1688" alt="Aba Perfil: volume total no grupo, treinos seguidos, últimos treinos e recordes" loading="lazy" />
+          </figure>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="container foot__row">
+        <p class="foot__sign">Bom treino.<br />Acadimia, dezembro de 2026</p>
+        <nav aria-label="Rodapé"><a href="/">Abrir o app</a></nav>
+      </div>
+    </footer>
+
+    <script type="module">
+      const fmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+      document.querySelectorAll('[data-calc]').forEach((form) => {
+        const rows = [...form.querySelectorAll('tbody tr')]
+        const total = form.querySelector('[data-total]')
+        const update = () => {
+          let sum = 0
+          rows.forEach((row) => {
+            const [kg, reps] = [...row.querySelectorAll('input')].map((i) => Math.max(0, Number(i.value) || 0))
+            const vol = kg * reps
+            sum += vol
+            row.querySelector('[data-out]').textContent = `${fmt.format(vol)} kg`
+          })
+          total.textContent = `${fmt.format(sum)} kg`
+        }
+        form.addEventListener('input', update)
+        form.addEventListener('submit', (e) => e.preventDefault())
+      })
+    </script>
+    <script>window.hallmarkSlots = (m) => { for (const [k, v] of Object.entries(m)) { const s = document.querySelector(`[data-slot="${k}"]`); if (!s) continue; const im = new Image(); im.src = typeof v === 'string' ? v : v.src; im.alt = (typeof v === 'object' && v.alt) || s.dataset.alt || ''; s.querySelectorAll(':scope > img').forEach((o) => o.remove()); s.prepend(im); } };
+document.querySelectorAll('[data-slot] img').forEach((i) => { if (i.complete && !i.naturalWidth) i.remove(); else i.addEventListener('error', () => i.remove(), { once: true }); });</script>
+  </body>
+</html>
