@@ -174,3 +174,58 @@ export const mine = query({
   },
 });
 
+
+/**
+ * Leaves the group. The admin has to pass the admin to someone else first,
+ * unless nobody else is in: then the group goes away with everything in it.
+ * The sets someone logged stay, so they come back if they are let in again.
+ */
+export const leave = mutation({
+  args: { groupId: v.id("groups") },
+  handler: async (ctx, args) => {
+    const { userId, group, membership } = await requireMember(ctx, args.groupId);
+    const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
+    if (group.adminId === userId && members.length > 1) throw new ConvexError("ADMIN_MUST_TRANSFER");
+    await ctx.db.delete("members", membership._id);
+    if (members.length > 1) return { deleted: false };
+
+    // Last one out: nobody can see this group again, so nothing of it is kept.
+    const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", args.groupId)).collect();
+    for (const workout of workouts) {
+      const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
+      for (const entry of entries) await ctx.db.delete("setEntries", entry._id);
+      const exercises = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
+      for (const exercise of exercises) await ctx.db.delete("exercises", exercise._id);
+      await ctx.db.delete("workouts", workout._id);
+    }
+    const requests = await ctx.db.query("joinRequests").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
+    for (const request of requests) await ctx.db.delete("joinRequests", request._id);
+    await ctx.db.delete("groups", args.groupId);
+    return { deleted: true };
+  },
+});
+
+/** Admin: takes someone out of the group. They can ask to join again with the code. */
+export const removeMember = mutation({
+  args: { groupId: v.id("groups"), userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const { userId } = await requireAdmin(ctx, args.groupId);
+    if (args.userId === userId) throw new ConvexError("CANNOT_REMOVE_SELF");
+    const target = await getMembership(ctx, args.groupId, args.userId);
+    if (target === null) throw new ConvexError("MEMBER_NOT_FOUND");
+    await ctx.db.delete("members", target._id);
+    return null;
+  },
+});
+
+/** Admin: makes another member the admin. The caller stays in as a regular member. */
+export const transferAdmin = mutation({
+  args: { groupId: v.id("groups"), userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const { userId } = await requireAdmin(ctx, args.groupId);
+    if (args.userId === userId) return null;
+    if ((await getMembership(ctx, args.groupId, args.userId)) === null) throw new ConvexError("MEMBER_NOT_FOUND");
+    await ctx.db.patch("groups", args.groupId, { adminId: args.userId });
+    return null;
+  },
+});

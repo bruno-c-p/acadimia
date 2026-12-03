@@ -32,3 +32,15 @@ function subscribe(listener: () => void) {
 export function useSelectedGroup(): string | null {
   return useSyncExternalStore(subscribe, () => selected)
 }
+
+/** After leaving a group: stop pointing at it, so the app opens on another one. */
+export function forgetGroup(groupId: string) {
+  if (selected !== groupId) return
+  selected = null
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // storage blocked
+  }
+  listeners.forEach((listener) => listener())
+}
