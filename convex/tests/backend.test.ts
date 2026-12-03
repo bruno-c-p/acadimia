@@ -302,3 +302,56 @@ test("totals match a fresh sum of the raw sets after random saves", async () => 
   const rows = (await friend.query(api.ranking.totals, { groupId }))!;
   expect(Object.fromEntries(rows.map((row) => [row.nickname, row.volume]))).toEqual(expected);
 });
+
+test("a member can leave; the admin must pass the admin first", async () => {
+  const { admin, friend, stranger, groupId } = await setup();
+  expect(await code(admin.mutation(api.groups.leave, { groupId }))).toBe("ADMIN_MUST_TRANSFER");
+  expect(await code(stranger.mutation(api.groups.leave, { groupId }))).toBe("NOT_A_MEMBER");
+  expect(await friend.mutation(api.groups.leave, { groupId })).toEqual({ deleted: false });
+  expect(await friend.query(api.groups.mine, {})).toEqual([]);
+  expect(await friend.query(api.workouts.forDate, { groupId, date: DATE })).toBeNull();
+  expect((await admin.query(api.workouts.forDate, { groupId, date: DATE }))?.members.map((m) => m.nickname)).toEqual(["Rafa"]);
+});
+
+test("the last one out takes the group with them", async () => {
+  const { t, admin, friend, groupId, code: invite } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 1 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 50, reps: 10 }] });
+  await friend.mutation(api.groups.leave, { groupId });
+  expect(await admin.mutation(api.groups.leave, { groupId })).toEqual({ deleted: true });
+  const left = await t.run(async (ctx) => ({
+    groups: (await ctx.db.query("groups").collect()).length,
+    workouts: (await ctx.db.query("workouts").collect()).length,
+    exercises: (await ctx.db.query("exercises").collect()).length,
+    sets: (await ctx.db.query("setEntries").collect()).length,
+    totals: (await ctx.db.query("dayTotals").collect()).length,
+  }));
+  expect(left).toEqual({ groups: 0, workouts: 0, exercises: 0, sets: 0, totals: 0 });
+  expect(await friend.query(api.groups.preview, { code: invite })).toBeNull();
+});
+
+test("the admin removes members and passes the admin", async () => {
+  const { admin, friend, stranger, groupId, code: invite } = await setup();
+  const [adminRow, friendRow] = await admin.query(api.workouts.forDate, { groupId, date: DATE }).then((day) => day!.members);
+  expect(await code(friend.mutation(api.groups.removeMember, { groupId, userId: adminRow.userId }))).toBe("NOT_ADMIN");
+  expect(await code(admin.mutation(api.groups.removeMember, { groupId, userId: adminRow.userId }))).toBe("CANNOT_REMOVE_SELF");
+  expect(await code(friend.mutation(api.groups.transferAdmin, { groupId, userId: friendRow.userId }))).toBe("NOT_ADMIN");
+
+  // A stranger is not a member, so neither action reaches them.
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" });
+  const [request] = await admin.query(api.groups.requests, { groupId });
+  await admin.mutation(api.groups.answer, { requestId: request.requestId, accept: true });
+  const caio = (await admin.query(api.workouts.forDate, { groupId, date: DATE }))!.members.find((m) => m.nickname === "Caio")!;
+  await admin.mutation(api.groups.removeMember, { groupId, userId: caio.userId });
+  expect(await stranger.query(api.groups.mine, {})).toEqual([]);
+  expect(await code(admin.mutation(api.groups.transferAdmin, { groupId, userId: caio.userId }))).toBe("MEMBER_NOT_FOUND");
+  expect(await code(admin.mutation(api.groups.removeMember, { groupId, userId: caio.userId }))).toBe("MEMBER_NOT_FOUND");
+
+  await admin.mutation(api.groups.transferAdmin, { groupId, userId: friendRow.userId });
+  expect((await friend.query(api.groups.mine, {}))[0].isAdmin).toBe(true);
+  expect((await admin.query(api.groups.mine, {}))[0].isAdmin).toBe(false);
+  expect(await code(admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 3 }))).toBe("NOT_ADMIN");
+  // No longer admin, so the old admin can now leave.
+  expect(await admin.mutation(api.groups.leave, { groupId })).toEqual({ deleted: false });
+});
