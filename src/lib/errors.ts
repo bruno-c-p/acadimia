@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   TOO_MANY_SETS: 'Esse exercício tem menos séries agora.',
   BAD_KG: 'Carga inválida.',
   BAD_REPS: 'Repetições inválidas.',
+  MEMBER_NOT_FOUND: 'Essa pessoa não está mais no grupo.',
 }
 
 const FALLBACK = 'Algo deu errado. Tente de novo.'

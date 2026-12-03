@@ -148,6 +148,39 @@ test("sets can be left undone, each one needs weight and reps, and saving again 
   expect(await mine()).toEqual([[2, 60, 8]]);
 });
 
+test("a member fixes their own sets from a past day; only the admin fixes someone else's", async () => {
+  const { t, admin, friend, stranger, groupId, code: invite } = await setup();
+  const lastWeek = "2026-11-23";
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: lastWeek, name: "Supino", sets: 2 });
+  await admin.mutation(api.workouts.publish, { groupId, date: lastWeek });
+  const entries = async () =>
+    (await admin.query(api.workouts.forDate, { groupId, date: lastWeek }))?.entries
+      .map((entry) => [entry.userId, entry.setIndex, entry.kg, entry.reps])
+      .sort();
+  const friendId = (await friend.query(api.workouts.forDate, { groupId, date: lastWeek }))!.members.find((member) => member.isMe)!.userId;
+  const adminId = (await admin.query(api.workouts.forDate, { groupId, date: lastWeek }))!.members.find((member) => member.isMe)!.userId;
+
+  // Typo on the day, fixed days later by the person themselves.
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 500, reps: 10 }, { kg: 50, reps: 10 }] });
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 50, reps: 10 }, { kg: 50, reps: 10 }] });
+  // Passing your own id is the same as leaving it out.
+  await friend.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 55, reps: 10 }, { kg: 50, reps: 10 }] });
+  expect(await entries()).toEqual([[friendId, 0, 55, 10], [friendId, 1, 50, 10]]);
+
+  // A member can't touch anyone else's sets.
+  expect(await code(friend.mutation(api.sets.save, { exerciseId, userId: adminId, sets: [{ kg: 1, reps: 1 }] }))).toBe("NOT_ADMIN");
+
+  // The admin corrects one set and clears the other.
+  await admin.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 52.5, reps: 10 }, null] });
+  expect(await entries()).toEqual([[friendId, 0, 52.5, 10]]);
+  expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 0, reps: 10 }] }))).toBe("BAD_KG");
+
+  // Only people in the group: someone who just asked to join doesn't count.
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" });
+  const strangerId = await t.run(async (ctx) => (await ctx.db.query("joinRequests").first())!.userId);
+  expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: strangerId, sets: [{ kg: 50, reps: 10 }] }))).toBe("MEMBER_NOT_FOUND");
+});
+
 test("the cleanup deletes only 1 kg x 1 rep sets, and its dry run changes nothing", async () => {
   const { t, admin, friend, groupId } = await setup();
   const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 4 });
