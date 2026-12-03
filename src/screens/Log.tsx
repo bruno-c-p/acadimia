@@ -10,6 +10,7 @@ import { kgText, nextExercise, suggestedKg, type LastLoad } from '../lib/logging
 import { navigate } from '../lib/router'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
+import { scrollAppToTop } from '../lib/viewport'
 
 function toNumber(text: string): number | null {
   const value = Number.parseFloat(text.replace(',', '.'))
@@ -79,7 +80,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
 
   // Coming from the previous exercise, start at the top.
   useEffect(() => {
-    window.scrollTo(0, 0)
+    scrollAppToTop()
   }, [])
 
   if (exercise === undefined || target === undefined) {

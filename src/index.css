@@ -27,6 +27,20 @@ body,
   height: 100%;
 }
 
+/* App shell: the document never scrolls, #root does. A sticky tab bar inside
+   it then always sits at the bottom of the screen, and iOS can't rubber-band
+   or leave the page scrolled past the end after the keyboard closes. */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#root {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
 body {
   margin: 0;
   background: var(--color-ink);

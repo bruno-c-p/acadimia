@@ -7,6 +7,7 @@ import App from './App.tsx'
 import './index.css'
 import { convex } from './lib/convex'
 import UpdateBanner from './lib/UpdateBanner'
+import { keepDocumentPinned } from './lib/viewport'
 
 // Reload as soon as a new deploy's service worker takes over, and check for one
 // every 30 minutes and whenever the app comes back to the foreground, so an
@@ -23,6 +24,8 @@ const updateSW = registerSW({
   },
 })
 void updateSW
+
+keepDocumentPinned()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
