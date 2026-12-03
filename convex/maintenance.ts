@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
+import { refreshWorkoutTotals } from "./totals";
 
 /**
  * One-off cleanup after partial saves were allowed. Before that, a set could
@@ -34,6 +35,7 @@ export const clearBypassSets = internalMutation({
 
     if (!args.dryRun) {
       for (const entry of bypass) await ctx.db.delete("setEntries", entry._id);
+      for (const workoutId of new Set(bypass.map((entry) => entry.workoutId))) await refreshWorkoutTotals(ctx, workoutId);
     }
 
     return {

@@ -214,3 +214,91 @@ test("profile: my days, places and records in the group", async () => {
   expect(profile?.records).toEqual([{ name: "supino", kg: 70, reps: 10, date: "2026-12-01" }]);
   expect(await stranger.query(api.profile.mine, { groupId, today: "2026-12-02" })).toBeNull();
 });
+
+test("stored day totals follow every save, edit and removal, and the backfill rebuilds them", async () => {
+  const { t, admin, friend, groupId } = await setup();
+  const supino = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 3 });
+  const remada = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Remada", sets: 2 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  const ranking = async () =>
+    Object.fromEntries((await friend.query(api.ranking.totals, { groupId }))!.map((row) => [row.nickname, row.volume]));
+
+  await friend.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 60, reps: 10 }, { kg: 62.5, reps: 8 }] });
+  await friend.mutation(api.sets.save, { exerciseId: remada, sets: [{ kg: 40, reps: 12 }] });
+  await admin.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 80, reps: 5 }] });
+  expect(await ranking()).toEqual({ Duda: 600 + 500 + 480, Rafa: 400 });
+
+  // Editing a set and blanking another.
+  await friend.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 70, reps: 10 }, null] });
+  expect(await ranking()).toEqual({ Duda: 700 + 480, Rafa: 400 });
+
+  // Removing an exercise takes its volume out of everyone's total.
+  await admin.mutation(api.workouts.removeExercise, { exerciseId: remada });
+  expect(await ranking()).toEqual({ Duda: 700, Rafa: 400 });
+
+  // Blanking everything leaves no row at all.
+  await admin.mutation(api.sets.save, { exerciseId: supino, sets: [] });
+  expect(await ranking()).toEqual({ Duda: 700, Rafa: 0 });
+  expect(await t.run((ctx) => ctx.db.query("dayTotals").collect())).toHaveLength(1);
+  expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
+
+  // Data from before the totals existed: the check spots it, the backfill fixes it.
+  const before = await friend.query(api.profile.mine, { groupId, today: DATE });
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("dayTotals").collect()) await ctx.db.delete("dayTotals", row._id);
+  });
+  expect((await t.query(internal.totals.check, {})).mismatches).toHaveLength(1);
+  expect(await t.mutation(internal.totals.backfill, {})).toEqual({ workouts: 1, done: true });
+  expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
+  expect(await ranking()).toEqual({ Duda: 700, Rafa: 0 });
+  expect(await friend.query(api.profile.mine, { groupId, today: DATE })).toEqual(before);
+});
+
+test("the backfill walks every page of workouts", async () => {
+  const { t, admin, friend, groupId } = await setup();
+  for (let day = 1; day <= 25; day++) {
+    const date = `2026-10-${String(day).padStart(2, "0")}`;
+    const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date, name: "Supino", sets: 1 });
+    await admin.mutation(api.workouts.publish, { groupId, date });
+    await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: day, reps: 10 }] });
+  }
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("dayTotals").collect()) await ctx.db.delete("dayTotals", row._id);
+  });
+  vi.useFakeTimers();
+  await t.mutation(internal.totals.backfill, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  vi.useRealTimers();
+  expect(await t.run((ctx) => ctx.db.query("dayTotals").collect())).toHaveLength(25);
+  const rows = await friend.query(api.ranking.totals, { groupId });
+  expect(rows?.find((row) => row.nickname === "Duda")?.volume).toBe(10 * (25 * 26) / 2);
+});
+
+test("totals match a fresh sum of the raw sets after random saves", async () => {
+  const { admin, friend, groupId } = await setup();
+  const people = { Rafa: admin, Duda: friend };
+  const dates = ["2026-11-28", "2026-11-29", "2026-11-30"];
+  const exercises: Id<"exercises">[] = [];
+  for (const date of dates) {
+    for (const name of ["Supino", "Agachamento"]) exercises.push(await admin.mutation(api.workouts.addExercise, { groupId, date, name, sets: 3 }));
+    await admin.mutation(api.workouts.publish, { groupId, date });
+  }
+  let seed = 7;
+  const random = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+  for (let round = 0; round < 40; round++) {
+    const who = Object.values(people)[random(2)];
+    const sets = Array.from({ length: random(4) }, () => (random(4) === 0 ? null : { kg: 2.5 * (1 + random(60)), reps: 1 + random(15) }));
+    await who.mutation(api.sets.save, { exerciseId: exercises[random(exercises.length)], sets });
+  }
+
+  const expected: Record<string, number> = { Rafa: 0, Duda: 0 };
+  for (const date of dates) {
+    const day = (await friend.query(api.workouts.forDate, { groupId, date }))!;
+    for (const entry of day.entries) {
+      const nickname = day.members.find((member) => member.userId === entry.userId)!.nickname;
+      expected[nickname] += entry.kg * entry.reps;
+    }
+  }
+  const rows = (await friend.query(api.ranking.totals, { groupId }))!;
+  expect(Object.fromEntries(rows.map((row) => [row.nickname, row.volume]))).toEqual(expected);
+});

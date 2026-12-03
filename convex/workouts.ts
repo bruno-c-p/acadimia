@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { cleanName, getMembership, requireAdmin } from "./lib";
+import { refreshWorkoutTotals } from "./totals";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -107,6 +108,7 @@ export const removeExercise = mutation({
       .collect();
     for (const entry of entries) await ctx.db.delete("setEntries", entry._id);
     await ctx.db.delete("exercises", args.exerciseId);
+    await refreshWorkoutTotals(ctx, workout._id);
     return null;
   },
 });

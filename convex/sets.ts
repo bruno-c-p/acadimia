@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation } from "./_generated/server";
 import { requireMember } from "./lib";
+import { refreshDayTotal } from "./totals";
 
 /**
  * Saves the caller's sets for one exercise. `sets[i]` is the i-th set of the
@@ -45,6 +46,7 @@ export const save = mutation({
         await ctx.db.insert("setEntries", { workoutId: workout._id, exerciseId: args.exerciseId, userId, setIndex, kg: set.kg, reps: set.reps });
       }
     }
+    await refreshDayTotal(ctx, workout._id, userId);
     return null;
   },
 });
