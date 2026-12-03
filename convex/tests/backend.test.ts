@@ -53,6 +53,16 @@ test("joining twice only changes the nickname", async () => {
   expect(await friend.query(api.groups.preview, { code: invite })).toEqual({ name: "Os Monstros", members: 2 });
 });
 
+test("a member can rename themselves in the group", async () => {
+  const { friend, stranger, groupId } = await setup();
+  expect(await friend.mutation(api.groups.rename, { groupId, nickname: "  Duda   Silva " })).toEqual({ nickname: "Duda Silva" });
+  const day = await friend.query(api.workouts.forDate, { groupId, date: DATE });
+  expect(day?.members.map((member) => member.nickname).sort()).toEqual(["Duda Silva", "Rafa"]);
+  expect(await code(friend.mutation(api.groups.rename, { groupId, nickname: "   " }))).toBe("NAME_REQUIRED");
+  expect(await code(friend.mutation(api.groups.rename, { groupId, nickname: "x".repeat(17) }))).toBe("NAME_TOO_LONG");
+  expect(await code(stranger.mutation(api.groups.rename, { groupId, nickname: "Intruso" }))).toBe("NOT_A_MEMBER");
+});
+
 test("the code only asks to join; the admin decides", async () => {
   const { admin, friend, stranger, groupId, code: invite } = await setup();
   expect(await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" })).toEqual({ groupId, pending: true });

@@ -1,12 +1,15 @@
-import { useQuery } from 'convex/react'
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, shortDate, todayKey } from '../lib/date'
+import { messageFor } from '../lib/errors'
+import { rememberNickname } from '../lib/nickname'
 import { profileStats } from '../lib/profile'
 import type { Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
-import { Eyebrow, SectionLabel, TabScreen, TextButton, Title } from '../lib/ui'
+import { ErrorNote, Eyebrow, Field, PrimaryButton, SectionLabel, TabScreen, TextButton, Title } from '../lib/ui'
 
 type Props = {
   day: Day
@@ -22,6 +25,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
   const profile = useQuery(api.profile.mine, { groupId, today })
   const me = day.members.find((member) => member.isMe)
   const nickname = profile?.nickname ?? me?.nickname ?? ''
+  const [editing, setEditing] = useState(false)
 
   return (
     <TabScreen current="profile" isAdmin={day.isAdmin}>
@@ -30,18 +34,33 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
         <Title>Perfil</Title>
       </div>
 
-      <div className="mt-[18px] flex items-center gap-3.5">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
-          {nickname.slice(0, 2).toUpperCase()}
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
-          <span className="flex items-center gap-2 text-[13px] text-muted">
-            {day.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
-            {groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${day.members.length} ${day.members.length === 1 ? 'pessoa' : 'pessoas'} no grupo`}
+      {editing ? (
+        <EditName groupId={groupId} current={nickname} onDone={() => setEditing(false)} />
+      ) : (
+        <div className="mt-[18px] flex items-center gap-3.5">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
+            {nickname.slice(0, 2).toUpperCase()}
           </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
+            <span className="flex items-center gap-2 text-[13px] text-muted">
+              {day.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
+              {groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${day.members.length} ${day.members.length === 1 ? 'pessoa' : 'pessoas'} no grupo`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            disabled={nickname === ''}
+            aria-label="Editar nome"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk disabled:text-muted"
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4" />
+            </svg>
+          </button>
         </div>
-      </div>
+      )}
 
       {profile === undefined ? (
         <ProfileNumbersSkeleton />
@@ -58,6 +77,53 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
         </TextButton>
       </div>
     </TabScreen>
+  )
+}
+
+/** Inline form that replaces the name header while the person types a new name. */
+function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current: string; onDone: () => void }) {
+  const rename = useMutation(api.groups.rename)
+  const [value, setValue] = useState(current)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const trimmed = value.trim().replace(/\s+/g, ' ')
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (trimmed === current) return onDone()
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await rename({ groupId, nickname: trimmed })
+      rememberNickname(result.nickname)
+      onDone()
+    } catch (caught) {
+      setError(messageFor(caught))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-[18px] flex flex-col gap-3">
+      <Field
+        id="profile-nickname"
+        label="Seu nome no grupo"
+        hint="É assim que você aparece no ranking e nos cards deste grupo."
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        maxLength={16}
+        autoFocus
+        autoComplete="nickname"
+        enterKeyHint="done"
+      />
+      {error !== null && <ErrorNote>{error}</ErrorNote>}
+      <PrimaryButton type="submit" disabled={saving || trimmed === ''}>
+        {saving ? 'Salvando…' : 'Salvar'}
+      </PrimaryButton>
+      <TextButton type="button" onClick={onDone} disabled={saving} className="text-muted">
+        Cancelar
+      </TextButton>
+    </form>
   )
 }
 
