@@ -6,6 +6,7 @@ import { api } from '../convex/_generated/api'
 import App from './App.tsx'
 import './index.css'
 import { convex } from './lib/convex'
+import PullToRefresh from './lib/PullToRefresh'
 import UpdateBanner from './lib/UpdateBanner'
 import { keepDocumentPinned } from './lib/viewport'
 
@@ -39,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
     >
       <App />
       <UpdateBanner />
+      <PullToRefresh />
     </ConvexAuthProvider>
   </StrictMode>,
 )
