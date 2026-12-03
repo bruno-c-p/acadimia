@@ -23,30 +23,36 @@ export const mine = query({
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
 
+    // One row per person per day (see totals.ts), not every set ever logged.
+    const totals = await ctx.db
+      .query("dayTotals")
+      .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
+      .collect();
+    const byWorkout = new Map<string, typeof totals>();
+    for (const total of totals) byWorkout.set(total.workoutId, [...(byWorkout.get(total.workoutId) ?? []), total]);
+
     const days: { date: string; volume: number; position: number | null; people: number }[] = [];
     const records = new Map<string, { name: string; kg: number; reps: number; date: string }>();
 
     for (const workout of workouts) {
       if (workout.status !== "published") continue;
-      const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
-      const volumes = new Map<string, number>();
-      for (const entry of entries) volumes.set(entry.userId, (volumes.get(entry.userId) ?? 0) + entry.kg * entry.reps);
-      const volume = volumes.get(userId) ?? 0;
+      const everyone = byWorkout.get(workout._id) ?? [];
+      const volumes = everyone.map((total) => total.volume);
+      const mine = everyone.find((total) => total.userId === userId);
+      const volume = mine?.volume ?? 0;
       // Ties share a place: 1 + how many people moved strictly more.
-      const position = volume > 0 ? 1 + [...volumes.values()].filter((other) => other > volume).length : null;
-      days.push({ date: workout.date, volume, position, people: [...volumes.values()].filter((other) => other > 0).length });
+      const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
+      days.push({ date: workout.date, volume, position, people: volumes.filter((other) => other > 0).length });
 
-      const mine = entries.filter((entry) => entry.userId === userId);
-      if (mine.length === 0) continue;
-      const exercises = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
-      const names = new Map(exercises.map((exercise) => [exercise._id as string, exercise.name]));
-      for (const entry of mine) {
-        const name = names.get(entry.exerciseId);
-        if (name === undefined) continue;
+      if (mine === undefined) continue;
+      for (const best of mine.bests) {
+        const exercise = await ctx.db.get("exercises", best.exerciseId);
+        if (exercise === null) continue;
+        const name = exercise.name;
         const key = name.toLocaleLowerCase("pt-BR");
-        const best = records.get(key);
-        if (best === undefined || entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) {
-          records.set(key, { name, kg: entry.kg, reps: entry.reps, date: workout.date });
+        const record = records.get(key);
+        if (record === undefined || best.kg > record.kg || (best.kg === record.kg && best.reps > record.reps)) {
+          records.set(key, { name, kg: best.kg, reps: best.reps, date: workout.date });
         }
       }
     }

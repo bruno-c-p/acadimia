@@ -43,6 +43,11 @@ npm test         # regras de pontuação e permissões do backend
 - `convex/groups.ts`, `workouts.ts`, `sets.ts`: funções do backend e permissões
   (só o admin monta treino; cada um só grava as próprias séries).
 - `convex/ranking.ts`: ranking por volume na semana e no geral.
+- `convex/totals.ts`: total de cada pessoa por dia (tabela `dayTotals`), que o
+  Ranking e o Perfil leem em vez de somar todas as séries. Quem grava, muda ou
+  apaga série chama `refreshDayTotal` ou `refreshWorkoutTotals` na mesma mutation.
+  Depois de publicar essa mudança pela primeira vez, rode
+  `npx convex run --prod totals:backfill '{}'` e confira com `totals:check`.
 - `src/screens/`: entrar, criar/entrar em grupo, treino do dia, registrar
   séries, ranking, montar treino (admin) e convidar.
 - `src/lib/snapshot.ts`: último treino do dia guardado no celular, pra abrir sem sinal.

@@ -55,5 +55,21 @@ export default defineSchema({
     reps: v.number(),
   })
     .index("by_workout", ["workoutId"])
-    .index("by_exercise_user_set", ["exerciseId", "userId", "setIndex"]),
+    .index("by_exercise_user_set", ["exerciseId", "userId", "setIndex"])
+    .index("by_workout_user", ["workoutId", "userId"]),
+
+  // Per member per workout: volume that day and heaviest set per exercise,
+  // kept in step with setEntries by convex/totals.ts so Ranking and Perfil
+  // read one row per person per day instead of every set ever logged.
+  // A member with no sets in a workout has no row.
+  dayTotals: defineTable({
+    groupId: v.id("groups"),
+    date: v.string(),
+    workoutId: v.id("workouts"),
+    userId: v.id("users"),
+    volume: v.number(),
+    bests: v.array(v.object({ exerciseId: v.id("exercises"), kg: v.number(), reps: v.number() })),
+  })
+    .index("by_group_date", ["groupId", "date"])
+    .index("by_workout_user", ["workoutId", "userId"]),
 });

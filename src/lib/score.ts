@@ -81,9 +81,13 @@ export function exerciseStandings(day: Day, exerciseId: string): Standing[] {
 
 /** The signed-in member's logged sets for one exercise, in order. Sets left undone are absent. */
 export function mySets(day: Day, exerciseId: string): { setIndex: number; kg: number; reps: number }[] {
-  const me = day.members.find((member) => member.isMe)
+  return setsOf(day, exerciseId, day.members.find((member) => member.isMe)?.userId)
+}
+
+/** One member's logged sets for one exercise, in order. Sets left undone are absent. */
+export function setsOf(day: Day, exerciseId: string, userId: string | undefined): { setIndex: number; kg: number; reps: number }[] {
   return day.entries
-    .filter((entry) => entry.exerciseId === exerciseId && entry.userId === me?.userId)
+    .filter((entry) => entry.exerciseId === exerciseId && entry.userId === userId)
     .sort((a, b) => a.setIndex - b.setIndex)
     .map(({ setIndex, kg, reps }) => ({ setIndex, kg, reps }))
 }

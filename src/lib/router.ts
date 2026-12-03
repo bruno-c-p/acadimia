@@ -8,9 +8,19 @@ export type Route =
   | { name: 'invite' }
   | { name: 'groups' }
   | { name: 'profile' }
+  /** A past (or today's) workout, to fix sets. `userId` is set when the admin fixes someone else's. */
+  | { name: 'day'; date: string; userId?: string }
+  | { name: 'fix'; date: string; exerciseId: string; userId?: string }
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 function parse(hash: string): Route {
-  const [, first, second] = hash.replace(/^#/, '').split('/')
+  const [, first, second, third, fourth, fifth] = hash.replace(/^#/, '').split('/')
+  // #/dia/2026-11-30[/de/USER] and #/dia/2026-11-30/registrar/EXERCISE[/USER]
+  if (first === 'dia' && second && DATE.test(second)) {
+    if (third === 'registrar' && fourth) return { name: 'fix', date: second, exerciseId: fourth, userId: fifth || undefined }
+    return { name: 'day', date: second, userId: third === 'de' && fourth ? fourth : undefined }
+  }
   if (first === 'registrar' && second) return { name: 'log', exerciseId: second }
   if (first === 'ranking') return { name: 'ranking' }
   if (first === 'montar') return { name: 'admin' }
@@ -31,6 +41,16 @@ export function useRoute(): Route {
   return parse(hash)
 }
 
-export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | '#/perfil' | `#/registrar/${string}`) {
+export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | '#/perfil' | `#/registrar/${string}` | `#/dia/${string}`) {
   window.location.hash = path
+}
+
+/** Link to a day's sets: your own, or (admin) someone else's. */
+export function dayHref(date: string, userId?: string): `#/dia/${string}` {
+  return userId === undefined ? `#/dia/${date}` : `#/dia/${date}/de/${userId}`
+}
+
+/** Link to fix one exercise of a day: your own sets, or (admin) someone else's. */
+export function fixHref(date: string, exerciseId: string, userId?: string): `#/dia/${string}` {
+  return userId === undefined ? `#/dia/${date}/registrar/${exerciseId}` : `#/dia/${date}/registrar/${exerciseId}/${userId}`
 }
