@@ -217,20 +217,24 @@ export default function ShareSheet({
           ))}
         </div>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div
-            className="relative max-h-[46dvh] max-w-full overflow-hidden rounded-2xl border border-line bg-ink"
-            style={{ aspectRatio: `${width} / ${height}`, height: format === 'story' ? '46dvh' : undefined, width: format === 'square' ? 'min(100%, 46dvh)' : undefined }}
-          >
-            {current !== undefined ? (
-              <img src={current.url} alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`} draggable={false} className="block h-full w-full select-none" />
-            ) : (
-              !failed && (
-                <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
-                  <span className="sr-only">Gerando imagem…</span>
-                </span>
-              )
-            )}
+        {/* The preview takes up to 46dvh and gives way on short screens, so the
+            Stories image never spills over the buttons. It fits inside that box at its own ratio. */}
+        <div className="relative min-h-0 shrink grow-0 basis-[46dvh]">
+          <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
+            <div
+              className="relative overflow-hidden rounded-2xl border border-line bg-ink"
+              style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, ${(width / height) * 100}cqh)` }}
+            >
+              {current !== undefined ? (
+                <img src={current.url} alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`} draggable={false} className="block h-full w-full select-none" />
+              ) : (
+                !failed && (
+                  <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
+                    <span className="sr-only">Gerando imagem…</span>
+                  </span>
+                )
+              )}
+            </div>
           </div>
         </div>
 
