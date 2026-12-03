@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
-import { cleanName, getMembership, requireAdmin, requireUser } from "./lib";
+import { cleanName, getMembership, requireAdmin, requireMember, requireUser } from "./lib";
 
 // No 0/O or 1/I, so a code read out loud at the gym is unambiguous.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -63,6 +63,17 @@ export const join = mutation({
       await ctx.db.insert("joinRequests", { groupId: group._id, userId, nickname });
     }
     return { groupId: group._id, pending: true };
+  },
+});
+
+/** Changes the name the caller goes by in one group (Perfil > Editar nome). */
+export const rename = mutation({
+  args: { groupId: v.id("groups"), nickname: v.string() },
+  handler: async (ctx, args) => {
+    const { membership } = await requireMember(ctx, args.groupId);
+    const nickname = cleanName(args.nickname, 16);
+    await ctx.db.patch("members", membership._id, { nickname });
+    return { nickname };
   },
 });
 
