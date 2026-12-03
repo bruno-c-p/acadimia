@@ -181,7 +181,10 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   tracked(ctx, metaText, width - L.pad, y + eyebrow, 2, 'right')
 
   y += eyebrow + 24 + L.title * 0.82
+  // "RANKING DA SEMANA" is wider than a Stories card at full size: shrink it to fit.
   ctx.font = font(700, L.title, DISPLAY)
+  const titleSize = Math.min(L.title, Math.floor((L.title * (inner + 4)) / ctx.measureText(title).width))
+  ctx.font = font(700, titleSize, DISPLAY)
   ctx.fillStyle = CHALK
   ctx.fillText(title, L.pad - 4, y)
   return y
@@ -191,12 +194,15 @@ function drawFooter(ctx: CanvasRenderingContext2D, note: string, format: ShareFo
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const footerSize = format === 'story' ? 30 : 24
-  ctx.font = font(500, footerSize, SANS)
-  ctx.fillStyle = MUTED
-  ctx.fillText(note, L.pad, L.footer)
   ctx.font = font(700, footerSize + 6, DISPLAY)
+  ctx.letterSpacing = '1px'
+  const formulaW = ctx.measureText('VOLUME = CARGA × REPS').width
+  ctx.letterSpacing = '0px'
   ctx.fillStyle = LIME
   tracked(ctx, 'VOLUME = CARGA × REPS', width - L.pad, L.footer, 1, 'right')
+  ctx.font = font(500, footerSize, SANS)
+  ctx.fillStyle = MUTED
+  ctx.fillText(fit(ctx, note, width - L.pad * 2 - formulaW - 24), L.pad, L.footer)
 }
 
 export function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat) {
