@@ -2,7 +2,9 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
+import { exerciseKey } from "./sets";
 import { workoutVolumes } from "./totals";
+import { cleanVolume } from "./volume";
 
 /**
  * The signed-in member's numbers in one group: every published workout up to
@@ -44,8 +46,9 @@ export const mine = query({
       if (workout.status !== "published") continue;
       const mine = myTotals.get(workout._id);
       // No summary row: nobody logged that day, or the backfill has not run yet.
-      const volumes = everyone.get(workout._id) ?? (await workoutVolumes(ctx, workout._id));
-      const volume = mine?.volume ?? 0;
+      const volumes = (everyone.get(workout._id) ?? (await workoutVolumes(ctx, workout))).map(cleanVolume);
+      // Rows stored before volumes were rounded compare the same as new ones.
+      const volume = cleanVolume(mine?.volume ?? 0);
       // Ties share a place: 1 + how many people moved strictly more.
       const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
       days.push({ date: workout.date, volume, position, people: volumes.filter((other) => other > 0).length });
@@ -54,7 +57,8 @@ export const mine = query({
       for (const best of mine.bests) {
         const name = best.name || (await ctx.db.get("exercises", best.exerciseId))?.name;
         if (name === undefined) continue;
-        const key = name.toLocaleLowerCase("pt-BR");
+        // Same rule as the weight suggestions: "Elevação" and "elevacao" are one exercise, one record.
+        const key = exerciseKey(name);
         const record = records.get(key);
         if (record === undefined || best.kg > record.kg || (best.kg === record.kg && best.reps > record.reps)) {
           records.set(key, { name, kg: best.kg, reps: best.reps, date: workout.date });

@@ -1,3 +1,4 @@
+import { cleanVolume } from '../../convex/volume'
 import type { DraftRow } from './drafts'
 import { mySets, type Day } from './score'
 
@@ -70,7 +71,7 @@ export function readRows(rows: DraftRow[]): ReadRows {
   const sets = parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null))
   const complete = sets.filter((set) => set !== null).length
   const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
-  const total = parsed.reduce((sum, set) => (set.kg !== null && set.reps !== null ? sum + set.kg * set.reps : sum), 0)
+  const total = cleanVolume(parsed.reduce((sum, set) => (set.kg !== null && set.reps !== null ? sum + set.kg * set.reps : sum), 0))
   return { parsed, sets, complete, half, skipped: parsed.length - complete - half, total }
 }
 

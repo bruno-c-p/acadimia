@@ -2,13 +2,12 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { cleanName, exercisesOf, getMembership, isGroupAdmin, requireAdmin } from "./lib";
+import { cleanName, exercisesOf, getMembership, isDateKey, isGroupAdmin, requireAdmin } from "./lib";
 import { refreshWorkoutTotals } from "./totals";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
+/** A real calendar day as YYYY-MM-DD: the regex alone let "2026-02-30" create a workout nobody's phone ever opens. */
 function checkDate(date: string) {
-  if (!DATE.test(date)) throw new ConvexError("BAD_DATE");
+  if (!isDateKey(date)) throw new ConvexError("BAD_DATE");
 }
 
 async function findWorkout(ctx: Pick<QueryCtx, "db">, groupId: Id<"groups">, date: string) {
@@ -107,13 +106,18 @@ export const addExercise = mutation({
   },
 });
 
-/** Admin: removes an exercise and every set logged for it. */
+/** Admin: removes an exercise and every set logged for it. Never the last one of a published workout. */
 export const removeExercise = mutation({
   args: { exerciseId: v.id("exercises") },
   handler: async (ctx, args) => {
     // Already gone (a second tap, or another device): nothing to do.
     if ((await ctx.db.get("exercises", args.exerciseId)) === null) return null;
     const { workout } = await requireExerciseAdmin(ctx, args.exerciseId);
+    // A published workout always has something to do: the last exercise can only be swapped, not removed.
+    if (workout.status === "published") {
+      const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
+      if (siblings.length <= 1) throw new ConvexError("LAST_EXERCISE");
+    }
 
     const entries = await ctx.db
       .query("setEntries")

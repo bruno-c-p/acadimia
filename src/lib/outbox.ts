@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { convex } from './convex'
-import { listeners, readJSON, writeJSON } from './storage'
+import { getItem, listeners, readJSON, removeItem, setItem, writeJSON } from './storage'
 
 /**
  * Sets saved on this phone that the server has not confirmed yet, keyed by
@@ -15,10 +15,20 @@ import { listeners, readJSON, writeJSON } from './storage'
 export type PendingSets = Record<string, ({ kg: number; reps: number } | null)[]>
 
 const KEY = 'acadimia.outbox'
+/** Which account the queue belongs to. Missing for a queue saved before accounts were tracked. */
+const OWNER_KEY = 'acadimia.outbox.owner'
+/** Where an account's unsent sets wait while another account is signed in on the phone. */
+const PARKED_KEY = (owner: string) => `acadimia.outbox.parked.${owner}`
 const { subscribe, notify } = listeners()
 const sending = new Set<string>()
 let pending = readJSON<PendingSets>(KEY, {})
 let rejected: string | null = null
+/**
+ * The account the server says is signed in, once it matches the queue's
+ * owner. Nothing is sent before that: a queue typed by one account must never
+ * be saved as another's after a sign-out and a different sign-in.
+ */
+let confirmed: string | null = null
 
 /**
  * Refusals that mean "not now" rather than "never": the phone's session ran
@@ -35,7 +45,7 @@ function write(next: PendingSets) {
 }
 
 async function send(exerciseId: string) {
-  if (sending.has(exerciseId)) return
+  if (confirmed === null || sending.has(exerciseId)) return
   const sets = pending[exerciseId]
   if (sets === undefined) return
   sending.add(exerciseId)
@@ -49,11 +59,15 @@ async function send(exerciseId: string) {
   } catch (error) {
     if (error instanceof ConvexError) {
       const code = typeof error.data === 'string' ? error.data : 'UNKNOWN'
-      // Signed out for a moment: keep the sets, `flushOutbox` sends them after signing back in.
-      if (RETRY_LATER.has(code)) return
-      // The server refused these sets for good (exercise removed, bad values): stop retrying them.
-      // Sets saved again while these were on the way are newer and still go out (see `finally`).
+      // Signed out for a moment: keep the sets, and send nothing more until the
+      // server says who signed back in (`setOutboxOwner`), which may be someone else.
+      if (RETRY_LATER.has(code)) {
+        confirmed = null
+        return
+      }
+      // The server refused these sets for good (exercise removed, bad values): stop retrying.
       rejected = code
+      // Only drop what was refused: sets saved again while this was in flight still go out.
       if (pending[exerciseId] === sets) {
         const { [exerciseId]: _dropped, ...rest } = pending
         write(rest)
@@ -70,6 +84,46 @@ export function saveSets(exerciseId: string, sets: PendingSets[string]) {
   rejected = null
   write({ ...pending, [exerciseId]: sets })
   void send(exerciseId)
+}
+
+/**
+ * Tells the queue who the server says is signed in. If the queue belongs to
+ * someone else, theirs is parked (sent when they sign in again) and this
+ * account's own parked sets come back. Then everything waiting goes out.
+ */
+export function setOutboxOwner(userId: string) {
+  const owner = getItem(OWNER_KEY)
+  if (owner !== null && owner !== userId) {
+    parkOutbox()
+  }
+  if (owner !== userId) {
+    // A queue saved before owners were tracked (owner null) is taken as this account's.
+    const parked = readJSON<PendingSets>(PARKED_KEY(userId), {})
+    removeItem(PARKED_KEY(userId))
+    write({ ...parked, ...pending })
+    setItem(OWNER_KEY, userId)
+  }
+  confirmed = userId
+  flushOutbox()
+}
+
+/** The session ended or is still loading: hold everything until `setOutboxOwner` says who is in. */
+export function pauseOutbox() {
+  confirmed = null
+}
+
+/**
+ * On sign-out: keeps the account's unsent sets aside on the phone, out of the
+ * way of whoever signs in next, until the same account signs in again.
+ */
+export function parkOutbox() {
+  confirmed = null
+  const owner = getItem(OWNER_KEY)
+  if (owner !== null && Object.keys(pending).length > 0) {
+    writeJSON(PARKED_KEY(owner), { ...readJSON<PendingSets>(PARKED_KEY(owner), {}), ...pending })
+  }
+  removeItem(OWNER_KEY)
+  write({})
 }
 
 /** Sends everything still waiting. Called when the app opens, when signal returns and after signing in. */

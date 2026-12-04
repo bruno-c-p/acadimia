@@ -50,6 +50,14 @@ export function cleanName(value: string, max: number): string {
   return name;
 }
 
+/** YYYY-MM-DD that names a real calendar day ("2026-02-30" does not). */
+export function isDateKey(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const [year, month, day] = date.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
 export async function groupByCode(ctx: Ctx, code: string) {
   return await ctx.db.query("groups").withIndex("by_code", (q) => q.eq("code", code.trim().toUpperCase())).unique();
 }

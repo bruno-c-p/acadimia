@@ -5,7 +5,8 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { todayKey } from './lib/date'
 import { lastGroupId, useSelectedGroup } from './lib/group'
-import { flushOutbox } from './lib/outbox'
+import { clearDrafts } from './lib/drafts'
+import { parkOutbox, pauseOutbox, setOutboxOwner } from './lib/outbox'
 import { prefetch } from './lib/convex'
 import { useRoute } from './lib/router'
 import { clearSnapshot, loadSnapshot } from './lib/snapshot'
@@ -54,14 +55,18 @@ function Main() {
     return () => stops.forEach((stop) => stop())
   }, [guess])
 
-  // Sets the server refused while the session had run out are still on the
-  // phone: send them as soon as the person is signed in again.
+  // Sets still on the phone go out only once the server confirms who is signed in,
+  // and only if it is the account that saved them (someone else may have signed in).
+  const me = useQuery(api.users.me, isAuthenticated ? {} : 'skip')
   useEffect(() => {
-    if (isAuthenticated) flushOutbox()
-  }, [isAuthenticated])
+    if (!isAuthenticated) pauseOutbox()
+    else if (me != null) setOutboxOwner(me)
+  }, [isAuthenticated, me])
 
   const onSignOut = () => {
     clearSnapshot()
+    clearDrafts()
+    parkOutbox()
     void signOut()
   }
 

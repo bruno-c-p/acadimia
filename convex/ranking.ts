@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
 import { sumMemberVolume } from "./totals";
+import { cleanVolume } from "./volume";
 
 /**
  * Total volume (kg x reps) per member over published workouts between two
@@ -48,7 +49,7 @@ export const totals = query({
       userId: member.userId,
       nickname: member.nickname,
       isMe: member.userId === userId,
-      volume: volumes.get(member.userId) ?? 0,
+      volume: cleanVolume(volumes.get(member.userId) ?? 0),
     }));
   },
 });

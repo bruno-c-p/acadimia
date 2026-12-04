@@ -9,7 +9,7 @@ import { refreshDayTotal } from "./totals";
 const LOOKBACK_WORKOUTS = 60;
 
 /** Exercise names match ignoring case, accents and extra spaces ("Supino  reto" = "supino reto"). */
-function exerciseKey(name: string): string {
+export function exerciseKey(name: string): string {
   return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 

@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '../../convex/_generated/api'
+import { cleanVolume } from '../../convex/volume'
 import type { PendingSets } from './outbox'
 
 /** The day's workout as the backend returns it (never null here). */
@@ -66,6 +67,7 @@ export function sumVolumes(entries: Entry[]): Map<string, number> {
   for (const entry of entries) {
     volumes.set(entry.userId, (volumes.get(entry.userId) ?? 0) + entry.kg * entry.reps)
   }
+  for (const [userId, volume] of volumes) volumes.set(userId, cleanVolume(volume))
   return volumes
 }
 

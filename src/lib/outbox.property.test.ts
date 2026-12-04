@@ -59,6 +59,7 @@ test('the newest sets of an exercise are never lost, and all go out once the ser
       inflight.length = 0
       vi.resetModules()
       const outbox = await import('./outbox')
+      outbox.setOutboxOwner('u') // the server said who is signed in
       const latest = new Map<string, Sets>()
       const server = new Map<string, Sets>()
       const refused = new Map<string, Sets[]>()
@@ -94,7 +95,8 @@ test('the newest sets of an exercise are never lost, and all go out once the ser
       for (let round = 0; round < 50 && (inflight.length > 0 || Object.keys(outbox.pendingSnapshot()).length > 0); round++) {
         while (inflight.length > 0) answer(inflight.shift()!, 'ok', server, refused)
         await settle()
-        outbox.flushOutbox()
+        // Signed in again as the same account (a NOT_SIGNED_IN answer holds the queue until then).
+        outbox.setOutboxOwner('u')
         await settle()
       }
       expect(outbox.pendingSnapshot()).toEqual({})

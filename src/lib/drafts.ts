@@ -1,5 +1,5 @@
 import { todayKey } from './date'
-import { readJSON, writeJSON } from './storage'
+import { readJSON, removeItem, writeJSON } from './storage'
 
 /**
  * Weight and reps typed on the log screen but not saved yet, keyed by
@@ -33,4 +33,9 @@ export function clearDraft(exerciseId: string) {
   const drafts = read()
   const { [exerciseId]: _cleared, ...rest } = drafts.rows
   writeJSON(KEY, { ...drafts, rows: rest })
+}
+
+/** Called on sign-out: half-typed sets belong to the account that typed them. */
+export function clearDrafts() {
+  removeItem(KEY)
 }

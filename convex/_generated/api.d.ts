@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as groups from "../groups.js";
+import type * as invariants from "../invariants.js";
 import type * as lib from "../lib.js";
 import type * as maintenance from "../maintenance.js";
 import type * as profile from "../profile.js";
@@ -28,6 +29,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   groups: typeof groups;
+  invariants: typeof invariants;
   lib: typeof lib;
   maintenance: typeof maintenance;
   profile: typeof profile;

@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
+import { dayStandings } from "../../src/lib/score";
 
 // Sessions live in the auth component, which these tests do not run. Here the
 // identity's subject is the user id itself.
@@ -217,11 +218,20 @@ test("the ranking adds up published workouts in the period only", async () => {
 test("removing an exercise removes its sets", async () => {
   const { t, admin, friend, groupId } = await setup();
   const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 1 });
+  const other = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Remada", sets: 1 });
   await admin.mutation(api.workouts.publish, { groupId, date: DATE });
   await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 50, reps: 10 }] });
   expect(await code(friend.mutation(api.workouts.removeExercise, { exerciseId }))).toBe("NOT_ADMIN");
   await admin.mutation(api.workouts.removeExercise, { exerciseId });
   expect(await t.run((ctx) => ctx.db.query("setEntries").collect())).toEqual([]);
+  // A published workout never ends up empty: the last exercise stays.
+  expect(await code(admin.mutation(api.workouts.removeExercise, { exerciseId: other }))).toBe("LAST_EXERCISE");
+});
+
+test("a draft can lose all its exercises", async () => {
+  const { admin, groupId } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 1 });
+  expect(await code(admin.mutation(api.workouts.removeExercise, { exerciseId }))).toBe("NO_ERROR");
 });
 
 test("editing an exercise keeps its sets and can't drop sets already logged", async () => {
@@ -301,6 +311,26 @@ test("profile: my days, places and records in the group", async () => {
   ]);
   expect(profile?.records).toEqual([{ name: "supino", kg: 70, reps: 10, date: "2026-12-01" }]);
   expect(await stranger.query(api.profile.mine, { groupId, today: "2026-12-02" })).toBeNull();
+});
+
+test("profile: the same exercise typed with or without accents is one record; people who left don't take places", async () => {
+  const { admin, friend, groupId } = await setup();
+  const plan = async (date: string, name: string) => {
+    const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date, name, sets: 1 });
+    await admin.mutation(api.workouts.publish, { groupId, date });
+    return exerciseId;
+  };
+  const first = await plan("2026-11-30", "Elevação lateral");
+  const second = await plan("2026-12-01", "elevacao lateral");
+  await admin.mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 10, reps: 12 }] });
+  await admin.mutation(api.sets.save, { exerciseId: second, sets: [{ kg: 12, reps: 10 }] });
+  await friend.mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 50, reps: 12 }] });
+  await friend.mutation(api.groups.leave, { groupId });
+
+  const profile = await admin.query(api.profile.mine, { groupId, today: "2026-12-02" });
+  expect(profile?.records).toEqual([{ name: "elevacao lateral", kg: 12, reps: 10, date: "2026-12-01" }]);
+  // Duda moved more on the 30th but is out of the group: the day's board says 1st of 1, and so does Perfil.
+  expect(profile?.days[0]).toEqual({ date: "2026-11-30", volume: 120, position: 1, people: 1 });
 });
 
 test("stored day totals follow every save, edit and removal, and the backfill rebuilds them", async () => {
@@ -457,4 +487,21 @@ test("last loads: my weights from the last time the same exercise showed up", as
   expect(await friend.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: bench, date: "2026-11-25", kg: [null, 50] }]);
   expect(await admin.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: today, date: "2026-11-25", kg: [100] }]);
   expect(await stranger.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([]);
+});
+
+test("volumes that read the same on screen tie everywhere: 33,3 kg x 3 and 99,9 kg x 1", async () => {
+  const { admin, friend, groupId } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 3 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  await admin.mutation(api.sets.save, { exerciseId, sets: [{ kg: 33.3, reps: 1 }, { kg: 33.3, reps: 1 }, { kg: 33.3, reps: 1 }] });
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 99.9, reps: 1 }] });
+
+  const ranking = await admin.query(api.ranking.totals, { groupId });
+  expect(ranking?.map((row) => row.volume)).toEqual([99.9, 99.9]);
+  for (const who of [admin, friend]) {
+    const profile = await who.query(api.profile.mine, { groupId, today: DATE });
+    expect(profile?.days).toEqual([{ date: DATE, volume: 99.9, position: 1, people: 2 }]);
+  }
+  const day = await admin.query(api.workouts.forDate, { groupId, date: DATE });
+  expect(dayStandings(day!).map((row) => row.position)).toEqual([1, 1]);
 });

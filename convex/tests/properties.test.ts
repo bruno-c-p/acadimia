@@ -129,6 +129,10 @@ async function run(env: Awaited<ReturnType<typeof setup>>, model: Model, current
     expect(result).toBeNull();
     model.sets.set(exerciseId, current.count);
   } else {
+    // Exercises come two per day (see setup): the last one left on a published day stays.
+    const day = Math.floor(current.exercise / 2);
+    const left = exercises.slice(day * 2, day * 2 + 2).filter((id) => model.sets.has(id)).length;
+    if (exists && left === 1) return expect(await errorCode(users.admin.mutation(api.workouts.removeExercise, { exerciseId }))).toBe("LAST_EXERCISE");
     expect(await errorCode(users.admin.mutation(api.workouts.removeExercise, { exerciseId }))).toBeNull();
     model.sets.delete(exerciseId);
     for (const key of [...model.entries.keys()]) if (key.split("|")[1] === exerciseId) model.entries.delete(key);

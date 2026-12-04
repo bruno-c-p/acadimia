@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { cleanVolume } from "./volume";
 
 /**
  * Ranking and Perfil never sum raw sets. They read rollups kept here:
@@ -18,10 +19,8 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
 
 type Best = { exerciseId: Id<"exercises">; name: string; kg: number; reps: number };
 
-/** Volumes are sums of kg x reps with decimal kg; keep float noise out of running totals. */
-function clean(volume: number): number {
-  return Math.round(volume * 1e6) / 1e6;
-}
+/** Volumes are sums of kg x reps with decimal kg: kept to the hundredth, see volume.ts. */
+const clean = cleanVolume;
 
 /** What the row for one member in one workout should hold, from their sets. */
 async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, userId: Id<"users">) {
@@ -44,7 +43,7 @@ async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, use
       bests.push({ exerciseId: entry.exerciseId, name, kg: entry.kg, reps: entry.reps });
     } else if (entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) Object.assign(best, { kg: entry.kg, reps: entry.reps });
   }
-  return { volume, bests, sets: entries.length };
+  return { volume: clean(volume), bests, sets: entries.length };
 }
 
 /** A member's all-time volume in a group, summed from their dayTotals. */
@@ -56,10 +55,16 @@ export async function sumMemberVolume(ctx: Pick<QueryCtx, "db">, groupId: Id<"gr
   return clean(rows.reduce((sum, row) => sum + row.volume, 0));
 }
 
-/** Everyone's volume in one workout, from dayTotals. */
-export async function workoutVolumes(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">) {
-  const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId)).collect();
-  return rows.map((row) => row.volume);
+/**
+ * The volumes of everyone still in the group in one workout, from dayTotals.
+ * Sets of someone who left stay stored, but like on the day's board they no
+ * longer take a place: `refreshGroupRows` runs whenever the member list changes.
+ */
+export async function workoutVolumes(ctx: Pick<QueryCtx, "db">, workout: Doc<"workouts">) {
+  const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", workout.groupId)).collect();
+  const inGroup = new Set(members.map((member) => member.userId as string));
+  const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workout._id)).collect();
+  return rows.filter((row) => inGroup.has(row.userId)).map((row) => row.volume);
 }
 
 /** Moves a member's all-time total by `delta`, or sums it from scratch if it has no row yet. */
@@ -75,7 +80,7 @@ async function bumpMemberTotal(ctx: MutationCtx, groupId: Id<"groups">, userId: 
 /** Rewrites one workout's row of everyone's volumes from its dayTotals. */
 async function refreshWorkoutRow(ctx: MutationCtx, workout: Doc<"workouts">) {
   const existing = await ctx.db.query("workoutTotals").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).unique();
-  const volumes = (await workoutVolumes(ctx, workout._id)).sort((a, b) => b - a);
+  const volumes = (await workoutVolumes(ctx, workout)).sort((a, b) => b - a);
   if (volumes.length === 0) {
     if (existing !== null) await ctx.db.delete("workoutTotals", existing._id);
     return;
@@ -83,6 +88,12 @@ async function refreshWorkoutRow(ctx: MutationCtx, workout: Doc<"workouts">) {
   const row = { groupId: workout.groupId, date: workout.date, workoutId: workout._id, volumes };
   if (existing === null) await ctx.db.insert("workoutTotals", row);
   else await ctx.db.patch("workoutTotals", existing._id, row);
+}
+
+/** Rewrites every workout row of a group. Call after someone joins, leaves or is removed. */
+export async function refreshGroupRows(ctx: MutationCtx, groupId: Id<"groups">) {
+  const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", groupId)).collect();
+  for (const workout of workouts) await refreshWorkoutRow(ctx, workout);
 }
 
 /** Recomputes one member's total for one workout. Call after changing their sets. */
@@ -192,7 +203,7 @@ export const check = internalQuery({
         }
       }
       const summary = await ctx.db.query("workoutTotals").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).unique();
-      const expected = rows.map((row) => row.volume).sort((a, b) => b - a);
+      const expected = (await workoutVolumes(ctx, workout)).sort((a, b) => b - a);
       if (JSON.stringify(summary?.volumes ?? []) !== JSON.stringify(expected)) {
         mismatches.push({ date: workout.date, userId: "workoutTotals" as Id<"users">, stored: summary?.volumes.length ?? 0, actual: expected.length });
       }
