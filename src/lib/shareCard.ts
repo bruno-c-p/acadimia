@@ -127,6 +127,29 @@ function font(weight: number, size: number, family: string): string {
   return `${weight} ${size}px ${family}`
 }
 
+/**
+ * The font size that keeps text no wider than `max`, given its width at
+ * `size`: `size` itself when it fits, else scaled down (text width grows in
+ * step with the font size).
+ */
+export function fitSize(width: number, size: number, max: number): number {
+  if (width <= max) return size
+  return Math.floor((size * max) / width)
+}
+
+/**
+ * The ranking rows that fit in `room` slots. When not everyone fits, one slot
+ * goes to the "+ N pessoas" line, the top of the ranking fills the rest, and
+ * my row is always kept (in the last slot when it is not already in the top).
+ */
+export function visibleRows<T extends { isMe: boolean }>(rows: T[], room: number): T[] {
+  if (rows.length <= room) return rows
+  const slots = Math.max(room - 1, 1)
+  const myIndex = rows.findIndex((member) => member.isMe)
+  if (myIndex < slots) return rows.slice(0, slots)
+  return [...rows.slice(0, slots - 1), rows[myIndex]]
+}
+
 /** Cuts text with an ellipsis so it fits `max` px in the current font. */
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text
@@ -181,7 +204,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   y += eyebrow + 24 + L.title * 0.82
   // "RANKING DA SEMANA" is wider than a Stories card at full size: shrink it to fit.
   ctx.font = font(700, L.title, DISPLAY)
-  const titleSize = Math.min(L.title, Math.floor((L.title * (inner + 4)) / ctx.measureText(title).width))
+  const titleSize = fitSize(ctx.measureText(title).width, L.title, inner + 4)
   ctx.font = font(700, titleSize, DISPLAY)
   ctx.fillStyle = CHALK
   ctx.fillText(title, L.pad - 4, y)
@@ -293,15 +316,8 @@ function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, c
   const leader = Math.max(...card.rows.map((member) => member.volume), 0)
 
   // When not everyone fits, keep the top and make sure my row is still there.
-  let rows = card.rows
-  let hidden = 0
-  if (rows.length > room) {
-    const myIndex = rows.findIndex((member) => member.isMe)
-    const keep = room - 1
-    const top = rows.slice(0, myIndex >= keep ? keep - 1 : keep)
-    rows = myIndex >= keep ? [...top, rows[myIndex]] : top
-    hidden = card.rows.length - rows.length
-  }
+  const rows = visibleRows(card.rows, room)
+  const hidden = card.rows.length - rows.length
 
   for (const member of rows) {
     drawRankRow(ctx, member, L.pad, y, inner, rowH, big, leader)
