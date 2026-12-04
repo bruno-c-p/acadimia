@@ -8,9 +8,8 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
  * volume (kg x reps) they moved that day and their heaviest set per exercise.
  * Summing raw sets on every read grows with every set ever logged and would
  * hit Convex's read limit in a few months; these rows grow one per person per day.
- *
- * Any code that inserts, changes or deletes `setEntries` must call one of the
- * refresh helpers below in the same mutation, or the totals go stale.
+ * convex/tests/invariants.test.ts fails if a function writes `setEntries`
+ * without calling one of the refresh helpers below.
  */
 
 type Best = { exerciseId: Id<"exercises">; kg: number; reps: number };

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "oxlint && tsc -b && tsc -p convex --noEmit && vitest run"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
