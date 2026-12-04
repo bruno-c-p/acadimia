@@ -18,6 +18,7 @@ import type * as ranking from "../ranking.js";
 import type * as sets from "../sets.js";
 import type * as totals from "../totals.js";
 import type * as users from "../users.js";
+import type * as volume from "../volume.js";
 import type * as workouts from "../workouts.js";
 
 import type {
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   sets: typeof sets;
   totals: typeof totals;
   users: typeof users;
+  volume: typeof volume;
   workouts: typeof workouts;
 }>;
 
