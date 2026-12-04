@@ -6,17 +6,12 @@ import { formatKg, longDate, shortDate } from '../lib/date'
 import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
-import { kgText, nextExercise, suggestedKg, type LastLoad } from '../lib/logging'
+import { canSaveRows, kgText, nextExercise, readRows, startRows, suggestedKg, type LastLoad } from '../lib/logging'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
-
-function toNumber(text: string): number | null {
-  const value = Number.parseFloat(text.replace(',', '.'))
-  return Number.isFinite(value) && value > 0 ? value : null
-}
 
 type Props = {
   day: Day
@@ -56,14 +51,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
     // Unsaved typing wins over saved sets, so leaving and coming back keeps it.
     // Drafts are yours only: the admin fixing someone else starts from what they saved.
     const draft = mine ? loadDraft(exerciseId) : undefined
-    return Array.from({ length: exercise?.sets ?? 0 }, (_, i) => {
-      const kept = draft?.[i]
-      if (kept !== undefined) return kept
-      const set = saved.find((item) => item.setIndex === i)
-      if (set !== undefined) return { kg: kgText(set.kg), reps: String(set.reps) }
-      const suggestion = suggestedKg(lastLoad, i)
-      return suggestion === null ? { kg: '', reps: '' } : { kg: kgText(suggestion), reps: '', auto: true }
-    })
+    return startRows(exercise?.sets ?? 0, saved, draft, lastLoad)
   })
 
   // Last time's weights can arrive after the screen opens: fill the sets still empty, once.
@@ -98,18 +86,13 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
   }
 
   // A weight filled in from last time with no reps is a set not done yet, not half a set.
-  const parsed = rows.map((row) => {
-    const reps = toNumber(row.reps)
-    return { kg: row.auto && reps === null ? null : toNumber(row.kg), reps }
-  })
-  const hasAuto = rows.some((row) => row.auto)
-  const complete = parsed.filter((set) => set.kg !== null && set.reps !== null) as { kg: number; reps: number }[]
   // A set with only one of the two filled in is a typo in progress, not a skipped set.
-  const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
-  const skipped = parsed.length - complete.length - half
+  const read = readRows(rows)
+  const { parsed, half, skipped, total } = read
+  const done = read.complete
+  const hasAuto = rows.some((row) => row.auto)
   const hadSaved = setsOf(day, exerciseId, target.userId).length > 0
-  const canSave = half === 0 && (complete.length > 0 || hadSaved)
-  const total = complete.reduce((sum, set) => sum + set.kg * set.reps, 0)
+  const canSave = canSaveRows(read, hadSaved)
 
   // Live board for this exercise: everyone else's saved volume, the person being edited as typed.
   const volumes = sumVolumes(day.entries.filter((entry) => entry.exerciseId === exerciseId && entry.userId !== target.userId))
@@ -131,7 +114,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
 
   async function save(goNext: boolean) {
     if (!canSave || sending || target === undefined) return
-    const sets = parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null))
+    const { sets } = read
     if (mine) {
       // Your own sets go through the offline queue, on any day.
       saveSets(exerciseId, sets)
@@ -260,7 +243,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
               ? 'Uma série tem só carga ou só reps. Complete ou apague pra salvar.'
               : `${half} séries têm só carga ou só reps. Complete ou apague pra salvar.`}
           </span>
-        ) : complete.length > 0 && skipped > 0 ? (
+        ) : done > 0 && skipped > 0 ? (
           <span role="status" className="text-center text-[13px] font-semibold text-muted">
             {skipped === 1 ? 'A série em branco fica como não feita.' : `As ${skipped} séries em branco ficam como não feitas.`}
           </span>
@@ -271,9 +254,9 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
             ? 'Salvando…'
             : next !== undefined
               ? 'Salvar e ir pro próximo'
-              : complete.length > 0 && skipped > 0 && half === 0
-              ? `Salvar ${complete.length} de ${parsed.length} séries`
-              : complete.length === 0 && hadSaved
+              : done > 0 && skipped > 0 && half === 0
+              ? `Salvar ${done} de ${parsed.length} séries`
+              : done === 0 && hadSaved
                 ? 'Apagar séries'
                 : 'Salvar séries'}
         </PrimaryButton>

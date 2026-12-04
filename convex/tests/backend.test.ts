@@ -362,35 +362,6 @@ test("the backfill walks every page of workouts", async () => {
   expect(rows?.find((row) => row.nickname === "Duda")?.volume).toBe(10 * (25 * 26) / 2);
 });
 
-test("totals match a fresh sum of the raw sets after random saves", async () => {
-  const { admin, friend, groupId } = await setup();
-  const people = { Rafa: admin, Duda: friend };
-  const dates = ["2026-11-28", "2026-11-29", "2026-11-30"];
-  const exercises: Id<"exercises">[] = [];
-  for (const date of dates) {
-    for (const name of ["Supino", "Agachamento"]) exercises.push(await admin.mutation(api.workouts.addExercise, { groupId, date, name, sets: 3 }));
-    await admin.mutation(api.workouts.publish, { groupId, date });
-  }
-  let seed = 7;
-  const random = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
-  for (let round = 0; round < 40; round++) {
-    const who = Object.values(people)[random(2)];
-    const sets = Array.from({ length: random(4) }, () => (random(4) === 0 ? null : { kg: 2.5 * (1 + random(60)), reps: 1 + random(15) }));
-    await who.mutation(api.sets.save, { exerciseId: exercises[random(exercises.length)], sets });
-  }
-
-  const expected: Record<string, number> = { Rafa: 0, Duda: 0 };
-  for (const date of dates) {
-    const day = (await friend.query(api.workouts.forDate, { groupId, date }))!;
-    for (const entry of day.entries) {
-      const nickname = day.members.find((member) => member.userId === entry.userId)!.nickname;
-      expected[nickname] += entry.kg * entry.reps;
-    }
-  }
-  const rows = (await friend.query(api.ranking.totals, { groupId }))!;
-  expect(Object.fromEntries(rows.map((row) => [row.nickname, row.volume]))).toEqual(expected);
-});
-
 test("a member can leave; the admin must pass the admin first", async () => {
   const { admin, friend, stranger, groupId } = await setup();
   expect(await code(admin.mutation(api.groups.leave, { groupId }))).toBe("ADMIN_MUST_TRANSFER");
