@@ -335,9 +335,14 @@ test("stored day totals follow every save, edit and removal, and the backfill re
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query("dayTotals").collect()) await ctx.db.delete("dayTotals", row._id);
   });
-  expect((await t.query(internal.totals.check, {})).mismatches).toHaveLength(1);
+  // The missing day row, and the workout summary that no longer matches it.
+  expect((await t.query(internal.totals.check, {})).mismatches).toHaveLength(2);
+  vi.useFakeTimers();
   expect(await t.mutation(internal.totals.backfill, {})).toEqual({ workouts: 1, done: true });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  vi.useRealTimers();
   expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
+  expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
   expect(await ranking()).toEqual({ Duda: 700, Rafa: 0 });
   expect(await friend.query(api.profile.mine, { groupId, today: DATE })).toEqual(before);
 });
@@ -360,10 +365,11 @@ test("the backfill walks every page of workouts", async () => {
   expect(await t.run((ctx) => ctx.db.query("dayTotals").collect())).toHaveLength(25);
   const rows = await friend.query(api.ranking.totals, { groupId });
   expect(rows?.find((row) => row.nickname === "Duda")?.volume).toBe(10 * (25 * 26) / 2);
+  expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
 });
 
 test("totals match a fresh sum of the raw sets after random saves", async () => {
-  const { admin, friend, groupId } = await setup();
+  const { t, admin, friend, groupId } = await setup();
   const people = { Rafa: admin, Duda: friend };
   const dates = ["2026-11-28", "2026-11-29", "2026-11-30"];
   const exercises: Id<"exercises">[] = [];
@@ -389,6 +395,19 @@ test("totals match a fresh sum of the raw sets after random saves", async () => 
   }
   const rows = (await friend.query(api.ranking.totals, { groupId }))!;
   expect(Object.fromEntries(rows.map((row) => [row.nickname, row.volume]))).toEqual(expected);
+  expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
+  expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
+});
+
+test("Perfil shows a renamed exercise's record under the new name", async () => {
+  const { admin, friend, groupId } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 2 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 60, reps: 8 }, { kg: 70, reps: 5 }] });
+  await admin.mutation(api.workouts.updateExercise, { exerciseId, name: "Supino reto", sets: 2 });
+  const profile = await friend.query(api.profile.mine, { groupId, today: DATE });
+  expect(profile?.records).toEqual([{ name: "Supino reto", kg: 70, reps: 5, date: DATE }]);
+  expect(profile?.days).toEqual([{ date: DATE, volume: 60 * 8 + 70 * 5, position: 1, people: 1 }]);
 });
 
 test("a member can leave; the admin must pass the admin first", async () => {
@@ -414,8 +433,10 @@ test("the last one out takes the group with them", async () => {
     exercises: (await ctx.db.query("exercises").collect()).length,
     sets: (await ctx.db.query("setEntries").collect()).length,
     totals: (await ctx.db.query("dayTotals").collect()).length,
+    workoutTotals: (await ctx.db.query("workoutTotals").collect()).length,
+    memberTotals: (await ctx.db.query("memberTotals").collect()).length,
   }));
-  expect(left).toEqual({ groups: 0, workouts: 0, exercises: 0, sets: 0, totals: 0 });
+  expect(left).toEqual({ groups: 0, workouts: 0, exercises: 0, sets: 0, totals: 0, workoutTotals: 0, memberTotals: 0 });
   expect(await friend.query(api.groups.preview, { code: invite })).toBeNull();
 });
 

@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react'
-import { useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { todayKey } from '../lib/date'
@@ -10,14 +10,20 @@ import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
 import { Loading } from '../lib/skeleton'
-import Admin from './Admin'
-import Invite from './Invite'
 import Log from './Log'
 import PastDay from './PastDay'
 import Profile from './Profile'
 import Ranking from './Ranking'
 import { ScreenSkeleton } from './Skeletons'
 import Today from './Today'
+import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
+
+// Opened now and then, not on every visit: loaded on demand, and ahead of time once the app is idle.
+const loadAdmin = () => import('./Admin')
+const loadInvite = () => import('./Invite')
+const loadShareSheet = () => import('./ShareSheet')
+const Admin = lazyScreen(loadAdmin)
+const Invite = lazyScreen(loadInvite)
 
 /** Everything after joining a group. One live subscription to today's workout feeds every screen. */
 type Props = {
@@ -55,6 +61,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
+    preloadWhenIdle(loadAdmin, loadInvite, loadShareSheet)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -81,8 +88,20 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)} />
   if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
   if (route.name === 'profile') return <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
-  if (route.name === 'admin' && day.isAdmin) return <Admin groupId={groupId} />
-  if (route.name === 'invite') return <Invite day={day} groupId={groupId} groups={groups} waiting={waiting} requests={requests} onSignOut={onSignOut} />
+  if (route.name === 'admin' && day.isAdmin) {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Admin groupId={groupId} />
+      </Suspense>
+    )
+  }
+  if (route.name === 'invite') {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Invite day={day} groupId={groupId} groups={groups} waiting={waiting} requests={requests} onSignOut={onSignOut} />
+      </Suspense>
+    )
+  }
   return (
     <>
       {fresh === undefined && (

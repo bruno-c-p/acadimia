@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
+import { workoutVolumes } from "./totals";
 
 /**
  * The signed-in member's numbers in one group: every published workout up to
@@ -23,22 +24,27 @@ export const mine = query({
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
 
-    // One row per person per day (see totals.ts), not every set ever logged.
-    const totals = await ctx.db
+    // Rollups from totals.ts: my own row per day, and everyone's volumes per
+    // workout, instead of every member's row for every day.
+    const mineRows = await ctx.db
       .query("dayTotals")
+      .withIndex("by_group_user_date", (q) => q.eq("groupId", args.groupId).eq("userId", userId).lte("date", args.today))
+      .collect();
+    const myTotals = new Map(mineRows.map((row) => [row.workoutId as string, row]));
+    const summaries = await ctx.db
+      .query("workoutTotals")
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
-    const byWorkout = new Map<string, typeof totals>();
-    for (const total of totals) byWorkout.set(total.workoutId, [...(byWorkout.get(total.workoutId) ?? []), total]);
+    const everyone = new Map(summaries.map((row) => [row.workoutId as string, row.volumes]));
 
     const days: { date: string; volume: number; position: number | null; people: number }[] = [];
     const records = new Map<string, { name: string; kg: number; reps: number; date: string }>();
 
     for (const workout of workouts) {
       if (workout.status !== "published") continue;
-      const everyone = byWorkout.get(workout._id) ?? [];
-      const volumes = everyone.map((total) => total.volume);
-      const mine = everyone.find((total) => total.userId === userId);
+      const mine = myTotals.get(workout._id);
+      // No summary row: nobody logged that day, or the backfill has not run yet.
+      const volumes = everyone.get(workout._id) ?? (await workoutVolumes(ctx, workout._id));
       const volume = mine?.volume ?? 0;
       // Ties share a place: 1 + how many people moved strictly more.
       const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
@@ -46,9 +52,8 @@ export const mine = query({
 
       if (mine === undefined) continue;
       for (const best of mine.bests) {
-        const exercise = await ctx.db.get("exercises", best.exerciseId);
-        if (exercise === null) continue;
-        const name = exercise.name;
+        const name = best.name || (await ctx.db.get("exercises", best.exerciseId))?.name;
+        if (name === undefined) continue;
         const key = name.toLocaleLowerCase("pt-BR");
         const record = records.get(key);
         if (record === undefined || best.kg > record.kg || (best.kg === record.kg && best.reps > record.reps)) {

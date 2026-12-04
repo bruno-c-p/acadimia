@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, shortDate } from '../lib/date'
 import { dayStandings, exerciseStandings, mySets, nameList, type Day } from '../lib/score'
 import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
-import ShareSheet from './ShareSheet'
+import { lazyScreen } from '../lib/lazy'
+
+const ShareSheet = lazyScreen(() => import('./ShareSheet'))
 
 /** The day's workout: where you stand and, per exercise, your volume against the leader's. */
 export default function Today({
@@ -65,7 +67,9 @@ export default function Today({
       </div>
 
       {sharing !== null && (
-        <ShareSheet summary={sharing} fileDate={date} groupId={groupId} hasWorkout={day.workout !== null} onClose={() => setSharing(null)} />
+        <Suspense fallback={null}>
+          <ShareSheet summary={sharing} fileDate={date} groupId={groupId} hasWorkout={day.workout !== null} onClose={() => setSharing(null)} />
+        </Suspense>
       )}
 
       {day.workout === null ? (

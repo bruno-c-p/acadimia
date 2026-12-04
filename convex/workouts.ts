@@ -136,6 +136,8 @@ export const updateExercise = mutation({
       if (entries.some((entry) => entry.setIndex >= args.sets)) throw new ConvexError("SETS_ALREADY_LOGGED");
     }
     await ctx.db.patch("exercises", args.exerciseId, { name, sets: args.sets });
+    // Perfil's records carry the exercise name (see totals.ts).
+    if (name !== exercise.name) await refreshWorkoutTotals(ctx, workout._id);
     return null;
   },
 });

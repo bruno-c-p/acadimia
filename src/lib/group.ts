@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { snapshotGroupId } from './snapshot'
 
 /** Which of the person's groups this phone is showing. Unset means the first one they joined. */
 const KEY = 'acadimia.group'
@@ -31,6 +32,11 @@ function subscribe(listener: () => void) {
 
 export function useSelectedGroup(): string | null {
   return useSyncExternalStore(subscribe, () => selected)
+}
+
+/** The group this phone will most likely open on, before the server says which groups the person is in. */
+export function lastGroupId(): string | null {
+  return selected ?? snapshotGroupId()
 }
 
 /** After leaving a group: stop pointing at it, so the app opens on another one. */

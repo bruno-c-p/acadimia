@@ -1,12 +1,14 @@
 import { useQuery } from 'convex/react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, todayKey, weekRange } from '../lib/date'
 import { dayStandings, exercisesDone, podiumHeight, rank, shareOfLeader, type Day, type Standing } from '../lib/score'
 import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Eyebrow, TabScreen, Title } from '../lib/ui'
-import ShareSheet from './ShareSheet'
+import { lazyScreen } from '../lib/lazy'
+
+const ShareSheet = lazyScreen(() => import('./ShareSheet'))
 import { RankingListSkeleton } from './Skeletons'
 
 type Period = 'today' | 'week' | 'all'
@@ -63,14 +65,16 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
       </div>
 
       {sharing !== null && (
-        <ShareSheet
-          summary={sharing}
-          fileDate={todayKey()}
-          groupId={groupId}
-          hasWorkout={day.workout !== null}
-          initialKind={period}
-          onClose={() => setSharing(null)}
-        />
+        <Suspense fallback={null}>
+          <ShareSheet
+            summary={sharing}
+            fileDate={todayKey()}
+            groupId={groupId}
+            hasWorkout={day.workout !== null}
+            initialKind={period}
+            onClose={() => setSharing(null)}
+          />
+        </Suspense>
       )}
 
       <div role="group" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">

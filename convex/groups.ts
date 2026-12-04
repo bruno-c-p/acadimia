@@ -202,6 +202,8 @@ export const leave = mutation({
     }
     const requests = await ctx.db.query("joinRequests").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     for (const request of requests) await ctx.db.delete("joinRequests", request._id);
+    const totals = await ctx.db.query("memberTotals").withIndex("by_group_user", (q) => q.eq("groupId", args.groupId)).collect();
+    for (const total of totals) await ctx.db.delete("memberTotals", total._id);
     await ctx.db.delete("groups", args.groupId);
     return { deleted: true };
   },
