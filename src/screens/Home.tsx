@@ -5,7 +5,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
-import { useRoute, type Route } from '../lib/router'
+import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
@@ -21,7 +21,6 @@ import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 // Opened now and then, not on every visit: loaded on demand, and ahead of time once the app is idle.
 const loadAdmin = () => import('./Admin')
 const loadInvite = () => import('./Invite')
-const loadShareSheet = () => import('./ShareSheet')
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
 
@@ -61,7 +60,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
-    preloadWhenIdle(loadAdmin, loadInvite, loadShareSheet)
+    preloadWhenIdle(loadAdmin, loadInvite)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -137,7 +136,7 @@ function DayRoute({ route, day, today }: { route: DayRouteName; day: Day; today:
       day={day}
       exerciseId={route.exerciseId}
       userId={userId}
-      past={{ backHref: route.userId === undefined ? `#/dia/${route.date}` : `#/dia/${route.date}/de/${route.userId}`, date: route.date }}
+      past={{ backHref: dayHref(route.date, route.userId), date: route.date }}
     />
   )
 }

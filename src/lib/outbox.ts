@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { convex } from './convex'
+import { listeners, readJSON, writeJSON } from './storage'
 
 /**
  * Sets saved on this phone that the server has not confirmed yet, keyed by
@@ -14,9 +15,9 @@ import { convex } from './convex'
 export type PendingSets = Record<string, ({ kg: number; reps: number } | null)[]>
 
 const KEY = 'acadimia.outbox'
-const listeners = new Set<() => void>()
+const { subscribe, notify } = listeners()
 const sending = new Set<string>()
-let pending: PendingSets = read()
+let pending = readJSON<PendingSets>(KEY, {})
 let rejected: string | null = null
 
 /**
@@ -27,27 +28,10 @@ let rejected: string | null = null
  */
 const RETRY_LATER = new Set(['NOT_SIGNED_IN'])
 
-function read(): PendingSets {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as PendingSets
-  } catch {
-    return {}
-  }
-}
-
 function write(next: PendingSets) {
   pending = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    // storage blocked: the sets still go out while the app stays open
-  }
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+  writeJSON(KEY, next)
+  notify()
 }
 
 async function send(exerciseId: string) {
@@ -67,10 +51,13 @@ async function send(exerciseId: string) {
       const code = typeof error.data === 'string' ? error.data : 'UNKNOWN'
       // Signed out for a moment: keep the sets, `flushOutbox` sends them after signing back in.
       if (RETRY_LATER.has(code)) return
-      // The server refused these sets for good (exercise removed, bad values): stop retrying.
+      // The server refused these sets for good (exercise removed, bad values): stop retrying them.
+      // Sets saved again while these were on the way are newer and still go out (see `finally`).
       rejected = code
-      const { [exerciseId]: _dropped, ...rest } = pending
-      write(rest)
+      if (pending[exerciseId] === sets) {
+        const { [exerciseId]: _dropped, ...rest } = pending
+        write(rest)
+      }
     }
   } finally {
     sending.delete(exerciseId)

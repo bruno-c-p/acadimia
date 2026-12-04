@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
-import { ErrorNote, Field, PrimaryButton, Screen } from '../lib/ui'
+import { ErrorNote, Field, Icon, PrimaryButton, Screen } from '../lib/ui'
 
 /** Nickname + passkey. A free nickname creates the account; a known one signs in. */
 export default function SignIn() {
@@ -27,9 +27,7 @@ export default function SignIn() {
     <Screen>
       <div className="flex flex-col gap-3.5 pt-12">
         <div className="flex h-16 w-16 items-center justify-center rounded-[18px] bg-lime text-ink">
-          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" />
-          </svg>
+          <Icon d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" size={36} strokeWidth={2.2} />
         </div>
         <h1 className="m-0 font-display text-7xl leading-[0.9] font-bold tracking-[0.01em] uppercase">Acadimia</h1>
         <p className="m-0 text-base leading-[1.45] text-muted">

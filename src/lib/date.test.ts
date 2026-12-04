@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { shiftDay, todayKey, upcomingDays, weekRange } from './date'
+import { count, longDate, shiftDay, shortDate, todayKey, upcomingDays, weekdayName, weekRange } from './date'
 
 test('the day key is the local date', () => {
   expect(todayKey(new Date(2026, 10, 30, 23, 59))).toBe('2026-11-30')
@@ -19,4 +19,17 @@ test('upcoming days cross the month', () => {
 test('stepping days crosses months and years', () => {
   expect(shiftDay('2026-12-01', -1)).toBe('2026-11-30')
   expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01')
+})
+
+test('dates read in Portuguese', () => {
+  expect(shortDate('2026-11-30')).toBe('seg · 30 nov')
+  expect(longDate('2026-12-02')).toBe('quarta, 2 dez')
+  expect(longDate('2026-12-05')).toBe('sábado, 5 dez')
+  expect(weekdayName('2026-12-01')).toBe('terça')
+})
+
+test('counts pick singular or plural', () => {
+  expect(count(1, 'pessoa', 'pessoas')).toBe('1 pessoa')
+  expect(count(0, 'pessoa', 'pessoas')).toBe('0 pessoas')
+  expect(count(3, 'pessoa', 'pessoas')).toBe('3 pessoas')
 })
