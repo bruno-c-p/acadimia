@@ -85,9 +85,15 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'invite') return <Invite day={day} groupId={groupId} groups={groups} waiting={waiting} requests={requests} onSignOut={onSignOut} />
   return (
     <>
-      {fresh === undefined && !online && (
+      {fresh === undefined && (
         <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          Sem sinal: este é o placar da última vez que o app conectou.
+          {online ? 'Conectando… este é o placar da última vez que o app conectou.' : 'Sem sinal: este é o placar da última vez que o app conectou.'}
+        </p>
+      )}
+      {waitingCount > 0 && (
+        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
+          {waitingCount === 1 ? '1 exercício seu ainda não subiu' : `${waitingCount} exercícios seus ainda não subiram`} pro servidor. Ficam salvos no celular e
+          sobem sozinhos: só não apague o app nem saia da conta.
         </p>
       )}
       {rejected !== null && (
@@ -95,7 +101,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
           <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
         </div>
       )}
-      <Today day={day} date={date} groupId={groupId} waitingCount={waitingCount} requestCount={requests?.length ?? 0} />
+      <Today day={day} date={date} groupId={groupId} requestCount={requests?.length ?? 0} />
     </>
   )
 }

@@ -19,6 +19,14 @@ const sending = new Set<string>()
 let pending: PendingSets = read()
 let rejected: string | null = null
 
+/**
+ * Refusals that mean "not now" rather than "never": the phone's session ran
+ * out (a token refresh failed on bad gym signal, or the app sat in the
+ * background too long). Those sets stay on the phone and go out again once
+ * the person is signed in again. Dropping them here is how sets got lost.
+ */
+const RETRY_LATER = new Set(['NOT_SIGNED_IN'])
+
 function read(): PendingSets {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '{}') as PendingSets
@@ -56,8 +64,11 @@ async function send(exerciseId: string) {
     }
   } catch (error) {
     if (error instanceof ConvexError) {
+      const code = typeof error.data === 'string' ? error.data : 'UNKNOWN'
+      // Signed out for a moment: keep the sets, `flushOutbox` sends them after signing back in.
+      if (RETRY_LATER.has(code)) return
       // The server refused these sets for good (exercise removed, bad values): stop retrying.
-      rejected = typeof error.data === 'string' ? error.data : 'UNKNOWN'
+      rejected = code
       const { [exerciseId]: _dropped, ...rest } = pending
       write(rest)
     }
@@ -74,13 +85,18 @@ export function saveSets(exerciseId: string, sets: PendingSets[string]) {
   void send(exerciseId)
 }
 
-/** Sends everything still waiting. Called when the app opens and when signal returns. */
+/** Sends everything still waiting. Called when the app opens, when signal returns and after signing in. */
 export function flushOutbox() {
   for (const exerciseId of Object.keys(pending)) void send(exerciseId)
 }
 
+/** What is still waiting to go out, right now. */
+export function pendingSnapshot(): PendingSets {
+  return pending
+}
+
 export function usePendingSets(): PendingSets {
-  return useSyncExternalStore(subscribe, () => pending)
+  return useSyncExternalStore(subscribe, pendingSnapshot)
 }
 
 /** Error code of the last save the server refused, or null. */

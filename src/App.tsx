@@ -1,9 +1,11 @@
 import { useAuthActions } from '@convex-dev/auth/react'
 import { useConvexAuth, useQuery } from 'convex/react'
+import { useEffect } from 'react'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { todayKey } from './lib/date'
 import { useSelectedGroup } from './lib/group'
+import { flushOutbox } from './lib/outbox'
 import { useRoute } from './lib/router'
 import { clearSnapshot, loadSnapshot } from './lib/snapshot'
 import GroupGate from './screens/GroupGate'
@@ -19,6 +21,12 @@ export default function App() {
   const waiting = useQuery(api.groups.waiting, isAuthenticated ? {} : 'skip')
   const selected = useSelectedGroup()
   const route = useRoute()
+
+  // Sets the server refused while the session had run out are still on the
+  // phone: send them as soon as the person is signed in again.
+  useEffect(() => {
+    if (isAuthenticated) flushOutbox()
+  }, [isAuthenticated])
 
   const onSignOut = () => {
     clearSnapshot()
