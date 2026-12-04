@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { internalMutation, query } from "./_generated/server";
 
 export const createUser = internalMutation({
   args: {
@@ -12,4 +13,10 @@ export const createUser = internalMutation({
   handler: async (ctx) => {
     return await ctx.db.insert("users", {});
   },
+});
+
+/** Who is signed in, or null. The phone's offline queue uses it to send sets only as the account that typed them. */
+export const me = query({
+  args: {},
+  handler: async (ctx) => await getAuthUserId(ctx),
 });

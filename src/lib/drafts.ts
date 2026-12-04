@@ -46,3 +46,12 @@ export function clearDraft(exerciseId: string) {
   const { [exerciseId]: _cleared, ...rest } = drafts.rows
   write({ ...drafts, rows: rest })
 }
+
+/** Called on sign-out: half-typed sets belong to the account that typed them. */
+export function clearDrafts() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // nothing stored
+  }
+}

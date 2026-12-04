@@ -14,10 +14,20 @@ import { convex } from './convex'
 export type PendingSets = Record<string, ({ kg: number; reps: number } | null)[]>
 
 const KEY = 'acadimia.outbox'
+/** Which account the queue belongs to. Missing for a queue saved before accounts were tracked. */
+const OWNER_KEY = 'acadimia.outbox.owner'
+/** Where an account's unsent sets wait while another account is signed in on the phone. */
+const PARKED_KEY = (owner: string) => `acadimia.outbox.parked.${owner}`
 const listeners = new Set<() => void>()
 const sending = new Set<string>()
-let pending: PendingSets = read()
+let pending: PendingSets = read(KEY)
 let rejected: string | null = null
+/**
+ * The account the server says is signed in, once it matches the queue's
+ * owner. Nothing is sent before that: a queue typed by one account must never
+ * be saved as another's after a sign-out and a different sign-in.
+ */
+let confirmed: string | null = null
 
 /**
  * Refusals that mean "not now" rather than "never": the phone's session ran
@@ -27,11 +37,28 @@ let rejected: string | null = null
  */
 const RETRY_LATER = new Set(['NOT_SIGNED_IN'])
 
-function read(): PendingSets {
+function read(key: string): PendingSets {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as PendingSets
+    return JSON.parse(localStorage.getItem(key) ?? '{}') as PendingSets
   } catch {
     return {}
+  }
+}
+
+function storedOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY)
+  } catch {
+    return null
+  }
+}
+
+function setStoredOwner(owner: string | null) {
+  try {
+    if (owner === null) localStorage.removeItem(OWNER_KEY)
+    else localStorage.setItem(OWNER_KEY, owner)
+  } catch {
+    // storage blocked: the queue only lives in memory anyway
   }
 }
 
@@ -51,7 +78,7 @@ function subscribe(listener: () => void) {
 }
 
 async function send(exerciseId: string) {
-  if (sending.has(exerciseId)) return
+  if (confirmed === null || sending.has(exerciseId)) return
   const sets = pending[exerciseId]
   if (sets === undefined) return
   sending.add(exerciseId)
@@ -65,12 +92,19 @@ async function send(exerciseId: string) {
   } catch (error) {
     if (error instanceof ConvexError) {
       const code = typeof error.data === 'string' ? error.data : 'UNKNOWN'
-      // Signed out for a moment: keep the sets, `flushOutbox` sends them after signing back in.
-      if (RETRY_LATER.has(code)) return
+      // Signed out for a moment: keep the sets, and send nothing more until the
+      // server says who signed back in (`setOutboxOwner`), which may be someone else.
+      if (RETRY_LATER.has(code)) {
+        confirmed = null
+        return
+      }
       // The server refused these sets for good (exercise removed, bad values): stop retrying.
       rejected = code
-      const { [exerciseId]: _dropped, ...rest } = pending
-      write(rest)
+      // Only drop what was refused: sets saved again while this was in flight still go out.
+      if (pending[exerciseId] === sets) {
+        const { [exerciseId]: _dropped, ...rest } = pending
+        write(rest)
+      }
     }
   } finally {
     sending.delete(exerciseId)
@@ -83,6 +117,54 @@ export function saveSets(exerciseId: string, sets: PendingSets[string]) {
   rejected = null
   write({ ...pending, [exerciseId]: sets })
   void send(exerciseId)
+}
+
+/**
+ * Tells the queue who the server says is signed in. If the queue belongs to
+ * someone else, theirs is parked (sent when they sign in again) and this
+ * account's own parked sets come back. Then everything waiting goes out.
+ */
+export function setOutboxOwner(userId: string) {
+  const owner = storedOwner()
+  if (owner !== null && owner !== userId) {
+    parkOutbox()
+  }
+  if (owner !== userId) {
+    // A queue saved before owners were tracked (owner null) is taken as this account's.
+    const parked = read(PARKED_KEY(userId))
+    try {
+      localStorage.removeItem(PARKED_KEY(userId))
+    } catch {
+      // nothing parked
+    }
+    write({ ...parked, ...pending })
+    setStoredOwner(userId)
+  }
+  confirmed = userId
+  flushOutbox()
+}
+
+/** The session ended or is still loading: hold everything until `setOutboxOwner` says who is in. */
+export function pauseOutbox() {
+  confirmed = null
+}
+
+/**
+ * On sign-out: keeps the account's unsent sets aside on the phone, out of the
+ * way of whoever signs in next, until the same account signs in again.
+ */
+export function parkOutbox() {
+  confirmed = null
+  const owner = storedOwner()
+  if (owner !== null && Object.keys(pending).length > 0) {
+    try {
+      localStorage.setItem(PARKED_KEY(owner), JSON.stringify({ ...read(PARKED_KEY(owner)), ...pending }))
+    } catch {
+      // storage blocked: nothing was kept across app restarts anyway
+    }
+  }
+  setStoredOwner(null)
+  write({})
 }
 
 /** Sends everything still waiting. Called when the app opens, when signal returns and after signing in. */

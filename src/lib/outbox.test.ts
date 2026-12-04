@@ -6,7 +6,9 @@ vi.mock('./convex', () => ({ convex: { mutation: (...args: unknown[]) => mutatio
 
 async function load() {
   vi.resetModules()
-  return await import('./outbox')
+  const outbox = await import('./outbox')
+  outbox.setOutboxOwner('u1') // the server said who is signed in
+  return outbox
 }
 
 /** Lets the pending mutation promise settle. */
@@ -23,6 +25,7 @@ describe('outbox', () => {
     expect(Object.keys(getPending(outbox))).toEqual(['ex1'])
 
     mutation.mockResolvedValueOnce(null)
+    outbox.setOutboxOwner('u1') // signed back in as the same account
     outbox.flushOutbox()
     await settle()
     expect(mutation).toHaveBeenCalledTimes(2)

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
+import { exerciseKey } from "./sets";
 
 /**
  * The signed-in member's numbers in one group: every published workout up to
@@ -28,8 +29,12 @@ export const mine = query({
       .query("dayTotals")
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
+    // Only people still in the group are ranked, like on the day's board: the
+    // sets of someone who left stay stored but no longer push anyone down.
+    const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
+    const inGroup = new Set(members.map((member) => member.userId as string));
     const byWorkout = new Map<string, typeof totals>();
-    for (const total of totals) byWorkout.set(total.workoutId, [...(byWorkout.get(total.workoutId) ?? []), total]);
+    for (const total of totals) if (inGroup.has(total.userId)) byWorkout.set(total.workoutId, [...(byWorkout.get(total.workoutId) ?? []), total]);
 
     const days: { date: string; volume: number; position: number | null; people: number }[] = [];
     const records = new Map<string, { name: string; kg: number; reps: number; date: string }>();
@@ -49,7 +54,8 @@ export const mine = query({
         const exercise = await ctx.db.get("exercises", best.exerciseId);
         if (exercise === null) continue;
         const name = exercise.name;
-        const key = name.toLocaleLowerCase("pt-BR");
+        // Same rule as the weight suggestions: "Elevação" and "elevacao" are one exercise, one record.
+        const key = exerciseKey(name);
         const record = records.get(key);
         if (record === undefined || best.kg > record.kg || (best.kg === record.kg && best.reps > record.reps)) {
           records.set(key, { name, kg: best.kg, reps: best.reps, date: workout.date });

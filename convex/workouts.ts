@@ -2,13 +2,12 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { cleanName, getMembership, requireAdmin } from "./lib";
+import { cleanName, getMembership, isDateKey, requireAdmin } from "./lib";
 import { refreshWorkoutTotals } from "./totals";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
+/** A real calendar day as YYYY-MM-DD: the regex alone let "2026-02-30" create a workout nobody's phone ever opens. */
 function checkDate(date: string) {
-  if (!DATE.test(date)) throw new ConvexError("BAD_DATE");
+  if (!isDateKey(date)) throw new ConvexError("BAD_DATE");
 }
 
 async function findWorkout(ctx: Pick<QueryCtx, "db">, groupId: Id<"groups">, date: string) {

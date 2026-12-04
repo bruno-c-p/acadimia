@@ -15,12 +15,8 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
 
 type Best = { exerciseId: Id<"exercises">; kg: number; reps: number };
 
-/** What the row for one member in one workout should hold, from their sets. */
-async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, userId: Id<"users">) {
-  const entries = await ctx.db
-    .query("setEntries")
-    .withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId).eq("userId", userId))
-    .collect();
+/** Volume and heaviest set per exercise of one member's sets in one workout. Pure, so the invariant checker shares it. */
+export function totalsOf(entries: { exerciseId: Id<"exercises">; kg: number; reps: number }[]) {
   let volume = 0;
   const bests: Best[] = [];
   for (const entry of entries) {
@@ -30,6 +26,15 @@ async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, use
     else if (entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) Object.assign(best, { kg: entry.kg, reps: entry.reps });
   }
   return { volume, bests, sets: entries.length };
+}
+
+/** What the row for one member in one workout should hold, from their sets. */
+async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, userId: Id<"users">) {
+  const entries = await ctx.db
+    .query("setEntries")
+    .withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId).eq("userId", userId))
+    .collect();
+  return totalsOf(entries);
 }
 
 /** Recomputes one member's total for one workout. Call after changing their sets. */
