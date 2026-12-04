@@ -1,8 +1,8 @@
 import { formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
 import { cleanVolume } from '../../convex/volume'
-import { setsOf, sumVolumes, type Day } from '../lib/score'
-import { BackLink, Eyebrow, Screen, SectionLabel, Title } from '../lib/ui'
+import { sameSet, setsOf, sumVolumes, type Day } from '../lib/score'
+import { BackLink, Eyebrow, Icon, Notice, Screen, SectionLabel, Title } from '../lib/ui'
 
 /**
  * One day's workout, to fix sets typed wrong: your own on any past day, and,
@@ -28,29 +28,9 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
       <Title>Corrigir séries</Title>
 
       <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-surface px-1.5 py-1.5">
-        <a
-          href={dayHref(shiftDay(date, -1), asParam)}
-          aria-label="Dia anterior"
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-chalk no-underline"
-        >
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </a>
+        <DayArrow href={dayHref(shiftDay(date, -1), asParam)} label="Dia anterior" d="M15 5l-7 7 7 7" />
         <span className="text-base font-semibold">{date === today ? 'Hoje' : longDate(date)}</span>
-        {date < today ? (
-          <a
-            href={dayHref(shiftDay(date, 1), asParam)}
-            aria-label="Próximo dia"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-chalk no-underline"
-          >
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </a>
-        ) : (
-          <span className="w-11" />
-        )}
+        {date < today ? <DayArrow href={dayHref(shiftDay(date, 1), asParam)} label="Próximo dia" d="M9 5l7 7-7 7" /> : <span className="w-11" />}
       </div>
 
       {day.isAdmin && people.length > 1 && (
@@ -77,13 +57,11 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
       )}
 
       {target === undefined ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">Essa pessoa não está mais no grupo.</p>
+        <Notice>Essa pessoa não está mais no grupo.</Notice>
       ) : day.workout === null ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">Não teve treino publicado nesse dia.</p>
+        <Notice>Não teve treino publicado nesse dia.</Notice>
       ) : day.workout.status === 'draft' ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">
-          Esse treino ainda é rascunho. Publique na aba Montar pra lançar séries.
-        </p>
+        <Notice>Esse treino ainda é rascunho. Publique na aba Montar pra lançar séries.</Notice>
       ) : (
         <>
           <div className="mt-[18px] mb-2.5 flex items-baseline justify-between">
@@ -94,7 +72,7 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
             {day.exercises.map((exercise) => {
               const sets = setsOf(day, exercise.exerciseId, target.userId)
               const volume = cleanVolume(sets.reduce((sum, set) => sum + set.kg * set.reps, 0))
-              const same = sets.length > 0 && sets.every((set) => set.kg === sets[0].kg && set.reps === sets[0].reps)
+              const same = sameSet(sets)
               return (
                 <li key={exercise.exerciseId}>
                   <a
@@ -106,7 +84,7 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
                       <span className="text-xs text-muted">
                         {sets.length === 0
                           ? `${exercise.sets} séries · nada lançado`
-                          : `${sets.length < exercise.sets ? `${sets.length} de ${exercise.sets}` : sets.length} séries${same ? ` · ${formatKg(sets[0].kg)} kg × ${sets[0].reps}` : ''}`}
+                          : `${sets.length < exercise.sets ? `${sets.length} de ${exercise.sets}` : sets.length} séries${same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''}`}
                       </span>
                     </div>
                     <span className="font-display text-[24px] leading-none font-bold">{sets.length === 0 ? '–' : `${formatKg(volume)} kg`}</span>
@@ -124,5 +102,13 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
         </>
       )}
     </Screen>
+  )
+}
+
+function DayArrow({ href, label, d }: { href: string; label: string; d: string }) {
+  return (
+    <a href={href} aria-label={label} className="flex h-11 w-11 items-center justify-center rounded-xl text-chalk no-underline">
+      <Icon d={d} size={22} />
+    </a>
   )
 }

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { convex } from './convex'
+import { getItem, listeners, readJSON, removeItem, setItem, writeJSON } from './storage'
 
 /**
  * Sets saved on this phone that the server has not confirmed yet, keyed by
@@ -18,9 +19,9 @@ const KEY = 'acadimia.outbox'
 const OWNER_KEY = 'acadimia.outbox.owner'
 /** Where an account's unsent sets wait while another account is signed in on the phone. */
 const PARKED_KEY = (owner: string) => `acadimia.outbox.parked.${owner}`
-const listeners = new Set<() => void>()
+const { subscribe, notify } = listeners()
 const sending = new Set<string>()
-let pending: PendingSets = read(KEY)
+let pending = readJSON<PendingSets>(KEY, {})
 let rejected: string | null = null
 /**
  * The account the server says is signed in, once it matches the queue's
@@ -37,44 +38,10 @@ let confirmed: string | null = null
  */
 const RETRY_LATER = new Set(['NOT_SIGNED_IN'])
 
-function read(key: string): PendingSets {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '{}') as PendingSets
-  } catch {
-    return {}
-  }
-}
-
-function storedOwner(): string | null {
-  try {
-    return localStorage.getItem(OWNER_KEY)
-  } catch {
-    return null
-  }
-}
-
-function setStoredOwner(owner: string | null) {
-  try {
-    if (owner === null) localStorage.removeItem(OWNER_KEY)
-    else localStorage.setItem(OWNER_KEY, owner)
-  } catch {
-    // storage blocked: the queue only lives in memory anyway
-  }
-}
-
 function write(next: PendingSets) {
   pending = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    // storage blocked: the sets still go out while the app stays open
-  }
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+  writeJSON(KEY, next)
+  notify()
 }
 
 async function send(exerciseId: string) {
@@ -125,20 +92,16 @@ export function saveSets(exerciseId: string, sets: PendingSets[string]) {
  * account's own parked sets come back. Then everything waiting goes out.
  */
 export function setOutboxOwner(userId: string) {
-  const owner = storedOwner()
+  const owner = getItem(OWNER_KEY)
   if (owner !== null && owner !== userId) {
     parkOutbox()
   }
   if (owner !== userId) {
     // A queue saved before owners were tracked (owner null) is taken as this account's.
-    const parked = read(PARKED_KEY(userId))
-    try {
-      localStorage.removeItem(PARKED_KEY(userId))
-    } catch {
-      // nothing parked
-    }
+    const parked = readJSON<PendingSets>(PARKED_KEY(userId), {})
+    removeItem(PARKED_KEY(userId))
     write({ ...parked, ...pending })
-    setStoredOwner(userId)
+    setItem(OWNER_KEY, userId)
   }
   confirmed = userId
   flushOutbox()
@@ -155,15 +118,11 @@ export function pauseOutbox() {
  */
 export function parkOutbox() {
   confirmed = null
-  const owner = storedOwner()
+  const owner = getItem(OWNER_KEY)
   if (owner !== null && Object.keys(pending).length > 0) {
-    try {
-      localStorage.setItem(PARKED_KEY(owner), JSON.stringify({ ...read(PARKED_KEY(owner)), ...pending }))
-    } catch {
-      // storage blocked: nothing was kept across app restarts anyway
-    }
+    writeJSON(PARKED_KEY(owner), { ...readJSON<PendingSets>(PARKED_KEY(owner), {}), ...pending })
   }
-  setStoredOwner(null)
+  removeItem(OWNER_KEY)
   write({})
 }
 

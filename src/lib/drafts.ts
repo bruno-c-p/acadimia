@@ -1,4 +1,5 @@
 import { todayKey } from './date'
+import { readJSON, removeItem, writeJSON } from './storage'
 
 /**
  * Weight and reps typed on the log screen but not saved yet, keyed by
@@ -15,21 +16,8 @@ const KEY = 'acadimia.drafts'
 
 function read(): Drafts {
   const today = todayKey()
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Drafts | null
-    if (stored !== null && stored.date === today && typeof stored.rows === 'object') return stored
-  } catch {
-    // unreadable or blocked storage: start empty
-  }
-  return { date: today, rows: {} }
-}
-
-function write(next: Drafts) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    // storage blocked: the draft lives only while the screen stays open
-  }
+  const stored = readJSON<Drafts | null>(KEY, null)
+  return stored?.date === today && typeof stored.rows === 'object' ? stored : { date: today, rows: {} }
 }
 
 export function loadDraft(exerciseId: string): DraftRow[] | undefined {
@@ -38,20 +26,16 @@ export function loadDraft(exerciseId: string): DraftRow[] | undefined {
 
 export function saveDraft(exerciseId: string, rows: DraftRow[]) {
   const drafts = read()
-  write({ ...drafts, rows: { ...drafts.rows, [exerciseId]: rows } })
+  writeJSON(KEY, { ...drafts, rows: { ...drafts.rows, [exerciseId]: rows } })
 }
 
 export function clearDraft(exerciseId: string) {
   const drafts = read()
   const { [exerciseId]: _cleared, ...rest } = drafts.rows
-  write({ ...drafts, rows: rest })
+  writeJSON(KEY, { ...drafts, rows: rest })
 }
 
 /** Called on sign-out: half-typed sets belong to the account that typed them. */
 export function clearDrafts() {
-  try {
-    localStorage.removeItem(KEY)
-  } catch {
-    // nothing stored
-  }
+  removeItem(KEY)
 }

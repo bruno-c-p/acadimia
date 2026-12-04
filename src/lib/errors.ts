@@ -1,4 +1,5 @@
 import { ConvexError } from 'convex/values'
+import { useState } from 'react'
 
 const MESSAGES: Record<string, string> = {
   // passkey sign-in
@@ -44,4 +45,24 @@ export function messageFor(error: unknown): string {
   if (typeof error === 'string') return MESSAGES[error] ?? FALLBACK
   if (error instanceof ConvexError && typeof error.data === 'string') return MESSAGES[error.data] ?? FALLBACK
   return FALLBACK
+}
+
+/** Runs the screen's actions one at a time: `busy` while one runs, and the message if it failed. */
+export function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function run(action: () => Promise<unknown>) {
+    setError(null)
+    setBusy(true)
+    try {
+      await action()
+    } catch (caught) {
+      setError(messageFor(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return { busy, error, setError, run }
 }

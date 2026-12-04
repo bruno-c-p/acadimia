@@ -5,7 +5,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
-import { useRoute, type Route } from '../lib/router'
+import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
@@ -118,7 +118,7 @@ function DayRoute({ route, day, today }: { route: DayRouteName; day: Day; today:
       day={day}
       exerciseId={route.exerciseId}
       userId={userId}
-      past={{ backHref: route.userId === undefined ? `#/dia/${route.date}` : `#/dia/${route.date}/de/${route.userId}`, date: route.date }}
+      past={{ backHref: dayHref(route.date, route.userId), date: route.date }}
     />
   )
 }

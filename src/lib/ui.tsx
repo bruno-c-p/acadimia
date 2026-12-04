@@ -9,12 +9,55 @@ export function Screen({ children }: { children: ReactNode }) {
   )
 }
 
+/** Line icon on a 24 grid: pass a path, or the shapes as children. Decorative unless it has a label. */
+export function Icon({ d, size = 20, label, strokeWidth = 2, className, children }: { d?: string; size?: number; label?: string; strokeWidth?: number; className?: string; children?: ReactNode }) {
+  return (
+    <svg
+      {...(label === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {d !== undefined && <path d={d} />}
+      {children}
+    </svg>
+  )
+}
+
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</span>
 }
 
 export function Title({ children }: { children: ReactNode }) {
   return <h1 className="m-0 font-display text-[44px] leading-none font-bold uppercase">{children}</h1>
+}
+
+/** A screen's eyebrow and title, with optional buttons on the right. */
+export function Heading({ eyebrow, title, children }: { eyebrow: ReactNode; title: ReactNode; children?: ReactNode }) {
+  const heading = (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <Title>{title}</Title>
+    </div>
+  )
+  if (children === undefined) return heading
+  return (
+    <div className="flex items-end justify-between gap-3">
+      {heading}
+      {children}
+    </div>
+  )
+}
+
+/** Dashed box for an empty state or a short explanation. */
+export function Notice({ className = 'mt-5', children }: { className?: string; children: ReactNode }) {
+  return <p className={`rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted ${className}`}>{children}</p>
 }
 
 export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -75,7 +118,7 @@ const TAB_ICONS = {
 type Tab = 'today' | 'ranking' | 'admin' | 'profile'
 
 /** Bottom navigation. The "Montar" tab only exists for the group's admin. */
-export function TabBar({ current, isAdmin }: { current: Tab; isAdmin: boolean }) {
+function TabBar({ current, isAdmin }: { current: Tab; isAdmin: boolean }) {
   const tabs = [
     { id: 'today' as const, href: '#/', label: 'Hoje' },
     { id: 'ranking' as const, href: '#/ranking', label: 'Ranking' },
@@ -94,9 +137,7 @@ export function TabBar({ current, isAdmin }: { current: Tab; isAdmin: boolean })
           aria-current={tab.id === current ? 'page' : undefined}
           className={`flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
         >
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d={TAB_ICONS[tab.id]} />
-          </svg>
+          <Icon d={TAB_ICONS[tab.id]} size={22} />
           {tab.label}
         </a>
       ))}
@@ -117,9 +158,7 @@ export function TabScreen({ current, isAdmin, children }: { current: Tab; isAdmi
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
     <a href={href} aria-label={label} className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
-      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M15 5l-7 7 7 7" />
-      </svg>
+      <Icon d="M15 5l-7 7 7 7" size={24} />
     </a>
   )
 }

@@ -2,11 +2,11 @@ import { useMutation, useQuery } from 'convex/react'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
-import { messageFor } from '../lib/errors'
+import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
+import { useAction } from '../lib/errors'
 import { TextBone } from '../lib/skeleton'
 import { AdminListSkeleton } from './Skeletons'
-import { ErrorNote, Eyebrow, PrimaryButton, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
 
@@ -28,20 +28,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const publish = useMutation(api.workouts.publish)
   const [name, setName] = useState('')
   const [sets, setSets] = useState(3)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function run(action: () => Promise<unknown>) {
-    setError(null)
-    setBusy(true)
-    try {
-      await action()
-    } catch (caught) {
-      setError(messageFor(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, error, setError, run } = useAction()
 
   function add(event: FormEvent) {
     event.preventDefault()
@@ -57,10 +44,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
 
   return (
     <TabScreen current="admin" isAdmin>
-      <div className="flex flex-col gap-0.5">
-        <Eyebrow>Só o admin vê esta aba</Eyebrow>
-        <Title>Montar treino</Title>
-      </div>
+      <Heading eyebrow="Só o admin vê esta aba" title="Montar treino" />
 
       <div role="group" aria-label="Dia do treino" className="mt-4 grid grid-cols-5 gap-1.5">
         {days.map((item) => (
@@ -83,7 +67,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
             <TextBone>{longDate(date)} · 4 exercícios</TextBone>
           ) : (
             <>
-              {longDate(date)} · {exercises.length} {exercises.length === 1 ? 'exercício' : 'exercícios'}
+              {longDate(date)} · {count(exercises.length, 'exercício', 'exercícios')}
               {status === 'published' ? ' · publicado' : status === 'draft' ? ' · rascunho' : ''}
             </>
           )}
@@ -176,7 +160,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
                 }
                 className="flex flex-col items-start gap-0.5 rounded-xl bg-surface px-3.5 py-2.5 text-left"
               >
-                <span className="text-sm font-semibold">{shortDate(item.date)} · {item.exercises.length} {item.exercises.length === 1 ? 'exercício' : 'exercícios'}</span>
+                <span className="text-sm font-semibold">{shortDate(item.date)} · {count(item.exercises.length, 'exercício', 'exercícios')}</span>
                 <span className="line-clamp-2 text-xs text-muted">{item.exercises.map((e) => e.name).join(', ')}</span>
               </button>
             ))
@@ -192,9 +176,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           onClick={() => { setCopying(true); setEditing(null); setError(null) }}
           className="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
         >
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 9h11v11H9zM5 15H4V4h11v1" />
-          </svg>
+          <Icon d="M9 9h11v11H9zM5 15H4V4h11v1" size={18} />
           Copiar de outro dia
         </button>
       )}
@@ -213,19 +195,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           autoComplete="off"
           className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
-        <div role="group" aria-label="Número de séries" className="grid grid-cols-4 gap-1.5">
-          {SET_CHOICES.map((count) => (
-            <button
-              key={count}
-              type="button"
-              aria-pressed={sets === count}
-              onClick={() => setSets(count)}
-              className={`h-11 rounded-[10px] text-[13px] font-semibold ${sets === count ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
-            >
-              {count} séries
-            </button>
-          ))}
-        </div>
+        <SetChoices choices={SET_CHOICES} value={sets} onChange={setSets} />
         <button type="submit" disabled={busy || name.trim() === ''} className="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
           Adicionar ao treino
         </button>
@@ -248,10 +218,26 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
 function IconButton({ label, path, disabled, onClick }: { label: string; path: string; disabled: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex h-11 w-10 shrink-0 items-center justify-center text-muted disabled:opacity-30">
-      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d={path} />
-      </svg>
+      <Icon d={path} />
     </button>
+  )
+}
+
+function SetChoices({ choices, value, onChange }: { choices: number[]; value: number; onChange: (sets: number) => void }) {
+  return (
+    <div role="group" aria-label="Número de séries" className="grid auto-cols-fr grid-flow-col gap-1.5">
+      {choices.map((choice) => (
+        <button
+          key={choice}
+          type="button"
+          aria-pressed={value === choice}
+          onClick={() => onChange(choice)}
+          className={`h-11 rounded-[10px] text-[13px] font-semibold ${value === choice ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
+        >
+          {choice} séries
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -294,19 +280,7 @@ function EditExercise({
           autoFocus
           className="h-12 rounded-xl border border-line-strong bg-ink px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
-        <div role="group" aria-label="Número de séries" className="grid auto-cols-fr grid-flow-col gap-1.5">
-          {choices.map((count) => (
-            <button
-              key={count}
-              type="button"
-              aria-pressed={sets === count}
-              onClick={() => setSets(count)}
-              className={`h-11 rounded-[10px] text-[13px] font-semibold ${sets === count ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
-            >
-              {count} séries
-            </button>
-          ))}
-        </div>
+        <SetChoices choices={choices} value={sets} onChange={setSets} />
         <span className="text-xs text-muted">As séries que o pessoal já lançou continuam valendo.</span>
         <div className="grid grid-cols-2 gap-1.5">
           <button type="button" onClick={onCancel} className="h-11 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk">

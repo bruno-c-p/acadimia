@@ -9,9 +9,8 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
  * volume (kg x reps) they moved that day and their heaviest set per exercise.
  * Summing raw sets on every read grows with every set ever logged and would
  * hit Convex's read limit in a few months; these rows grow one per person per day.
- *
- * Any code that inserts, changes or deletes `setEntries` must call one of the
- * refresh helpers below in the same mutation, or the totals go stale.
+ * convex/tests/invariants.test.ts fails if a function writes `setEntries`
+ * without calling one of the refresh helpers below.
  */
 
 type Best = { exerciseId: Id<"exercises">; kg: number; reps: number };
@@ -55,14 +54,16 @@ export async function refreshDayTotal(ctx: MutationCtx, workoutId: Id<"workouts"
   else await ctx.db.patch("dayTotals", existing._id, row);
 }
 
+/** The workout's stored totals, and everyone who has a total or a set in it. */
+async function peopleIn(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">) {
+  const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId)).collect();
+  const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workoutId)).collect();
+  return { rows, users: new Set([...rows, ...entries].map((item) => item.userId)) };
+}
+
 /** Recomputes everyone's total for one workout. Call after a change that touches several people's sets. */
 export async function refreshWorkoutTotals(ctx: MutationCtx, workoutId: Id<"workouts">) {
-  const users = new Set<Id<"users">>();
-  const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId)).collect();
-  for (const row of rows) users.add(row.userId);
-  const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workoutId)).collect();
-  for (const entry of entries) users.add(entry.userId);
-  for (const userId of users) await refreshDayTotal(ctx, workoutId, userId);
+  for (const userId of (await peopleIn(ctx, workoutId)).users) await refreshDayTotal(ctx, workoutId, userId);
 }
 
 /**
@@ -94,12 +95,8 @@ export const check = internalQuery({
     const page = await ctx.db.query("workouts").paginate({ cursor: args.cursor ?? null, numItems: 20 });
     const mismatches: { date: string; userId: Id<"users">; stored: number; actual: number }[] = [];
     for (const workout of page.page) {
-      const users = new Set<Id<"users">>();
-      const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workout._id)).collect();
+      const { rows, users } = await peopleIn(ctx, workout._id);
       const stored = new Map(rows.map((row) => [row.userId as string, row]));
-      for (const row of rows) users.add(row.userId);
-      const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
-      for (const entry of entries) users.add(entry.userId);
       for (const userId of users) {
         const actual = await compute(ctx, workout._id, userId);
         const row = stored.get(userId);

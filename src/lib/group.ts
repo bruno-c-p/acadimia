@@ -1,32 +1,15 @@
 import { useSyncExternalStore } from 'react'
+import { getItem, listeners, removeItem, setItem } from './storage'
 
 /** Which of the person's groups this phone is showing. Unset means the first one they joined. */
 const KEY = 'acadimia.group'
-const listeners = new Set<() => void>()
-
-function read(): string | null {
-  try {
-    return localStorage.getItem(KEY)
-  } catch {
-    return null
-  }
-}
-
-let selected = read()
+const { subscribe, notify } = listeners()
+let selected = getItem(KEY)
 
 export function selectGroup(groupId: string) {
   selected = groupId
-  try {
-    localStorage.setItem(KEY, groupId)
-  } catch {
-    // storage blocked: the choice lasts while the app stays open
-  }
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+  setItem(KEY, groupId)
+  notify()
 }
 
 export function useSelectedGroup(): string | null {
@@ -37,10 +20,6 @@ export function useSelectedGroup(): string | null {
 export function forgetGroup(groupId: string) {
   if (selected !== groupId) return
   selected = null
-  try {
-    localStorage.removeItem(KEY)
-  } catch {
-    // storage blocked
-  }
-  listeners.forEach((listener) => listener())
+  removeItem(KEY)
+  notify()
 }

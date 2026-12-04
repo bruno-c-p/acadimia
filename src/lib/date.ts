@@ -4,6 +4,16 @@ function key(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+/** A YYYY-MM-DD key as a local date. */
+function parse(dateKey: string): Date {
+  const [year, month, day] = dateKey.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+function monthName(date: Date): string {
+  return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
+}
+
 /** Today's date on this phone as YYYY-MM-DD, the key of the day's workout. */
 export function todayKey(now = new Date()): string {
   return key(now)
@@ -31,20 +41,20 @@ export function weekRange(now = new Date()): { from: string; to: string } {
 
 /** "seg · 30 nov" */
 export function shortDate(dateKey: string): string {
-  const [year, month, day] = dateKey.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
+  const date = parse(dateKey)
   const weekday = date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
-  const monthName = date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-  return `${weekday} · ${day} ${monthName}`
+  return `${weekday} · ${date.getDate()} ${monthName(date)}`
 }
 
 /** "quarta, 2 dez" */
 export function longDate(dateKey: string): string {
-  const [year, month, day] = dateKey.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-  const weekday = date.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')
-  const monthName = date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-  return `${weekday}, ${day} ${monthName}`
+  const date = parse(dateKey)
+  return `${weekdayName(dateKey)}, ${date.getDate()} ${monthName(date)}`
+}
+
+/** "1 pessoa", "3 pessoas". */
+export function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
 }
 
 export function formatKg(value: number): string {
@@ -53,12 +63,12 @@ export function formatKg(value: number): string {
 
 /** "terça", "sábado": the weekday of a date, without "-feira". */
 export function weekdayName(dateKey: string): string {
-  const [year, month, day] = dateKey.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')
+  return parse(dateKey).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')
 }
 
 /** The date `offset` days after (or before, if negative) a YYYY-MM-DD key. */
 export function shiftDay(dateKey: string, offset: number): string {
-  const [year, month, day] = dateKey.split('-').map(Number)
-  return key(new Date(year, month - 1, day + offset))
+  const date = parse(dateKey)
+  date.setDate(date.getDate() + offset)
+  return key(date)
 }

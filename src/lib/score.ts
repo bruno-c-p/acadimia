@@ -5,7 +5,7 @@ import type { PendingSets } from './outbox'
 
 /** The day's workout as the backend returns it (never null here). */
 export type Day = NonNullable<FunctionReturnType<typeof api.workouts.forDate>>
-export type Entry = Day['entries'][number]
+type Entry = Day['entries'][number]
 
 export type Standing = { userId: string; nickname: string; isMe: boolean; volume: number; position: number | null }
 
@@ -108,6 +108,17 @@ export function exercisesDone(day: Day): Map<string, number> {
 }
 
 /** "Caio", "Caio e Tito", "Caio, Tito e mais 2". */
+/** The one weight and reps every set shares, or undefined when they differ or there are none. */
+export function sameSet<T extends { kg: number; reps: number }>(sets: T[]): T | undefined {
+  const [first] = sets
+  return first !== undefined && sets.every((set) => set.kg === first.kg && set.reps === first.reps) ? first : undefined
+}
+
+/** First two letters of a name, for the round badges. */
+export function initials(name: string): string {
+  return name.slice(0, 2).toUpperCase()
+}
+
 export function nameList(names: string[]): string {
   if (names.length <= 1) return names.join('')
   if (names.length <= 3) return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
