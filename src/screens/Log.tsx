@@ -8,6 +8,7 @@ import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { kgText, nextExercise, suggestedKg, type LastLoad } from '../lib/logging'
 import { navigate } from '../lib/router'
+import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
@@ -215,6 +216,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
                 placeholder="kg"
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event.target.value)}
+                {...selectOnFocus}
                 className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${row.auto && set.reps === null ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
@@ -225,6 +227,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
                 placeholder="reps"
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event.target.value)}
+                {...selectOnFocus}
                 className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
