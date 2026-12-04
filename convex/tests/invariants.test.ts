@@ -9,6 +9,11 @@ const KINDS = ["query", "mutation", "action", "internalQuery", "internalMutation
 type Kind = (typeof KINDS)[number];
 type Fn = { file: string; name: string; kind: Kind; body: string };
 
+/** Drops comments so a commented-out call does not count. */
+function stripComments(source: string) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
 /** Every `export const name = kind({ ... })` in convex/*.ts, with its source up to the next top-level statement. */
 function convexFunctions(): Fn[] {
   const fns: Fn[] = [];
@@ -19,7 +24,7 @@ function convexFunctions(): Fn[] {
       if (match === null || !(KINDS as readonly string[]).includes(match[2])) continue;
       let end = i + 1;
       while (end < lines.length && !/^\S/.test(lines[end])) end++;
-      fns.push({ file, name: match[1], kind: match[2] as Kind, body: lines.slice(i, end + 1).join("\n") });
+      fns.push({ file, name: match[1], kind: match[2] as Kind, body: stripComments(lines.slice(i, end + 1).join("\n")) });
     }
   }
   return fns;
@@ -54,7 +59,7 @@ describe("whatever writes sets refreshes the stored day totals in the same funct
 test("only Convex functions write sets (no helper that could skip the refresh)", () => {
   const offenders: string[] = [];
   for (const file of readdirSync(DIR).filter((f) => f.endsWith(".ts"))) {
-    const source = readFileSync(join(DIR, file), "utf8");
+    const source = stripComments(readFileSync(join(DIR, file), "utf8"));
     const inFns = fns.filter((fn) => fn.file === file).reduce((n, fn) => n + (fn.body.match(/ctx\.db\.(insert|patch|replace|delete)\(\s*"setEntries"/g)?.length ?? 0), 0);
     const total = source.match(/ctx\.db\.(insert|patch|replace|delete)\(\s*"setEntries"/g)?.length ?? 0;
     if (total !== inFns) offenders.push(file);
