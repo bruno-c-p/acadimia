@@ -1,5 +1,6 @@
 import { formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
+import { cleanVolume } from '../../convex/volume'
 import { setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, Screen, SectionLabel, Title } from '../lib/ui'
 
@@ -92,7 +93,7 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {day.exercises.map((exercise) => {
               const sets = setsOf(day, exercise.exerciseId, target.userId)
-              const volume = sets.reduce((sum, set) => sum + set.kg * set.reps, 0)
+              const volume = cleanVolume(sets.reduce((sum, set) => sum + set.kg * set.reps, 0))
               const same = sets.length > 0 && sets.every((set) => set.kg === sets[0].kg && set.reps === sets[0].reps)
               return (
                 <li key={exercise.exerciseId}>

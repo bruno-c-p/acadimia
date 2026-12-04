@@ -10,9 +10,8 @@ import { totalsOf } from "./totals";
  * tests/invariants.test.ts runs it after every step of random sequences of
  * mutations, and `check` below runs it over production, a page of groups at a time.
  *
- * Deliberately NOT invariants (by design, see groups.leave/removeMember):
- * - a set's owner is a current member: sets of someone who left or was removed stay;
- * - a published workout has at least one exercise: removeExercise can empty it.
+ * Deliberately NOT an invariant (by design, see groups.leave/removeMember):
+ * a set's owner is a current member: sets of someone who left or was removed stay.
  */
 
 export type Tables = {
@@ -68,6 +67,11 @@ export function findViolations(t: Tables): string[] {
   for (const row of t.workouts) {
     if (!groups.has(row.groupId)) out.push(`ORPHAN_WORKOUT ${row._id}`);
     if (!isDateKey(row.date)) out.push(`BAD_DATE ${row._id}`);
+  }
+
+  // A published workout always has at least one exercise.
+  for (const row of t.workouts) {
+    if (row.status === "published" && !t.exercises.some((exercise) => exercise.workoutId === row._id)) out.push(`PUBLISHED_EMPTY ${row._id}`);
   }
 
   // Exercises: 1 to 10 sets, distinct positions in their workout.

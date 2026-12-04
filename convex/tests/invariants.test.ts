@@ -7,6 +7,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { findViolations, type Tables } from "../invariants";
 import { isDateKey } from "../lib";
+import { cleanVolume } from "../volume";
 import schema from "../schema";
 import { dayStandings } from "../../src/lib/score";
 
@@ -35,7 +36,7 @@ async function snapshot(t: ReturnType<typeof convexTest>): Promise<Tables> {
 /** A set as someone might type it: mostly fine, sometimes out of range, sometimes left undone. */
 const setArb = fc.oneof(
   { weight: 1, arbitrary: fc.constant(null) },
-  { weight: 4, arbitrary: fc.record({ kg: fc.constantFrom(0.5, 20, 22.5, 60, 100.25, 1000), reps: fc.integer({ min: 1, max: 15 }) }) },
+  { weight: 4, arbitrary: fc.record({ kg: fc.constantFrom(0.5, 20, 22.5, 33.3, 60, 99.9, 100.25, 0.1, 1000), reps: fc.integer({ min: 1, max: 15 }) }) },
   { weight: 1, arbitrary: fc.record({ kg: fc.constantFrom(-5, 0, 1001, Number.NaN), reps: fc.constantFrom(0, 1.5, 1000, 8) }) },
 );
 
@@ -168,7 +169,7 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
             expect(listed.people).toBe(dayStandings(day).filter((row) => row.volume > 0).length);
             sum += board.volume;
           }
-          expect(allTime!.find((row) => row.isMe)!.volume).toBeCloseTo(sum, 6);
+          expect(allTime!.find((row) => row.isMe)!.volume).toBe(cleanVolume(sum));
         }
       }
     }),

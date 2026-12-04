@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
 import { exerciseKey } from "./sets";
+import { cleanVolume } from "./volume";
 
 /**
  * The signed-in member's numbers in one group: every published workout up to
@@ -42,9 +43,10 @@ export const mine = query({
     for (const workout of workouts) {
       if (workout.status !== "published") continue;
       const everyone = byWorkout.get(workout._id) ?? [];
-      const volumes = everyone.map((total) => total.volume);
+      // Rows stored before volumes were rounded compare the same as new ones.
+      const volumes = everyone.map((total) => cleanVolume(total.volume));
       const mine = everyone.find((total) => total.userId === userId);
-      const volume = mine?.volume ?? 0;
+      const volume = cleanVolume(mine?.volume ?? 0);
       // Ties share a place: 1 + how many people moved strictly more.
       const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
       days.push({ date: workout.date, volume, position, people: volumes.filter((other) => other > 0).length });

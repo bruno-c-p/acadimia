@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
+import { cleanVolume } from "./volume";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 
 /**
@@ -25,7 +26,7 @@ export function totalsOf(entries: { exerciseId: Id<"exercises">; kg: number; rep
     if (best === undefined) bests.push({ exerciseId: entry.exerciseId, kg: entry.kg, reps: entry.reps });
     else if (entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) Object.assign(best, { kg: entry.kg, reps: entry.reps });
   }
-  return { volume, bests, sets: entries.length };
+  return { volume: cleanVolume(volume), bests, sets: entries.length };
 }
 
 /** What the row for one member in one workout should hold, from their sets. */

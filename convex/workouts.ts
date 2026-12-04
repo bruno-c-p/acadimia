@@ -91,7 +91,7 @@ export const addExercise = mutation({
   },
 });
 
-/** Admin: removes an exercise and every set logged for it. */
+/** Admin: removes an exercise and every set logged for it. Never the last one of a published workout. */
 export const removeExercise = mutation({
   args: { exerciseId: v.id("exercises") },
   handler: async (ctx, args) => {
@@ -100,6 +100,11 @@ export const removeExercise = mutation({
     const workout = await ctx.db.get("workouts", exercise.workoutId);
     if (workout === null) throw new ConvexError("WORKOUT_NOT_FOUND");
     await requireAdmin(ctx, workout.groupId);
+    // A published workout always has something to do: the last exercise can only be swapped, not removed.
+    if (workout.status === "published") {
+      const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
+      if (siblings.length <= 1) throw new ConvexError("LAST_EXERCISE");
+    }
 
     const entries = await ctx.db
       .query("setEntries")

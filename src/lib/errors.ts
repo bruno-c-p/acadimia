@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   REQUEST_NOT_FOUND: 'Esse pedido não existe mais.',
   NOT_ADMIN: 'Só o admin pode fazer isso.',
   NO_EXERCISES: 'Adicione pelo menos um exercício antes de publicar.',
+  LAST_EXERCISE: 'O treino já foi publicado e precisa de pelo menos um exercício. Adicione outro antes de remover este.',
   BAD_SETS: 'Número de séries inválido.',
   EXERCISE_NOT_FOUND: 'Esse exercício foi removido do treino.',
   WORKOUT_NOT_PUBLISHED: 'O treino ainda não foi publicado.',
