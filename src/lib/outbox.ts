@@ -67,10 +67,13 @@ async function send(exerciseId: string) {
       const code = typeof error.data === 'string' ? error.data : 'UNKNOWN'
       // Signed out for a moment: keep the sets, `flushOutbox` sends them after signing back in.
       if (RETRY_LATER.has(code)) return
-      // The server refused these sets for good (exercise removed, bad values): stop retrying.
+      // The server refused these sets for good (exercise removed, bad values): stop retrying them.
+      // Sets saved again while these were on the way are newer and still go out (see `finally`).
       rejected = code
-      const { [exerciseId]: _dropped, ...rest } = pending
-      write(rest)
+      if (pending[exerciseId] === sets) {
+        const { [exerciseId]: _dropped, ...rest } = pending
+        write(rest)
+      }
     }
   } finally {
     sending.delete(exerciseId)
