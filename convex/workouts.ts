@@ -133,7 +133,7 @@ export const removeExercise = mutation({
 export const updateExercise = mutation({
   args: { exerciseId: v.id("exercises"), name: v.string(), sets: v.number() },
   handler: async (ctx, args) => {
-    const { exercise } = await requireExerciseAdmin(ctx, args.exerciseId);
+    const { exercise, workout } = await requireExerciseAdmin(ctx, args.exerciseId);
     const name = cleanName(args.name, 40);
     checkSets(args.sets);
 
@@ -145,6 +145,8 @@ export const updateExercise = mutation({
       if (entries.some((entry) => entry.setIndex >= args.sets)) throw new ConvexError("SETS_ALREADY_LOGGED");
     }
     await ctx.db.patch("exercises", args.exerciseId, { name, sets: args.sets });
+    // Perfil's records carry the exercise name (see totals.ts).
+    if (name !== exercise.name) await refreshWorkoutTotals(ctx, workout._id);
     return null;
   },
 });

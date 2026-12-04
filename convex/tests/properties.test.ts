@@ -147,6 +147,7 @@ async function checkAgainst(env: Awaited<ReturnType<typeof setup>>, model: Model
 
   // The stored totals match a fresh sum of the raw sets...
   expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
+  expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
   // ...and the ranking the app shows is that sum.
   const expected = new Map<string, number>([[env.ids.admin, 0], [env.ids.friend, 0]]);
   for (const [key, value] of model.entries) expected.set(key.split("|")[0], expected.get(key.split("|")[0])! + value.kg * value.reps);

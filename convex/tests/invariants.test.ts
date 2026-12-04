@@ -38,7 +38,8 @@ test("the scanner finds the Convex functions", () => {
 });
 
 describe("every public function checks who is calling", () => {
-  const AUTH = /\b(getAuthUserId|requireUser|requireMember|requireAdmin)\(/;
+  // isGroupAdmin (lib.ts) and requireExerciseAdmin (workouts.ts) call getAuthUserId / requireAdmin themselves.
+  const AUTH = /\b(getAuthUserId|requireUser|requireMember|requireAdmin|isGroupAdmin|requireExerciseAdmin)\(/;
   for (const fn of fns.filter((fn) => fn.kind === "query" || fn.kind === "mutation" || fn.kind === "action")) {
     test(label(fn), () => {
       expect(AUTH.test(fn.body), `${label(fn)} is public but never calls getAuthUserId/requireUser/requireMember/requireAdmin`).toBe(true);

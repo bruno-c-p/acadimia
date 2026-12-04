@@ -20,6 +20,11 @@ export function loadSnapshot(date: string): Snapshot | null {
   return snapshot?.date === date ? snapshot : null
 }
 
+/** The group of the last snapshot, whatever its day: the group this phone opened last. */
+export function snapshotGroupId(): string | null {
+  return readJSON<Snapshot | null>(KEY, null)?.groupId ?? null
+}
+
 /** Called on sign-out, so the next account on this phone never sees it. */
 export function clearSnapshot() {
   removeItem(KEY)
