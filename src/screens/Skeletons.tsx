@@ -1,7 +1,7 @@
 import type { Route } from '../lib/router'
 import { RankingFootnote } from './Ranking'
 import { Bone, Loading, TextBone } from '../lib/skeleton'
-import { Eyebrow, SectionLabel, TabScreen, Title } from '../lib/ui'
+import { Heading, Icon, SectionLabel, TabScreen } from '../lib/ui'
 
 /**
  * Loading versions of the screens, drawn with the same boxes as the real ones
@@ -15,7 +15,9 @@ export function ScreenSkeleton({ route }: { route: Route }) {
   if (route.name === 'ranking') {
     return (
       <TabScreen current="ranking" isAdmin={false}>
-        <Header title="Ranking" eyebrow="Grupo da academia · 6 pessoas" button />
+        <Heading eyebrow={<TextBone>Grupo da academia · 6 pessoas</TextBone>} title="Ranking">
+          <Bone className="h-11 w-11 shrink-0 rounded-full" />
+        </Heading>
         <PeriodTabs />
         <RankingListSkeleton rows={6} />
         <RankingFootnote period="today" />
@@ -25,7 +27,7 @@ export function ScreenSkeleton({ route }: { route: Route }) {
   if (route.name === 'profile') {
     return (
       <TabScreen current="profile" isAdmin={false}>
-        <Header title="Perfil" eyebrow="Grupo da academia" />
+        <Heading eyebrow={<TextBone>Grupo da academia</TextBone>} title="Perfil" />
         <div className="mt-[18px] flex items-center gap-3.5">
           <Bone className="h-16 w-16 shrink-0 rounded-full" />
           <div className="flex min-w-0 flex-col gap-1">
@@ -42,10 +44,7 @@ export function ScreenSkeleton({ route }: { route: Route }) {
   if (route.name === 'admin') {
     return (
       <TabScreen current="admin" isAdmin>
-        <div className="flex flex-col gap-0.5">
-          <Eyebrow>Só o admin vê esta aba</Eyebrow>
-          <Title>Montar treino</Title>
-        </div>
+        <Heading eyebrow="Só o admin vê esta aba" title="Montar treino" />
         <div className="mt-4 grid grid-cols-5 gap-1.5">
           {[0, 1, 2, 3, 4].map((at) => (
             <Bone key={at} className="h-[60px] rounded-xl" />
@@ -61,20 +60,6 @@ export function ScreenSkeleton({ route }: { route: Route }) {
     )
   }
   return <TodaySkeleton />
-}
-
-function Header({ title, eyebrow, button = false }: { title: string; eyebrow: string; button?: boolean }) {
-  return (
-    <div className="flex items-end justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <Eyebrow>
-          <TextBone>{eyebrow}</TextBone>
-        </Eyebrow>
-        <Title>{title}</Title>
-      </div>
-      {button && <Bone className="h-11 w-11 shrink-0 rounded-full" />}
-    </div>
-  )
 }
 
 function PeriodTabs() {
@@ -94,18 +79,12 @@ function TodaySkeleton() {
   return (
     <TabScreen current="today" isAdmin={false}>
       <Loading>
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <Eyebrow>
-              <TextBone>qua · 2 dez · Grupo da academia</TextBone>
-            </Eyebrow>
-            <Title>Treino do dia</Title>
-          </div>
+        <Heading eyebrow={<TextBone>qua · 2 dez · Grupo da academia</TextBone>} title="Treino do dia">
           <div className="flex shrink-0 gap-2">
             <Bone className="h-11 w-11 rounded-full" />
             <Bone className="h-11 w-11 rounded-full" />
           </div>
-        </div>
+        </Heading>
 
         {/* Same box as the lime "where you stand" card, contents kept for size but hidden. */}
         <div aria-hidden="true" className={`mt-[18px] flex items-center gap-4 rounded-[18px] bg-surface-2 px-[18px] py-4 ${BLOCK_PULSE}`}>
@@ -139,10 +118,10 @@ function TodaySkeleton() {
         </ul>
 
         <p className="mt-4 mb-0 flex items-start gap-2.5 text-[13px] leading-[1.4] text-muted">
-          <svg aria-hidden="true" className="mt-px shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <Icon size={18} className="mt-px shrink-0">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 7v5l3 2" />
-          </svg>
+          </Icon>
           <span>
             Fecha às 23:59. <TextBone>Faltam Fulano e Ciclano treinar.</TextBone>
           </span>

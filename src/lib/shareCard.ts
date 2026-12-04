@@ -1,10 +1,10 @@
-import { formatKg, longDate, shortDate } from './date'
-import { dayStandings, exerciseStandings, exercisesDone, mySets, type Day, type Standing } from './score'
+import { count, formatKg, longDate, shortDate } from './date'
+import { dayStandings, exerciseStandings, exercisesDone, mySets, sameSet, type Day, type Standing } from './score'
 
 export type ShareFormat = 'square' | 'story'
 /** My workout of the day, or the group's ranking for a period. */
 export type ShareKind = 'workout' | 'today' | 'week' | 'all'
-export type RankingPeriod = Exclude<ShareKind, 'workout'>
+type RankingPeriod = Exclude<ShareKind, 'workout'>
 
 export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }> = {
   square: { width: 1080, height: 1080 },
@@ -37,7 +37,6 @@ export type ShareSummary = {
   volume: number
   memberCount: number
   headline: string
-  trained: number
   exercises: ExerciseLine[]
   ranking: RankingCard
 }
@@ -49,12 +48,12 @@ export function summarize(day: Day, date: string): ShareSummary {
   const exercises = day.exercises.map((exercise) => {
     const sets = mySets(day, exercise.exerciseId)
     const mine = exerciseStandings(day, exercise.exerciseId).find((member) => member.isMe)
-    const same = sets.length > 0 && sets.every((set) => set.kg === sets[0].kg && set.reps === sets[0].reps)
+    const same = sameSet(sets)
     const detail =
       sets.length === 0
         ? `${exercise.sets} séries · não feito`
         : same
-          ? `${sets.length} × ${formatKg(sets[0].kg)} kg × ${sets[0].reps}`
+          ? `${sets.length} × ${formatKg(same.kg)} kg × ${same.reps}`
           : `${sets.length} ${sets.length === 1 ? 'série' : 'séries'}`
     return { name: exercise.name, detail, volume: mine?.volume ?? 0, position: sets.length > 0 ? (mine?.position ?? null) : null, done: sets.length > 0 }
   })
@@ -82,7 +81,6 @@ export function summarize(day: Day, date: string): ShareSummary {
     volume: me?.volume ?? 0,
     memberCount: standings.length,
     headline,
-    trained: standings.filter((member) => member.volume > 0).length,
     exercises,
     ranking,
   }
@@ -102,16 +100,16 @@ export function rankingCard(
   detail?: (member: Standing) => string,
 ): RankingCard {
   const text = PERIOD_TEXT[period]
-  const count = standings.length
+  const people = standings.length
   const trained = standings.filter((member) => member.position !== null).length
   const leader = standings[0]?.volume ?? 0
   const note =
     period === 'week' && range.from !== undefined && range.to !== undefined
       ? `Semana de ${shortDate(range.from).split(' · ')[1]} a ${shortDate(range.to).split(' · ')[1]}`
-      : `${trained} de ${count} com volume`
+      : `${trained} de ${people} com volume`
   return {
     title: text.title,
-    label: `${count} ${count === 1 ? 'PESSOA' : 'PESSOAS'} · ${text.label}`,
+    label: `${count(people, 'PESSOA', 'PESSOAS')} · ${text.label}`,
     note,
     rows: standings.map((member) => ({
       nickname: member.nickname,
@@ -137,7 +135,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   return `${cut.trimEnd()}…`
 }
 
-function tracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: 'left' | 'right' = 'left') {
+function tracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign = 'left') {
   ctx.letterSpacing = `${spacing}px`
   ctx.textAlign = align
   ctx.fillText(text, x, y)
@@ -190,6 +188,22 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   return y
 }
 
+/** The small caps line above the rows. Returns the y where the rows start. */
+function drawLabel(ctx: CanvasRenderingContext2D, text: string, y: number, format: ShareFormat): number {
+  const big = format === 'story'
+  const label = big ? 28 : 23
+  ctx.font = font(600, label, SANS)
+  ctx.fillStyle = MUTED
+  tracked(ctx, text, LAYOUT[format].pad, y + label, 2)
+  return y + label + (big ? 24 : 16)
+}
+
+/** Lowest y the rows may reach, leaving room for the footer. */
+function rowsBottom(format: ShareFormat): number {
+  const big = format === 'story'
+  return LAYOUT[format].footer - (big ? 30 : 24) - (big ? 40 : 28)
+}
+
 function drawFooter(ctx: CanvasRenderingContext2D, note: string, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
@@ -205,7 +219,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, note: string, format: ShareFo
   ctx.fillText(fit(ctx, note, width - L.pad * 2 - formulaW - 24), L.pad, L.footer)
 }
 
-export function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat) {
+function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const big = format === 'story'
@@ -236,17 +250,9 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSumma
   ctx.fillText(fit(ctx, summary.headline, textW), textX, midY + (big ? 92 : 74))
 
   // Exercises, as many as fit above the footer.
-  y += L.hero + L.rowsTop
-  const label = big ? 28 : 23
-  ctx.font = font(600, label, SANS)
-  ctx.fillStyle = MUTED
   const done = summary.exercises.filter((exercise) => exercise.done).length
-  tracked(ctx, `${summary.exercises.length} ${summary.exercises.length === 1 ? 'EXERCÍCIO' : 'EXERCÍCIOS'} · ${done} ${done === 1 ? 'FEITO' : 'FEITOS'}`, L.pad, y + label, 2)
-  y += label + (big ? 24 : 16)
-
-  const footerSize = big ? 30 : 24
-  const bottom = L.footer - footerSize - (big ? 40 : 28)
-  const room = Math.floor((bottom - y + L.rowGap) / (L.rowH + L.rowGap))
+  y = drawLabel(ctx, `${count(summary.exercises.length, 'EXERCÍCIO', 'EXERCÍCIOS')} · ${count(done, 'FEITO', 'FEITOS')}`, y + L.hero + L.rowsTop, format)
+  const room = Math.floor((rowsBottom(format) - y + L.rowGap) / (L.rowH + L.rowGap))
   const overflow = summary.exercises.length > room
   const shown = summary.exercises.slice(0, overflow ? Math.max(room - 1, 0) : room)
 
@@ -261,9 +267,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSumma
     ctx.fill()
     ctx.font = font(600, big ? 32 : 26, SANS)
     ctx.fillStyle = MUTED
-    ctx.textAlign = 'center'
-    ctx.fillText(`+ ${rest} ${rest === 1 ? 'exercício' : 'exercícios'}`, width / 2, y + L.rowH / 2 + (big ? 11 : 9))
-    ctx.textAlign = 'left'
+    tracked(ctx, `+ ${count(rest, 'exercício', 'exercícios')}`, width / 2, y + L.rowH / 2 + (big ? 11 : 9), 0, 'center')
   }
   if (summary.exercises.length === 0) {
     ctx.font = font(500, big ? 34 : 28, SANS)
@@ -271,29 +275,21 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSumma
     ctx.fillText('O treino de hoje ainda não foi publicado.', L.pad, y + 40)
   }
 
-  drawFooter(ctx, `${summary.trained} de ${summary.memberCount} já ${summary.trained === 1 ? 'treinou' : 'treinaram'} hoje`, format)
+  drawFooter(ctx, summary.ranking.note, format)
 }
 
 /** A ranking: everyone's volume, me highlighted, a bar against the leader. */
-export function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, card: RankingCard, format: ShareFormat) {
+function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, card: RankingCard, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const big = format === 'story'
   const inner = width - L.pad * 2
   let y = drawHeader(ctx, summary, format, card.title)
 
-  y += big ? 56 : 36
-  const label = big ? 28 : 23
-  ctx.font = font(600, label, SANS)
-  ctx.fillStyle = MUTED
-  tracked(ctx, card.label, L.pad, y + label, 2)
-  y += label + (big ? 24 : 16)
-
+  y = drawLabel(ctx, card.label, y + (big ? 56 : 36), format)
   const rowH = big ? 120 : 84
   const gap = big ? 14 : 10
-  const footerSize = big ? 30 : 24
-  const bottom = L.footer - footerSize - (big ? 40 : 28)
-  const room = Math.max(Math.floor((bottom - y + gap) / (rowH + gap)), 1)
+  const room = Math.max(Math.floor((rowsBottom(format) - y + gap) / (rowH + gap)), 1)
   const leader = Math.max(...card.rows.map((member) => member.volume), 0)
 
   // When not everyone fits, keep the top and make sure my row is still there.
@@ -314,9 +310,7 @@ export function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSum
   if (hidden > 0) {
     ctx.font = font(600, big ? 30 : 24, SANS)
     ctx.fillStyle = MUTED
-    ctx.textAlign = 'center'
-    ctx.fillText(`+ ${hidden} ${hidden === 1 ? 'pessoa' : 'pessoas'}`, width / 2, y + (big ? 34 : 26))
-    ctx.textAlign = 'left'
+    tracked(ctx, `+ ${count(hidden, 'pessoa', 'pessoas')}`, width / 2, y + (big ? 34 : 26), 0, 'center')
   }
 
   drawFooter(ctx, card.note, format)
@@ -367,12 +361,9 @@ function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number,
 function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: number, y: number, w: number, h: number, big: boolean) {
   const radius = big ? 28 : 24
   roundRect(ctx, x, y, w, h, radius)
-  if (exercise.done) {
-    ctx.fillStyle = SURFACE
-    ctx.fill()
-  } else {
-    ctx.fillStyle = SURFACE
-    ctx.fill()
+  ctx.fillStyle = SURFACE
+  ctx.fill()
+  if (!exercise.done) {
     ctx.setLineDash([10, 8])
     ctx.lineWidth = 2
     ctx.strokeStyle = LINE_STRONG
@@ -439,7 +430,7 @@ export async function renderShareImage(summary: ShareSummary, format: ShareForma
   })
 }
 
-export type ShareResult = 'shared' | 'downloaded' | 'cancelled'
+type ShareResult = 'shared' | 'downloaded' | 'cancelled'
 
 /**
  * Opens the phone's share sheet with the image, or downloads it where the

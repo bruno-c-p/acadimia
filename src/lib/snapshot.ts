@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Day } from './score'
+import { readJSON, removeItem, writeJSON } from './storage'
 
 /**
  * The last day's workout the server sent, kept on the phone so the app opens
@@ -11,29 +12,17 @@ type Snapshot = { groupId: string; date: string; day: Day }
 const KEY = 'acadimia.snapshot'
 
 export function saveSnapshot(snapshot: Snapshot) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(snapshot))
-  } catch {
-    // storage blocked or full: opening offline just shows "Carregando"
-  }
+  writeJSON(KEY, snapshot)
 }
 
 export function loadSnapshot(date: string): Snapshot | null {
-  try {
-    const snapshot = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Snapshot | null
-    return snapshot !== null && snapshot.date === date ? snapshot : null
-  } catch {
-    return null
-  }
+  const snapshot = readJSON<Snapshot | null>(KEY, null)
+  return snapshot?.date === date ? snapshot : null
 }
 
 /** Called on sign-out, so the next account on this phone never sees it. */
 export function clearSnapshot() {
-  try {
-    localStorage.removeItem(KEY)
-  } catch {
-    // nothing stored
-  }
+  removeItem(KEY)
 }
 
 function subscribe(onChange: () => void) {
