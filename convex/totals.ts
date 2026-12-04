@@ -11,10 +11,9 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
  * - `memberTotals`: one row per member per group with their all-time volume.
  * Summing raw sets on every read grows with every set ever logged; these grow
  * one row per person per day at most, and the all-time ranking one per person.
- *
- * Any code that inserts, changes or deletes `setEntries`, or renames an
- * exercise, must call one of the refresh helpers below in the same mutation,
- * or the totals go stale.
+ * convex/tests/invariants.test.ts fails if a function writes `setEntries`
+ * without calling one of the refresh helpers below. Renaming an exercise
+ * must call `refreshWorkoutTotals` too, since `bests` carry its name.
  */
 
 type Best = { exerciseId: Id<"exercises">; name: string; kg: number; reps: number };
