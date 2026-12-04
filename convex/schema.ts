@@ -68,8 +68,30 @@ export default defineSchema({
     workoutId: v.id("workouts"),
     userId: v.id("users"),
     volume: v.number(),
-    bests: v.array(v.object({ exerciseId: v.id("exercises"), kg: v.number(), reps: v.number() })),
+    // `name` is the exercise's name, so Perfil needs no lookup per record.
+    // Rows written before it existed lack it until `totals:backfill` runs.
+    bests: v.array(v.object({ exerciseId: v.id("exercises"), name: v.optional(v.string()), kg: v.number(), reps: v.number() })),
   })
     .index("by_group_date", ["groupId", "date"])
-    .index("by_workout_user", ["workoutId", "userId"]),
+    .index("by_workout_user", ["workoutId", "userId"])
+    .index("by_group_user_date", ["groupId", "userId", "date"]),
+
+  // Per workout: every member's volume that day, so Perfil can place you
+  // without reading everyone's dayTotals. No row when nobody logged a set.
+  workoutTotals: defineTable({
+    groupId: v.id("groups"),
+    date: v.string(),
+    workoutId: v.id("workouts"),
+    volumes: v.array(v.number()),
+  })
+    .index("by_group_date", ["groupId", "date"])
+    .index("by_workout", ["workoutId"]),
+
+  // Per member per group: all-time volume, the sum of their dayTotals, so the
+  // all-time ranking reads one row per person instead of one per person per day.
+  memberTotals: defineTable({
+    groupId: v.id("groups"),
+    userId: v.id("users"),
+    volume: v.number(),
+  }).index("by_group_user", ["groupId", "userId"]),
 });

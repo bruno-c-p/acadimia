@@ -30,6 +30,8 @@ async function snapshot(t: ReturnType<typeof convexTest>): Promise<Tables> {
     exercises: await ctx.db.query("exercises").collect(),
     setEntries: await ctx.db.query("setEntries").collect(),
     dayTotals: await ctx.db.query("dayTotals").collect(),
+    workoutTotals: await ctx.db.query("workoutTotals").collect(),
+    memberTotals: await ctx.db.query("memberTotals").collect(),
   }));
 }
 

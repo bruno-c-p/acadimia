@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { isDateKey } from "./lib";
-import { totalsOf } from "./totals";
+import { cleanVolume } from "./volume";
 
 /**
  * The rules the rest of the backend relies on without checking them on every
@@ -22,7 +22,21 @@ export type Tables = {
   exercises: Doc<"exercises">[];
   setEntries: Doc<"setEntries">[];
   dayTotals: Doc<"dayTotals">[];
+  workoutTotals: Doc<"workoutTotals">[];
+  memberTotals: Doc<"memberTotals">[];
 };
+
+/** What a member's dayTotals row must hold, from their sets in creation order, written independently of totals.ts. */
+function expectedTotal(entries: Doc<"setEntries">[]) {
+  let volume = 0;
+  const bests = new Map<string, { kg: number; reps: number }>();
+  for (const entry of entries) {
+    volume += entry.kg * entry.reps;
+    const best = bests.get(entry.exerciseId);
+    if (best === undefined || entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) bests.set(entry.exerciseId, { kg: entry.kg, reps: entry.reps });
+  }
+  return { volume: cleanVolume(volume), bests };
+}
 
 export const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
@@ -115,12 +129,40 @@ export function findViolations(t: Tables): string[] {
       continue;
     }
     if (row.groupId !== workout.groupId || row.date !== workout.date) out.push(`TOTAL_WRONG_DAY ${row._id}`);
-    const fresh = totalsOf(entries);
+    const fresh = expectedTotal(entries);
     if (row.volume !== fresh.volume) out.push(`WRONG_VOLUME ${row._id}`);
     const sameBests =
-      row.bests.length === fresh.bests.length &&
-      fresh.bests.every((best) => row.bests.some((item) => item.exerciseId === best.exerciseId && item.kg === best.kg && item.reps === best.reps));
+      row.bests.length === fresh.bests.size &&
+      row.bests.every((item) => fresh.bests.get(item.exerciseId)?.kg === item.kg && fresh.bests.get(item.exerciseId)?.reps === item.reps);
     if (!sameBests) out.push(`WRONG_BESTS ${row._id}`);
+    // Perfil shows the name stored with the best, so a renamed exercise must be refreshed.
+    for (const item of row.bests) {
+      if (item.name !== undefined && item.name !== exercises.get(item.exerciseId)?.name) out.push(`STALE_BEST_NAME ${row._id}`);
+    }
+  }
+
+  // Workout rows: the volumes of everyone still in the group that day, highest first; no row when there are none.
+  for (const k of duplicates(t.workoutTotals, (row) => row.workoutId)) out.push(`DUPLICATE_WORKOUT_TOTAL ${k}`);
+  const summaries = new Map(t.workoutTotals.map((row) => [row.workoutId as string, row]));
+  for (const workout of t.workouts) {
+    const volumes = t.dayTotals
+      .filter((row) => row.workoutId === workout._id && memberships.has(memberKey(workout.groupId, row.userId)))
+      .map((row) => row.volume)
+      .sort((a, b) => b - a);
+    const summary = summaries.get(workout._id);
+    if (JSON.stringify(summary?.volumes ?? []) !== JSON.stringify(volumes)) out.push(`WRONG_WORKOUT_TOTAL ${workout._id}`);
+    if (summary !== undefined && (summary.groupId !== workout.groupId || summary.date !== workout.date)) out.push(`WORKOUT_TOTAL_WRONG_DAY ${summary._id}`);
+  }
+  for (const row of t.workoutTotals) if (!workouts.has(row.workoutId)) out.push(`STALE_WORKOUT_TOTAL ${row._id}`);
+
+  // All-time rows: one per person per group, equal to the sum of their day rows.
+  for (const k of duplicates(t.memberTotals, (row) => memberKey(row.groupId, row.userId))) out.push(`DUPLICATE_MEMBER_TOTAL ${k}`);
+  const dayRowsOf = new Map<string, number[]>();
+  for (const row of t.dayTotals) dayRowsOf.set(memberKey(row.groupId, row.userId), [...(dayRowsOf.get(memberKey(row.groupId, row.userId)) ?? []), row.volume]);
+  for (const row of t.memberTotals) {
+    if (!groups.has(row.groupId)) out.push(`ORPHAN_MEMBER_TOTAL ${row._id}`);
+    const sum = cleanVolume((dayRowsOf.get(memberKey(row.groupId, row.userId)) ?? []).reduce((a, b) => a + b, 0));
+    if (row.volume !== sum) out.push(`WRONG_MEMBER_TOTAL ${row._id}`);
   }
   return out;
 }
@@ -137,11 +179,14 @@ async function groupTables(ctx: Pick<QueryCtx, "db">, group: Doc<"groups">): Pro
     exercises: [],
     setEntries: [],
     dayTotals: [],
+    workoutTotals: [],
+    memberTotals: await ctx.db.query("memberTotals").withIndex("by_group_user", (q) => q.eq("groupId", groupId)).collect(),
   };
   for (const workout of workouts) {
     tables.exercises.push(...(await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect()));
     tables.setEntries.push(...(await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect()));
     tables.dayTotals.push(...(await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workout._id)).collect()));
+    tables.workoutTotals.push(...(await ctx.db.query("workoutTotals").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect()));
   }
   return tables;
 }

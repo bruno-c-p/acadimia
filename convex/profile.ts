@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
 import { exerciseKey } from "./sets";
+import { workoutVolumes } from "./totals";
 import { cleanVolume } from "./volume";
 
 /**
@@ -25,27 +26,28 @@ export const mine = query({
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
 
-    // One row per person per day (see totals.ts), not every set ever logged.
-    const totals = await ctx.db
+    // Rollups from totals.ts: my own row per day, and everyone's volumes per
+    // workout, instead of every member's row for every day.
+    const mineRows = await ctx.db
       .query("dayTotals")
+      .withIndex("by_group_user_date", (q) => q.eq("groupId", args.groupId).eq("userId", userId).lte("date", args.today))
+      .collect();
+    const myTotals = new Map(mineRows.map((row) => [row.workoutId as string, row]));
+    const summaries = await ctx.db
+      .query("workoutTotals")
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
-    // Only people still in the group are ranked, like on the day's board: the
-    // sets of someone who left stay stored but no longer push anyone down.
-    const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
-    const inGroup = new Set(members.map((member) => member.userId as string));
-    const byWorkout = new Map<string, typeof totals>();
-    for (const total of totals) if (inGroup.has(total.userId)) byWorkout.set(total.workoutId, [...(byWorkout.get(total.workoutId) ?? []), total]);
+    const everyone = new Map(summaries.map((row) => [row.workoutId as string, row.volumes]));
 
     const days: { date: string; volume: number; position: number | null; people: number }[] = [];
     const records = new Map<string, { name: string; kg: number; reps: number; date: string }>();
 
     for (const workout of workouts) {
       if (workout.status !== "published") continue;
-      const everyone = byWorkout.get(workout._id) ?? [];
+      const mine = myTotals.get(workout._id);
+      // No summary row: nobody logged that day, or the backfill has not run yet.
+      const volumes = (everyone.get(workout._id) ?? (await workoutVolumes(ctx, workout))).map(cleanVolume);
       // Rows stored before volumes were rounded compare the same as new ones.
-      const volumes = everyone.map((total) => cleanVolume(total.volume));
-      const mine = everyone.find((total) => total.userId === userId);
       const volume = cleanVolume(mine?.volume ?? 0);
       // Ties share a place: 1 + how many people moved strictly more.
       const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
@@ -53,9 +55,8 @@ export const mine = query({
 
       if (mine === undefined) continue;
       for (const best of mine.bests) {
-        const exercise = await ctx.db.get("exercises", best.exerciseId);
-        if (exercise === null) continue;
-        const name = exercise.name;
+        const name = best.name || (await ctx.db.get("exercises", best.exerciseId))?.name;
+        if (name === undefined) continue;
         // Same rule as the weight suggestions: "Elevação" and "elevacao" are one exercise, one record.
         const key = exerciseKey(name);
         const record = records.get(key);

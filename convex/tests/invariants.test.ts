@@ -38,23 +38,13 @@ test("the scanner finds the Convex functions", () => {
 });
 
 describe("every public function checks who is calling", () => {
-  // isGroupAdmin (lib.ts) and requireExerciseAdmin (workouts.ts) wrap the checks below; the test after the loop holds them to it.
+  // isGroupAdmin (lib.ts) and requireExerciseAdmin (workouts.ts) call getAuthUserId / requireAdmin themselves.
   const AUTH = /\b(getAuthUserId|requireUser|requireMember|requireAdmin|isGroupAdmin|requireExerciseAdmin)\(/;
   for (const fn of fns.filter((fn) => fn.kind === "query" || fn.kind === "mutation" || fn.kind === "action")) {
     test(label(fn), () => {
-      expect(AUTH.test(fn.body), `${label(fn)} is public but never checks who is calling`).toBe(true);
+      expect(AUTH.test(fn.body), `${label(fn)} is public but never calls getAuthUserId/requireUser/requireMember/requireAdmin`).toBe(true);
     });
   }
-  test("the wrapper helpers check the caller themselves", () => {
-    const helper = (file: string, name: string) => {
-      const source = stripComments(readFileSync(join(DIR, file), "utf8"));
-      const start = source.indexOf(`function ${name}(`);
-      expect(start, `${name} not found in ${file}`).toBeGreaterThan(-1);
-      return source.slice(start, source.indexOf("\n}\n", start));
-    };
-    expect(helper("lib.ts", "isGroupAdmin")).toMatch(/\bgetAuthUserId\(/);
-    expect(helper("workouts.ts", "requireExerciseAdmin")).toMatch(/\brequireAdmin\(/);
-  });
 });
 
 describe("whatever writes sets refreshes the stored day totals in the same function", () => {

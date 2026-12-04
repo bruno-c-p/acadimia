@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { cleanName, getMembership, groupByCode, isGroupAdmin, requireAdmin, requireMember, requireUser } from "./lib";
-import { refreshWorkoutTotals } from "./totals";
+import { refreshGroupRows, refreshWorkoutTotals } from "./totals";
 
 // No 0/O or 1/I, so a code read out loud at the gym is unambiguous.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -123,6 +123,8 @@ export const answer = mutation({
     await requireAdmin(ctx, request.groupId);
     if (args.accept && (await getMembership(ctx, request.groupId, request.userId)) === null) {
       await ctx.db.insert("members", { groupId: request.groupId, userId: request.userId, nickname: request.nickname });
+      // Someone let back in gets their old days' places back.
+      await refreshGroupRows(ctx, request.groupId);
     }
     await ctx.db.delete("joinRequests", request._id);
     return null;
@@ -179,7 +181,10 @@ export const leave = mutation({
     const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     if (group.adminId === userId && members.length > 1) throw new ConvexError("ADMIN_MUST_TRANSFER");
     await ctx.db.delete("members", membership._id);
-    if (members.length > 1) return { deleted: false };
+    if (members.length > 1) {
+      await refreshGroupRows(ctx, args.groupId);
+      return { deleted: false };
+    }
 
     // Last one out: nobody can see this group again, so nothing of it is kept.
     const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", args.groupId)).collect();
@@ -193,6 +198,8 @@ export const leave = mutation({
     }
     const requests = await ctx.db.query("joinRequests").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     for (const request of requests) await ctx.db.delete("joinRequests", request._id);
+    const totals = await ctx.db.query("memberTotals").withIndex("by_group_user", (q) => q.eq("groupId", args.groupId)).collect();
+    for (const total of totals) await ctx.db.delete("memberTotals", total._id);
     await ctx.db.delete("groups", args.groupId);
     return { deleted: true };
   },
@@ -207,6 +214,7 @@ export const removeMember = mutation({
     const target = await getMembership(ctx, args.groupId, args.userId);
     if (target === null) throw new ConvexError("MEMBER_NOT_FOUND");
     await ctx.db.delete("members", target._id);
+    await refreshGroupRows(ctx, args.groupId);
     return null;
   },
 });
