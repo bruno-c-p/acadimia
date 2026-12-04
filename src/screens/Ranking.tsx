@@ -2,11 +2,11 @@ import { useQuery } from 'convex/react'
 import { useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { formatKg, todayKey, weekRange } from '../lib/date'
-import { dayStandings, exercisesDone, podiumHeight, rank, shareOfLeader, type Day, type Standing } from '../lib/score'
+import { count, formatKg, todayKey, weekRange } from '../lib/date'
+import { dayStandings, exercisesDone, initials, podiumHeight, rank, shareOfLeader, type Day, type Standing } from '../lib/score'
 import { summarize, type ShareSummary } from '../lib/shareCard'
-import { Eyebrow, TabScreen, Title } from '../lib/ui'
-import ShareSheet from './ShareSheet'
+import { Heading, Icon, TabScreen } from '../lib/ui'
+import ShareSheet, { ShareButton } from './ShareSheet'
 import { RankingListSkeleton } from './Skeletons'
 
 type Period = 'today' | 'week' | 'all'
@@ -15,10 +15,6 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: 'week', label: 'Semana' },
   { id: 'all', label: 'Geral' },
 ]
-
-function initials(name: string): string {
-  return name.slice(0, 2).toUpperCase()
-}
 
 /** Volume ranking for today (live), this week or all time. */
 export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'groups'> }) {
@@ -43,24 +39,9 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
 
   return (
     <TabScreen current="ranking" isAdmin={day.isAdmin}>
-      <div className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <Eyebrow>
-            {day.group.name} · {day.members.length} {day.members.length === 1 ? 'pessoa' : 'pessoas'}
-          </Eyebrow>
-          <Title>Ranking</Title>
-        </div>
-        <button
-          type="button"
-          aria-label="Compartilhar ranking"
-          onClick={() => setSharing(summarize(day, todayKey()))}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk"
-        >
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-          </svg>
-        </button>
-      </div>
+      <Heading eyebrow={`${day.group.name} · ${count(day.members.length, 'pessoa', 'pessoas')}`} title="Ranking">
+        <ShareButton label="Compartilhar ranking" onClick={() => setSharing(summarize(day, todayKey()))} className="shrink-0" />
+      </Heading>
 
       {sharing !== null && (
         <ShareSheet
@@ -97,9 +78,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
               {steps.map((member, at) => (
                 <div key={member.userId} className="flex flex-col items-center gap-2">
                   {at === 1 && (
-                    <svg role="img" aria-label={period === 'today' ? 'Líder do dia' : period === 'week' ? 'Líder da semana' : 'Líder geral'} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-lime">
-                      <path d="M4 18l-1-10 5 4 4-7 4 7 5-4-1 10z" />
-                    </svg>
+                    <Icon d="M4 18l-1-10 5 4 4-7 4 7 5-4-1 10z" size={24} className="text-lime" label={period === 'today' ? 'Líder do dia' : period === 'week' ? 'Líder da semana' : 'Líder geral'} />
                   )}
                   <div className={`flex items-center justify-center rounded-full bg-surface-2 font-display font-bold ${at === 1 ? 'h-14 w-14 text-xl' : 'h-12 w-12 text-lg'} ${member.isMe ? 'border-2 border-lime' : ''}`}>
                     {initials(member.nickname)}

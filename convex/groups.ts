@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
-import { cleanName, getMembership, requireAdmin, requireMember, requireUser } from "./lib";
+import { cleanName, getMembership, groupByCode, isGroupAdmin, requireAdmin, requireMember, requireUser } from "./lib";
 import { refreshWorkoutTotals } from "./totals";
 
 // No 0/O or 1/I, so a code read out loud at the gym is unambiguous.
@@ -24,9 +24,7 @@ export const create = mutation({
     const nickname = cleanName(args.nickname, 16);
 
     let code = randomCode();
-    while ((await ctx.db.query("groups").withIndex("by_code", (q) => q.eq("code", code)).unique()) !== null) {
-      code = randomCode();
-    }
+    while ((await groupByCode(ctx, code)) !== null) code = randomCode();
 
     const groupId = await ctx.db.insert("groups", { name, code, adminId: userId });
     await ctx.db.insert("members", { groupId, userId, nickname });
@@ -44,9 +42,7 @@ export const join = mutation({
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
     const nickname = cleanName(args.nickname, 16);
-    const code = args.code.trim().toUpperCase();
-
-    const group = await ctx.db.query("groups").withIndex("by_code", (q) => q.eq("code", code)).unique();
+    const group = await groupByCode(ctx, args.code);
     if (group === null) throw new ConvexError("GROUP_NOT_FOUND");
 
     const existing = await getMembership(ctx, group._id, userId);
@@ -112,10 +108,7 @@ export const cancelRequest = mutation({
 export const requests = query({
   args: { groupId: v.id("groups") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return [];
-    const group = await ctx.db.get("groups", args.groupId);
-    if (group === null || group.adminId !== userId) return [];
+    if (!(await isGroupAdmin(ctx, args.groupId))) return [];
     const rows = await ctx.db.query("joinRequests").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     return rows.map((row) => ({ requestId: row._id, nickname: row.nickname }));
   },
@@ -144,8 +137,7 @@ export const preview = query({
   args: { code: v.string() },
   handler: async (ctx, args) => {
     if ((await getAuthUserId(ctx)) === null) return null;
-    const code = args.code.trim().toUpperCase();
-    const group = await ctx.db.query("groups").withIndex("by_code", (q) => q.eq("code", code)).unique();
+    const group = await groupByCode(ctx, args.code);
     if (group === null) return null;
     const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", group._id)).collect();
     return { name: group.name, members: members.length };
@@ -174,7 +166,6 @@ export const mine = query({
     return groups;
   },
 });
-
 
 /**
  * Leaves the group. The admin has to pass the admin to someone else first,

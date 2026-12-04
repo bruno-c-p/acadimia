@@ -2,12 +2,13 @@ import { useMutation } from 'convex/react'
 import { useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { messageFor } from '../lib/errors'
+import { count } from '../lib/date'
+import { useAction } from '../lib/errors'
 import { forgetGroup, selectGroup } from '../lib/group'
 import { navigate } from '../lib/router'
 import { clearSnapshot } from '../lib/snapshot'
-import type { Day } from '../lib/score'
-import { BackLink, ErrorNote, Eyebrow, Screen, SectionLabel, TextButton, Title } from '../lib/ui'
+import { initials, type Day } from '../lib/score'
+import { BackLink, ErrorNote, Eyebrow, Icon, Screen, SectionLabel, TextButton, Title } from '../lib/ui'
 
 /** The group's invite code, with copy and share, and who is already in. */
 type Props = {
@@ -27,8 +28,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   const transferAdmin = useMutation(api.groups.transferAdmin)
   const leave = useMutation(api.groups.leave)
   const [openMember, setOpenMember] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, run } = useAction()
   const [copied, setCopied] = useState(false)
   const link = `${window.location.origin}/?codigo=${day.group.code}`
   const canShare = typeof navigator.share === 'function'
@@ -38,19 +38,6 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   function toggleMember(userId: string) {
     setError(null)
     setOpenMember((current) => (current === userId ? null : userId))
-  }
-
-  async function run(action: () => Promise<unknown>) {
-    setError(null)
-    setBusy(true)
-    try {
-      await action()
-      setOpenMember(null)
-    } catch (caught) {
-      setError(messageFor(caught))
-    } finally {
-      setBusy(false)
-    }
   }
 
   async function copy() {
@@ -88,19 +75,17 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
         <span className="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
         <span className="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">{day.group.code}</span>
         <button type="button" onClick={() => void copy()} className="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <Icon size={18}>
             <rect x="9" y="9" width="11" height="11" rx="2" />
             <path d="M5 15V6a2 2 0 0 1 2-2h9" />
-          </svg>
+          </Icon>
           <span aria-live="polite">{copied ? 'Código copiado' : 'Copiar código'}</span>
         </button>
       </div>
 
       {canShare && (
         <button type="button" onClick={() => void share()} className="mt-2.5 flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" />
-          </svg>
+          <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" size={18} />
           Compartilhar link de convite
         </button>
       )}
@@ -109,7 +94,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
         <>
           <div className="mt-[26px] mb-2.5">
             <SectionLabel>
-              Pedindo pra entrar · {requests.length} {requests.length === 1 ? 'pessoa' : 'pessoas'}
+              Pedindo pra entrar · {count(requests.length, 'pessoa', 'pessoas')}
             </SectionLabel>
           </div>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -130,7 +115,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
 
       <div className="mt-[26px] mb-2.5">
         <SectionLabel>
-          No grupo · {day.members.length} {day.members.length === 1 ? 'pessoa' : 'pessoas'}
+          No grupo · {count(day.members.length, 'pessoa', 'pessoas')}
         </SectionLabel>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -141,7 +126,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
           const badge = (
             <>
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 font-display text-[15px] font-bold ${member.isMe ? 'border-2 border-lime' : ''}`}>
-                {member.nickname.slice(0, 2).toUpperCase()}
+                {initials(member.nickname)}
               </span>
               <span className="flex-1 truncate text-[15px] font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
               {member.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime">Admin</span>}
@@ -164,16 +149,20 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
                 className="flex h-14 items-center gap-3 px-3.5 text-left text-chalk"
               >
                 {badge}
-                <svg aria-hidden="true" className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                <Icon d="M6 9l6 6 6-6" size={18} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
               </button>
               {open && (
                 <MemberActions
                   nickname={member.nickname}
                   busy={busy}
-                  onTransfer={() => run(() => transferAdmin({ groupId, userId: member.userId }))}
-                  onRemove={() => run(() => removeMember({ groupId, userId: member.userId }))}
+                  onTransfer={() => run(async () => {
+                    await transferAdmin({ groupId, userId: member.userId })
+                    setOpenMember(null)
+                  })}
+                  onRemove={() => run(async () => {
+                    await removeMember({ groupId, userId: member.userId })
+                    setOpenMember(null)
+                  })}
                 />
               )}
             </li>

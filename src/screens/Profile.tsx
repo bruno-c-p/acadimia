@@ -3,13 +3,13 @@ import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { formatKg, shortDate, todayKey } from '../lib/date'
+import { count, formatKg, shortDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { profileStats } from '../lib/profile'
-import type { Day } from '../lib/score'
+import { initials, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
-import { ErrorNote, Eyebrow, Field, PrimaryButton, SectionLabel, TabScreen, TextButton, Title } from '../lib/ui'
+import { ErrorNote, Field, Heading, Icon, Notice, PrimaryButton, SectionLabel, TabScreen, TextButton } from '../lib/ui'
 
 type Props = {
   day: Day
@@ -29,23 +29,20 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
 
   return (
     <TabScreen current="profile" isAdmin={day.isAdmin}>
-      <div className="flex flex-col gap-0.5">
-        <Eyebrow>{day.group.name}</Eyebrow>
-        <Title>Perfil</Title>
-      </div>
+      <Heading eyebrow={day.group.name} title="Perfil" />
 
       {editing ? (
         <EditName groupId={groupId} current={nickname} onDone={() => setEditing(false)} />
       ) : (
         <div className="mt-[18px] flex items-center gap-3.5">
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
-            {nickname.slice(0, 2).toUpperCase()}
+            {initials(nickname)}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
             <span className="flex items-center gap-2 text-[13px] text-muted">
               {day.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
-              {groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${day.members.length} ${day.members.length === 1 ? 'pessoa' : 'pessoas'} no grupo`}
+              {groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${count(day.members.length, 'pessoa', 'pessoas')} no grupo`}
             </span>
           </div>
           <button
@@ -55,9 +52,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
             aria-label="Editar nome"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk disabled:text-muted"
           >
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4" />
-            </svg>
+            <Icon d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4" size={18} />
           </button>
         </div>
       )}
@@ -143,9 +138,7 @@ function Numbers({ days, records, today }: { days: Data['days']; records: Data['
 
   if (days.length === 0) {
     return (
-      <p className="mt-6 rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted">
-        Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.
-      </p>
+      <Notice className="mt-6">Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.</Notice>
     )
   }
 
@@ -217,7 +210,7 @@ function Numbers({ days, records, today }: { days: Data['days']; records: Data['
                   <span className="flex flex-1 flex-col">
                     <span className="text-[15px] font-semibold">{item.date === today ? 'Hoje' : shortDate(item.date)}</span>
                     <span className="text-xs text-muted">
-                      de {item.people} {item.people === 1 ? 'pessoa' : 'pessoas'}
+                      de {count(item.people, 'pessoa', 'pessoas')}
                     </span>
                   </span>
                   <span className="font-display text-[22px] font-bold">{formatKg(item.volume)} kg</span>
