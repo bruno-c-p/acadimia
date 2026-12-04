@@ -11,13 +11,11 @@ export default function Today({
   day,
   date,
   groupId,
-  waitingCount,
   requestCount,
 }: {
   day: Day
   date: string
   groupId: Id<'groups'>
-  waitingCount: number
   requestCount: number
 }) {
   const standings = dayStandings(day)
@@ -172,7 +170,6 @@ export default function Today({
               {idle.length === 0
                 ? standings.length > 1 && 'Todo mundo do grupo já treinou.'
                 : `${idle.length === 1 ? 'Falta' : 'Faltam'} ${nameList(idle)} treinar.`}
-              {waitingCount > 0 && <span className="text-warn"> Suas séries estão salvas no celular e sobem quando o sinal voltar.</span>}
             </span>
           </p>
         </>
