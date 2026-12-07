@@ -8,6 +8,8 @@ export type Route =
   | { name: 'invite' }
   | { name: 'groups' }
   | { name: 'profile' }
+  /** Bring past workouts from Hevy into the solo group. */
+  | { name: 'import' }
   /** A past (or today's) workout, to fix sets. `userId` is set when the admin fixes someone else's. */
   | { name: 'day'; date: string; userId?: string }
   | { name: 'fix'; date: string; exerciseId: string; userId?: string }
@@ -27,6 +29,7 @@ function parse(hash: string): Route {
   if (first === 'convidar') return { name: 'invite' }
   if (first === 'grupos') return { name: 'groups' }
   if (first === 'perfil') return { name: 'profile' }
+  if (first === 'importar') return { name: 'import' }
   return { name: 'today' }
 }
 
@@ -41,7 +44,7 @@ export function useRoute(): Route {
   return parse(hash)
 }
 
-export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | '#/perfil' | `#/registrar/${string}` | `#/dia/${string}`) {
+export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | '#/perfil' | '#/importar' | `#/registrar/${string}` | `#/dia/${string}`) {
   window.location.hash = path
 }
 

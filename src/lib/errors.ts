@@ -36,6 +36,9 @@ const MESSAGES: Record<string, string> = {
   SETS_ALREADY_LOGGED: 'Já tem gente com séries lançadas além desse número. Escolha mais séries.',
   SAME_DAY: 'Escolha outro dia pra copiar.',
   WORKOUT_NOT_FOUND: 'Não achei o treino desse dia.',
+  NOT_SOLO: 'A importação só funciona no seu treino solo.',
+  TOO_MANY_DAYS: 'Dias demais de uma vez. Tente de novo.',
+  BAD_DATE: 'Data inválida.',
 }
 
 const FALLBACK = 'Algo deu errado. Tente de novo.'

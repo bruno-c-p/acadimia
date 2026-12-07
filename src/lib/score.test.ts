@@ -5,7 +5,7 @@ const id = <T>(value: string) => value as unknown as T
 
 function day(entries: [user: string, exercise: string, setIndex: number, kg: number, reps: number][]): Day {
   return {
-    group: { name: 'Os Marombas', code: 'MONSTR' },
+    group: { name: 'Os Marombas', code: 'MONSTR', solo: false },
     isAdmin: false,
     members: ['eu', 'rafa', 'duda'].map((name) => ({ userId: id(name), nickname: name, isMe: name === 'eu', isAdmin: name === 'rafa' })),
     workout: { workoutId: id('w'), date: '2026-11-30', status: 'published' },

@@ -26,15 +26,17 @@ export default function Today({
   const idle = standings.filter((member) => member.volume <= 0 && !member.isMe).map((member) => member.nickname)
   // Snapshot of the day taken on tap, so the image doesn't redraw while the sheet is open.
   const [sharing, setSharing] = useState<ShareSummary | null>(null)
+  // Training alone: no places, no rivals, and the workout is built on the spot.
+  const solo = day.group.solo === true
 
   return (
-    <TabScreen current="today" isAdmin={day.isAdmin}>
+    <TabScreen current="today" isAdmin={day.isAdmin} solo={solo}>
       <Heading eyebrow={`${shortDate(date)} · ${day.group.name}`} title="Treino do dia">
         <div className="flex shrink-0 gap-2">
           <ShareButton label={day.workout !== null ? 'Compartilhar treino' : 'Compartilhar ranking'} onClick={() => setSharing(summarize(day, date))} />
           <a
             href="#/convidar"
-            aria-label={requestCount === 0 ? 'Convidar amigos' : `Convidar amigos · ${requestCount === 1 ? '1 pedido' : `${requestCount} pedidos`} pra entrar`}
+            aria-label={solo ? 'Seus grupos' : requestCount === 0 ? 'Convidar amigos' : `Convidar amigos · ${requestCount === 1 ? '1 pedido' : `${requestCount} pedidos`} pra entrar`}
             className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline"
           >
             <Icon d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6" />
@@ -51,7 +53,12 @@ export default function Today({
         <ShareSheet summary={sharing} fileDate={date} groupId={groupId} hasWorkout={day.workout !== null} onClose={() => setSharing(null)} />
       )}
 
-      {day.workout === null ? (
+      {solo && day.exercises.length === 0 ? (
+        <Notice>
+          Nenhum exercício no treino de hoje ainda. <a href="#/montar" className="font-semibold text-lime">Montar agora</a>: adicione os exercícios ou copie de outro
+          dia. Vindo do Hevy? <a href="#/importar" className="font-semibold text-lime">Importe seu histórico</a>.
+        </Notice>
+      ) : day.workout === null ? (
         <Notice>
           {day.isAdmin ? (
             <>
@@ -69,6 +76,14 @@ export default function Today({
             </p>
           )}
 
+          {solo ? (
+            <div className="mt-[18px] flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+              <span className="font-display text-[44px] leading-[0.95] font-bold">{formatKg(me?.volume ?? 0)} kg</span>
+              <span className="text-[13px] leading-[1.35]">
+                {left === 0 ? 'Você fechou o treino.' : left === 1 ? 'Falta 1 exercício.' : `Faltam ${left} exercícios.`}
+              </span>
+            </div>
+          ) : (
           <div className="mt-[18px] flex items-center gap-4 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
             <div className="font-display text-[64px] leading-[0.9] font-bold">{me?.position != null ? `${me.position}º` : '–'}</div>
             <div className="flex flex-1 flex-col gap-1">
@@ -87,6 +102,7 @@ export default function Today({
               </span>
             </div>
           </div>
+          )}
 
           <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
             <SectionLabel>
@@ -112,7 +128,7 @@ export default function Today({
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
-                        {exercise.sets} séries · {rivalText}
+                        {exercise.sets} séries{solo ? '' : ` · ${rivalText}`}
                       </span>
                     </div>
                     <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
@@ -124,9 +140,15 @@ export default function Today({
               return (
                 <li key={exercise.exerciseId}>
                   <a href={`#/registrar/${exercise.exerciseId}`} className="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
-                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-[22px] font-bold ${mine?.position === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
-                      {mine?.position}º
-                    </div>
+                    {solo ? (
+                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${sets.length >= exercise.sets ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
+                        <Icon d="M5 12.5l4.5 4.5L19 7.5" size={20} strokeWidth={2.5} />
+                      </div>
+                    ) : (
+                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-[22px] font-bold ${mine?.position === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}>
+                        {mine?.position}º
+                      </div>
+                    )}
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
@@ -135,7 +157,7 @@ export default function Today({
                     </div>
                     <div className="flex flex-col items-end gap-0.5">
                       <span className="font-display text-[28px] leading-none font-bold">{formatKg(mine?.volume ?? 0)} kg</span>
-                      <span className={`text-xs ${mine?.position === 1 ? 'text-muted' : 'text-warn'}`}>{rivalText}</span>
+                      {!solo && <span className={`text-xs ${mine?.position === 1 ? 'text-muted' : 'text-warn'}`}>{rivalText}</span>}
                     </div>
                   </a>
                 </li>
@@ -143,6 +165,7 @@ export default function Today({
             })}
           </ul>
 
+          {!solo && (
           <p className="mt-4 mb-0 flex items-start gap-2.5 text-[13px] leading-[1.4] text-muted">
             <Icon size={18} className="mt-px shrink-0">
               <circle cx="12" cy="12" r="9" />
@@ -155,6 +178,7 @@ export default function Today({
                 : `${idle.length === 1 ? 'Falta' : 'Faltam'} ${nameList(idle)} treinar.`}
             </span>
           </p>
+          )}
         </>
       )}
     </TabScreen>

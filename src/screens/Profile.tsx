@@ -3,7 +3,7 @@ import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { count, formatKg, shortDate, todayKey } from '../lib/date'
+import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { profileStats } from '../lib/profile'
@@ -26,9 +26,10 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
   const me = day.members.find((member) => member.isMe)
   const nickname = profile?.nickname ?? me?.nickname ?? ''
   const [editing, setEditing] = useState(false)
+  const solo = day.group.solo === true
 
   return (
-    <TabScreen current="profile" isAdmin={day.isAdmin}>
+    <TabScreen current="profile" isAdmin={day.isAdmin} solo={solo}>
       <Heading eyebrow={day.group.name} title="Perfil" />
 
       {editing ? (
@@ -41,8 +42,8 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
             <span className="flex items-center gap-2 text-[13px] text-muted">
-              {day.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
-              {groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${count(day.members.length, 'pessoa', 'pessoas')} no grupo`}
+              {day.isAdmin && !solo && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
+              {solo ? 'treino solo' : groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${count(day.members.length, 'pessoa', 'pessoas')} no grupo`}
             </span>
           </div>
           <button
@@ -60,7 +61,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
       {profile === undefined ? (
         <ProfileNumbersSkeleton />
       ) : profile === null ? null : (
-        <Numbers days={profile.days} records={profile.records} today={today} />
+        <Numbers days={profile.days} records={profile.records} today={today} solo={solo} />
       )}
 
       <div className="mt-6 flex flex-col gap-1">
@@ -68,10 +69,15 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
           href={`#/dia/${today}`}
           className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline"
         >
-          {day.isAdmin ? 'Corrigir séries (suas ou do grupo)' : 'Corrigir séries de outro dia'}
+          {day.isAdmin && !solo ? 'Corrigir séries (suas ou do grupo)' : 'Corrigir séries de outro dia'}
         </a>
+        {solo && (
+          <a href="#/importar" className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">
+            Importar treinos do Hevy
+          </a>
+        )}
         <a href="#/convidar" className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">
-          Grupos e convites
+          {solo ? 'Grupos' : 'Grupos e convites'}
         </a>
         <TextButton type="button" onClick={onSignOut} className="text-muted">
           Sair desta conta
@@ -130,22 +136,32 @@ function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current
 
 type Data = NonNullable<FunctionReturnType<typeof api.profile.mine>>
 
-function Numbers({ days, records, today }: { days: Data['days']; records: Data['records']; today: string }) {
+function Numbers({ days, records, today, solo }: { days: Data['days']; records: Data['records']; today: string; solo: boolean }) {
   const stats = profileStats(days, today)
   const recent = days.slice(-10)
   const tallest = Math.max(1, ...recent.map((item) => item.volume))
+  const weekAgo = shiftDay(today, -6)
+  const week = days.filter((item) => item.volume > 0 && item.date >= weekAgo && item.date <= today).length
   const history = [...days].reverse().filter((item) => item.volume > 0).slice(0, 8)
 
   if (days.length === 0) {
     return (
-      <Notice className="mt-6">Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.</Notice>
+      <Notice className="mt-6">
+        {solo ? (
+          <>
+            Nenhum treino ainda. Monte o de hoje na aba Montar ou <a href="#/importar" className="font-semibold text-lime">importe seu histórico do Hevy</a>.
+          </>
+        ) : (
+          'Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.'
+        )}
+      </Notice>
     )
   }
 
   return (
     <>
       <div className="mt-5 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
-        <span className="text-xs font-semibold tracking-[0.08em] uppercase">Volume total no grupo</span>
+        <span className="text-xs font-semibold tracking-[0.08em] uppercase">{solo ? 'Volume total' : 'Volume total no grupo'}</span>
         <span className="font-display text-[56px] leading-[0.95] font-bold">{formatKg(stats.total)} kg</span>
         <span className="text-[13px] leading-[1.35]">
           {stats.best === null ? 'Nada registrado ainda.' : `Melhor dia: ${formatKg(stats.best.volume)} kg em ${shortDate(stats.best.date)}.`}
@@ -153,14 +169,25 @@ function Numbers({ days, records, today }: { days: Data['days']; records: Data['
       </div>
 
       <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+        {solo ? (
+          // Alone every workout is trained, so "x de y" and the streak say nothing: count the week instead.
+          <>
+            <Stat value={`${stats.trained}`} label={stats.trained === 1 ? 'treino' : 'treinos'} />
+            <Stat value={`${week}`} label="nos últimos 7 dias" highlight={week >= 3} />
+            <Stat value={`${records.length}`} label={records.length === 1 ? 'exercício' : 'exercícios'} />
+          </>
+        ) : (
+          <>
         <Stat value={`${stats.trained}`} label={`de ${stats.workouts} treinos`} />
         <Stat value={`${stats.streak}`} label={stats.streak === 1 ? 'treino seguido' : 'seguidos'} highlight={stats.streak >= 3} />
-        <Stat value={`${stats.wins}`} label={stats.wins === 1 ? 'vez em 1º' : 'vezes em 1º'} highlight={stats.wins > 0} />
+          <Stat value={`${stats.wins}`} label={stats.wins === 1 ? 'vez em 1º' : 'vezes em 1º'} highlight={stats.wins > 0} />
+          </>
+        )}
       </div>
 
       <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
         <SectionLabel>Últimos treinos</SectionLabel>
-        <span className="text-xs text-muted">lima = 1º lugar</span>
+        {!solo && <span className="text-xs text-muted">lima = 1º lugar</span>}
       </div>
       <div className="flex h-[96px] items-end gap-1.5 rounded-2xl bg-surface px-3 pt-3 pb-2" role="img" aria-label="Volume nos últimos treinos">
         {recent.map((item) => (
@@ -206,12 +233,14 @@ function Numbers({ days, records, today }: { days: Data['days']; records: Data['
             {history.map((item) => (
               <li key={item.date}>
                 <a href={`#/dia/${item.date}`} className="flex h-[52px] items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
-                  <span className={`w-9 font-display text-xl font-bold ${item.position === 1 ? 'text-lime' : ''}`}>{item.position}º</span>
+                  {!solo && <span className={`w-9 font-display text-xl font-bold ${item.position === 1 ? 'text-lime' : ''}`}>{item.position}º</span>}
                   <span className="flex flex-1 flex-col">
                     <span className="text-[15px] font-semibold">{item.date === today ? 'Hoje' : shortDate(item.date)}</span>
-                    <span className="text-xs text-muted">
-                      de {count(item.people, 'pessoa', 'pessoas')}
-                    </span>
+                    {!solo && (
+                      <span className="text-xs text-muted">
+                        de {count(item.people, 'pessoa', 'pessoas')}
+                      </span>
+                    )}
                   </span>
                   <span className="font-display text-[22px] font-bold">{formatKg(item.volume)} kg</span>
                 </a>

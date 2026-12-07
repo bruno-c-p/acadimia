@@ -41,10 +41,12 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const exercises = day?.exercises ?? []
   const status = day?.workout?.status
   const hasEntries = (day?.entries.length ?? 0) > 0
+  // Alone there is nobody to publish to: the workout is live as soon as it has an exercise.
+  const solo = day?.group.solo === true
 
   return (
-    <TabScreen current="admin" isAdmin>
-      <Heading eyebrow="Só o admin vê esta aba" title="Montar treino" />
+    <TabScreen current="admin" isAdmin solo={solo}>
+      <Heading eyebrow={solo ? 'Treino solo' : 'Só o admin vê esta aba'} title="Montar treino" />
 
       <div role="group" aria-label="Dia do treino" className="mt-4 grid grid-cols-5 gap-1.5">
         {days.map((item) => (
@@ -68,7 +70,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           ) : (
             <>
               {longDate(date)} · {count(exercises.length, 'exercício', 'exercícios')}
-              {status === 'published' ? ' · publicado' : status === 'draft' ? ' · rascunho' : ''}
+              {solo ? '' : status === 'published' ? ' · publicado' : status === 'draft' ? ' · rascunho' : ''}
             </>
           )}
         </SectionLabel>
@@ -203,7 +205,13 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
 
       <div className="mt-4 flex flex-col gap-2">
         {error !== null && <ErrorNote>{error}</ErrorNote>}
-        {status === 'published' ? (
+        {solo ? (
+          exercises.length > 0 && (
+            <a href="#/" className="flex h-14 items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
+              {date === days[0].key ? 'Bora treinar' : 'Pronto'}
+            </a>
+          )
+        ) : status === 'published' ? (
           <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
         ) : (
           <PrimaryButton type="button" disabled={busy || exercises.length === 0} onClick={() => void run(() => publish({ groupId, date }))}>
@@ -281,7 +289,7 @@ function EditExercise({
           className="h-12 rounded-xl border border-line-strong bg-ink px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
         <SetChoices choices={choices} value={sets} onChange={setSets} />
-        <span className="text-xs text-muted">As séries que o pessoal já lançou continuam valendo.</span>
+        <span className="text-xs text-muted">As séries já lançadas continuam valendo.</span>
         <div className="grid grid-cols-2 gap-1.5">
           <button type="button" onClick={onCancel} className="h-11 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk">
             Cancelar

@@ -17,6 +17,7 @@ séries de todos os exercícios.
 - **Perfil:** volume total, melhor dia, sequência de treinos e recordes por exercício.
 - **Compartilhar:** gera a imagem do treino ou do ranking em formato quadrado ou de Stories.
 - **Grupos:** entrar por convite, sair, remover membro e passar o admin.
+- **Treino solo:** treinar sozinho, sem grupo nem ranking, montando o treino na hora. Dá pra importar o histórico do Hevy (CSV de treinos), com os nomes dos exercícios em português.
 - **Funciona com sinal ruim:** as séries ficam guardadas no celular e sobem quando a conexão volta.
 - **Sem senha:** login com passkey (Face ID, digital ou PIN do celular).
 

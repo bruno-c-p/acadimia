@@ -117,11 +117,11 @@ const TAB_ICONS = {
 
 type Tab = 'today' | 'ranking' | 'admin' | 'profile'
 
-/** Bottom navigation. The "Montar" tab only exists for the group's admin. */
-function TabBar({ current, isAdmin }: { current: Tab; isAdmin: boolean }) {
+/** Bottom navigation. The "Montar" tab only exists for the group's admin; training solo there is no "Ranking". */
+function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; solo: boolean }) {
   const tabs = [
     { id: 'today' as const, href: '#/', label: 'Hoje' },
-    { id: 'ranking' as const, href: '#/ranking', label: 'Ranking' },
+    ...(solo ? [] : [{ id: 'ranking' as const, href: '#/ranking', label: 'Ranking' }]),
     ...(isAdmin ? [{ id: 'admin' as const, href: '#/montar', label: 'Montar' }] : []),
     { id: 'profile' as const, href: '#/perfil', label: 'Perfil' },
   ]
@@ -146,11 +146,11 @@ function TabBar({ current, isAdmin }: { current: Tab; isAdmin: boolean }) {
 }
 
 /** Screen with the tab bar pinned to the bottom. */
-export function TabScreen({ current, isAdmin, children }: { current: Tab; isAdmin: boolean; children: ReactNode }) {
+export function TabScreen({ current, isAdmin, solo = false, children }: { current: Tab; isAdmin: boolean; solo?: boolean; children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))]">
       <div className="pb-6">{children}</div>
-      <TabBar current={current} isAdmin={isAdmin} />
+      <TabBar current={current} isAdmin={isAdmin} solo={solo} />
     </div>
   )
 }

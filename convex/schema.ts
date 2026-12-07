@@ -10,6 +10,9 @@ export default defineSchema({
     name: v.string(),
     code: v.string(), // 6-char invite code
     adminId: v.id("users"),
+    // A group of one for training alone: nobody can join it, workouts are
+    // live as soon as they have an exercise and there is no ranking.
+    solo: v.optional(v.boolean()),
   }).index("by_code", ["code"]),
 
   members: defineTable({

@@ -25,6 +25,7 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
   const [mode, setMode] = useState<'join' | 'create'>('join')
   const join = useMutation(api.groups.join)
   const create = useMutation(api.groups.create)
+  const createSolo = useMutation(api.groups.createSolo)
   // An invite link carries the code as ?codigo=XXXXXX.
   const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get('codigo') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
   const found = useQuery(api.groups.preview, mode === 'join' && code.length === 6 ? { code } : 'skip')
@@ -45,6 +46,14 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
         selectGroup(groupId)
         navigate('#/convidar')
       }
+    })
+  }
+
+  function startSolo() {
+    void run(async () => {
+      const { groupId } = await createSolo({ nickname: nickname.trim() === '' ? 'Eu' : nickname })
+      selectGroup(groupId)
+      navigate('#/')
     })
   }
 
@@ -150,6 +159,11 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
           {mode === 'join' && (
             <TextButton type="button" onClick={() => { setMode('create'); setError(null) }}>
               Criar um grupo novo (você vira admin)
+            </TextButton>
+          )}
+          {mode === 'join' && (
+            <TextButton type="button" disabled={busy} onClick={startSolo}>
+              Treinar sozinho, sem grupo
             </TextButton>
           )}
           {!extra && (

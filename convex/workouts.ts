@@ -21,10 +21,15 @@ function checkSets(sets: number) {
   if (!Number.isInteger(sets) || sets < 1 || sets > 10) throw new ConvexError("BAD_SETS");
 }
 
-/** The day's workout, created as a draft if needed, and the order the next exercise added to it takes. */
+/**
+ * The day's workout, created as a draft if needed, and the order the next
+ * exercise added to it takes. In a solo group there is nobody to publish
+ * to, so the workout is live from the start.
+ */
 async function draftFor(ctx: MutationCtx, groupId: Id<"groups">, date: string) {
   const workout = await findWorkout(ctx, groupId, date);
-  const workoutId = workout?._id ?? (await ctx.db.insert("workouts", { groupId, date, status: "draft" }));
+  const solo = (await ctx.db.get("groups", groupId))?.solo === true;
+  const workoutId = workout?._id ?? (await ctx.db.insert("workouts", { groupId, date, status: solo ? "published" : "draft" }));
   const existing = await exercisesOf(ctx, workoutId);
   return { workoutId, nextOrder: (existing.at(-1)?.order ?? -1) + 1 };
 }
@@ -68,7 +73,7 @@ export const forDate = query({
     const entryRows = workout === null ? [] : await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
 
     return {
-      group: { name: group.name, code: group.code },
+      group: { name: group.name, code: group.code, solo: group.solo === true },
       isAdmin,
       members,
       workout: workout === null ? null : { workoutId: workout._id, date: workout.date, status: workout.status },
@@ -114,7 +119,9 @@ export const removeExercise = mutation({
     if ((await ctx.db.get("exercises", args.exerciseId)) === null) return null;
     const { workout } = await requireExerciseAdmin(ctx, args.exerciseId);
     // A published workout always has something to do: the last exercise can only be swapped, not removed.
-    if (workout.status === "published") {
+    // Alone, nobody else is looking at it, so the day can be emptied and built again.
+    const solo = (await ctx.db.get("groups", workout.groupId))?.solo === true;
+    if (workout.status === "published" && !solo) {
       const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
       if (siblings.length <= 1) throw new ConvexError("LAST_EXERCISE");
     }
