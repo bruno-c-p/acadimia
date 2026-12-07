@@ -33,7 +33,8 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   const link = `${window.location.origin}/?codigo=${day.group.code}`
   const canShare = typeof navigator.share === 'function'
   // Right after creating the group, this screen is the second step of the setup.
-  const justCreated = day.isAdmin && day.members.length === 1 && day.workout === null
+  const solo = day.group.solo === true
+  const justCreated = !solo && day.isAdmin && day.members.length === 1 && day.workout === null
 
   function toggleMember(userId: string) {
     setError(null)
@@ -67,9 +68,14 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
       )}
       <div className="mt-1 flex flex-col gap-1.5">
         <Eyebrow>{justCreated ? `Passo 2 de 2 · ${day.group.name} criado` : day.group.name}</Eyebrow>
-        <Title>Chame a galera</Title>
-        <p className="m-0 text-[15px] leading-[1.45] text-muted">Mande o código ou o link. Quem usar pede pra entrar, e o admin aceita.</p>
+        <Title>{solo ? 'Seus grupos' : 'Chame a galera'}</Title>
+        <p className="m-0 text-[15px] leading-[1.45] text-muted">
+          {solo ? 'Este é o seu treino solo: só você vê. Pra disputar com amigos, entre num grupo ou crie um.' : 'Mande o código ou o link. Quem usar pede pra entrar, e o admin aceita.'}
+        </p>
       </div>
+
+      {!solo && (
+      <>
 
       <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
         <span className="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
@@ -172,6 +178,8 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
           <li className="flex h-14 items-center rounded-xl border border-dashed border-line-strong px-3.5 text-sm text-muted">Esperando o primeiro amigo entrar…</li>
         )}
       </ul>
+      </>
+      )}
       {error !== null && (
         <div className="mt-2.5">
           <ErrorNote>{error}</ErrorNote>
@@ -219,7 +227,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
       )}
 
       <div className="mt-auto flex flex-col gap-1 pt-6">
-        {day.isAdmin && (
+        {day.isAdmin && !solo && (
           <a href="#/montar" className={`flex h-14 items-center justify-center rounded-2xl font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline ${justCreated ? 'bg-lime' : 'bg-chalk'}`}>
             {justCreated ? 'Montar o primeiro treino' : 'Montar treino'}
           </a>
@@ -231,6 +239,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
         ) : (
           <>
             <LeaveGroup
+              solo={solo}
               name={day.group.name}
               blocked={day.isAdmin && day.members.length > 1}
               alone={day.members.length === 1}
@@ -295,13 +304,13 @@ function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: str
 }
 
 /** "Sair do grupo", with a confirmation. The admin of a group with other people is told to pass the admin first. */
-function LeaveGroup({ name, blocked, alone, busy, onLeave }: { name: string; blocked: boolean; alone: boolean; busy: boolean; onLeave: () => void }) {
+function LeaveGroup({ solo, name, blocked, alone, busy, onLeave }: { solo: boolean; name: string; blocked: boolean; alone: boolean; busy: boolean; onLeave: () => void }) {
   const [asking, setAsking] = useState(false)
 
   if (!asking) {
     return (
       <TextButton type="button" onClick={() => setAsking(true)} className="text-warn">
-        Sair do grupo
+        {solo ? 'Apagar treino solo' : 'Sair do grupo'}
       </TextButton>
     )
   }
@@ -311,7 +320,9 @@ function LeaveGroup({ name, blocked, alone, busy, onLeave }: { name: string; blo
       <p className="m-0 text-sm leading-[1.45]">
         {blocked
           ? 'Você é o admin. Antes de sair, passe o admin pra alguém: toque no nome da pessoa na lista acima.'
-          : alone
+          : solo
+            ? 'Apagar o treino solo com todos os treinos e séries dele? Não dá pra desfazer.'
+            : alone
             ? `Você é a única pessoa em ${name}. Saindo, o grupo é apagado com todos os treinos.`
             : `Sair de ${name}? Você some do ranking. Pra voltar, é só pedir de novo com o código.`}
       </p>

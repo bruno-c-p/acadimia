@@ -23,6 +23,7 @@ const loadAdmin = () => import('./Admin')
 const loadInvite = () => import('./Invite')
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
+const Import = lazyScreen(() => import('./Import'))
 
 /** Everything after joining a group. One live subscription to today's workout feeds every screen. */
 type Props = {
@@ -91,6 +92,13 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
         <Admin groupId={groupId} />
+      </Suspense>
+    )
+  }
+  if (route.name === 'import' && day.group.solo === true) {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Import groupId={groupId} />
       </Suspense>
     )
   }

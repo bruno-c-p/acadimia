@@ -33,6 +33,29 @@ export const create = mutation({
 });
 
 /**
+ * Creates the caller's solo group: a group of one to train alone, with
+ * nobody to join it. Each person has at most one; calling again returns it.
+ */
+export const createSolo = mutation({
+  args: { nickname: v.string() },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const nickname = cleanName(args.nickname, 16);
+    const memberships = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    for (const membership of memberships) {
+      const group = await ctx.db.get("groups", membership.groupId);
+      if (group?.solo === true) return { groupId: group._id };
+    }
+
+    let code = randomCode();
+    while ((await groupByCode(ctx, code)) !== null) code = randomCode();
+    const groupId = await ctx.db.insert("groups", { name: "Treino solo", code, adminId: userId, solo: true });
+    await ctx.db.insert("members", { groupId, userId, nickname });
+    return { groupId };
+  },
+});
+
+/**
  * Asks to join a group by invite code. The admin has to accept before the
  * person becomes a member. Asking again, or asking when already a member,
  * just updates the nickname.
@@ -43,7 +66,8 @@ export const join = mutation({
     const userId = await requireUser(ctx);
     const nickname = cleanName(args.nickname, 16);
     const group = await groupByCode(ctx, args.code);
-    if (group === null) throw new ConvexError("GROUP_NOT_FOUND");
+    // A solo group has a code only because every group does: nobody joins it.
+    if (group === null || group.solo === true) throw new ConvexError("GROUP_NOT_FOUND");
 
     const existing = await getMembership(ctx, group._id, userId);
     if (existing !== null) {
@@ -140,7 +164,7 @@ export const preview = query({
   handler: async (ctx, args) => {
     if ((await getAuthUserId(ctx)) === null) return null;
     const group = await groupByCode(ctx, args.code);
-    if (group === null) return null;
+    if (group === null || group.solo === true) return null;
     const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", group._id)).collect();
     return { name: group.name, members: members.length };
   },
@@ -163,6 +187,7 @@ export const mine = query({
         code: group.code,
         nickname: membership.nickname,
         isAdmin: group.adminId === userId,
+        solo: group.solo === true,
       });
     }
     return groups;

@@ -97,6 +97,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
   // Live board for this exercise: everyone else's saved volume, the person being edited as typed.
   const volumes = sumVolumes(day.entries.filter((entry) => entry.exerciseId === exerciseId && entry.userId !== target.userId))
   volumes.set(target.userId, total)
+  // Training alone there is no scoreboard to show.
+  const solo = day.group.solo === true
   const board = rank(day.members, volumes).filter((member) => member.volume > 0 || member.userId === target.userId)
   const targetIndex = board.findIndex((member) => member.userId === target.userId)
   const above = targetIndex > 0 ? board[targetIndex - 1] : undefined
@@ -161,7 +163,11 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
           <span className="font-display text-2xl font-semibold text-muted uppercase">kg</span>
         </div>
         <span className={`text-sm font-semibold ${above === undefined ? 'text-lime' : 'text-warn'}`}>
-          {!mine
+          {solo
+            ? total > 0
+              ? 'Somando as séries deste exercício'
+              : 'Preencha as séries'
+            : !mine
             ? above !== undefined
               ? `${formatKg(above.volume - total)} kg atrás de ${above.isMe ? 'você' : above.nickname}`
               : total > 0
@@ -221,6 +227,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
         })}
       </div>
 
+      {!solo && (
+      <>
       <div className="mt-[18px] mb-2">
         <SectionLabel>
           {past === undefined ? 'Placar ao vivo' : 'Placar do dia'} · {exercise.name}
@@ -235,6 +243,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
           </li>
         ))}
       </ol>
+      </>
+      )}
 
       <div className="mt-auto flex flex-col gap-2 pt-6">
         {half > 0 ? (
