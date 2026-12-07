@@ -29,8 +29,8 @@ async function setup() {
   const admin = as(adminId);
   const friend = as(friendId);
   const stranger = as(strangerId);
-  const { groupId, code } = await admin.mutation(api.groups.create, { name: "Os Monstros", nickname: "Rafa" });
-  await friend.mutation(api.groups.join, { code: code.toLowerCase(), nickname: "Duda" });
+  const { groupId, code } = await admin.mutation(api.groups.create, { name: "Os Marombas", nickname: "Nina" });
+  await friend.mutation(api.groups.join, { code: code.toLowerCase(), nickname: "Dani" });
   const [request] = await admin.query(api.groups.requests, { groupId });
   await admin.mutation(api.groups.answer, { requestId: request.requestId, accept: true });
   return { t, admin, friend, stranger, groupId, code };
@@ -48,17 +48,17 @@ async function code(promise: Promise<unknown>) {
 
 test("joining twice only changes the nickname", async () => {
   const { friend, groupId, code: invite } = await setup();
-  await friend.mutation(api.groups.join, { code: invite, nickname: "Dudinha" });
+  await friend.mutation(api.groups.join, { code: invite, nickname: "Danizinha" });
   const day = await friend.query(api.workouts.forDate, { groupId, date: DATE });
-  expect(day?.members.map((member) => member.nickname).sort()).toEqual(["Dudinha", "Rafa"]);
-  expect(await friend.query(api.groups.preview, { code: invite })).toEqual({ name: "Os Monstros", members: 2 });
+  expect(day?.members.map((member) => member.nickname).sort()).toEqual(["Danizinha", "Nina"]);
+  expect(await friend.query(api.groups.preview, { code: invite })).toEqual({ name: "Os Marombas", members: 2 });
 });
 
 test("a member can rename themselves in the group", async () => {
   const { friend, stranger, groupId } = await setup();
-  expect(await friend.mutation(api.groups.rename, { groupId, nickname: "  Duda   Silva " })).toEqual({ nickname: "Duda Silva" });
+  expect(await friend.mutation(api.groups.rename, { groupId, nickname: "  Dani   Souza " })).toEqual({ nickname: "Dani Souza" });
   const day = await friend.query(api.workouts.forDate, { groupId, date: DATE });
-  expect(day?.members.map((member) => member.nickname).sort()).toEqual(["Duda Silva", "Rafa"]);
+  expect(day?.members.map((member) => member.nickname).sort()).toEqual(["Dani Souza", "Nina"]);
   expect(await code(friend.mutation(api.groups.rename, { groupId, nickname: "   " }))).toBe("NAME_REQUIRED");
   expect(await code(friend.mutation(api.groups.rename, { groupId, nickname: "x".repeat(17) }))).toBe("NAME_TOO_LONG");
   expect(await code(stranger.mutation(api.groups.rename, { groupId, nickname: "Intruso" }))).toBe("NOT_A_MEMBER");
@@ -66,26 +66,26 @@ test("a member can rename themselves in the group", async () => {
 
 test("the code only asks to join; the admin decides", async () => {
   const { admin, friend, stranger, groupId, code: invite } = await setup();
-  expect(await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" })).toEqual({ groupId, pending: true });
-  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caião" }); // asking again keeps one request
+  expect(await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" })).toEqual({ groupId, pending: true });
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Betão" }); // asking again keeps one request
   expect(await stranger.query(api.workouts.forDate, { groupId, date: DATE })).toBeNull();
-  expect(await stranger.query(api.groups.waiting, {})).toEqual([{ groupId, name: "Os Monstros" }]);
+  expect(await stranger.query(api.groups.waiting, {})).toEqual([{ groupId, name: "Os Marombas" }]);
 
   expect(await friend.query(api.groups.requests, { groupId })).toEqual([]);
   const pending = await admin.query(api.groups.requests, { groupId });
-  expect(pending.map((request) => request.nickname)).toEqual(["Caião"]);
+  expect(pending.map((request) => request.nickname)).toEqual(["Betão"]);
   expect(await code(friend.mutation(api.groups.answer, { requestId: pending[0].requestId, accept: true }))).toBe("NOT_ADMIN");
 
   await admin.mutation(api.groups.answer, { requestId: pending[0].requestId, accept: false });
   expect(await stranger.query(api.groups.waiting, {})).toEqual([]);
   expect(await stranger.query(api.groups.mine, {})).toEqual([]);
 
-  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" });
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" });
   const [again] = await admin.query(api.groups.requests, { groupId });
   await admin.mutation(api.groups.answer, { requestId: again.requestId, accept: true });
   expect((await stranger.query(api.workouts.forDate, { groupId, date: DATE }))?.members).toHaveLength(3);
 
-  await stranger.mutation(api.groups.join, { code: invite, nickname: "Tito" });
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Zeca" });
   await stranger.mutation(api.groups.cancelRequest, { groupId }); // already in: nothing to cancel, nickname changed
   expect(await admin.query(api.groups.requests, { groupId })).toEqual([]);
 });
@@ -177,7 +177,7 @@ test("a member fixes their own sets from a past day; only the admin fixes someon
   expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 0, reps: 10 }] }))).toBe("BAD_KG");
 
   // Only people in the group: someone who just asked to join doesn't count.
-  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" });
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" });
   const strangerId = await t.run(async (ctx) => (await ctx.db.query("joinRequests").first())!.userId);
   expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: strangerId, sets: [{ kg: 50, reps: 10 }] }))).toBe("MEMBER_NOT_FOUND");
 });
@@ -211,8 +211,8 @@ test("the ranking adds up published workouts in the period only", async () => {
 
   const volumes = async (range: { from?: string; to?: string }) =>
     Object.fromEntries((await friend.query(api.ranking.totals, { groupId, ...range }))!.map((row) => [row.nickname, row.volume]));
-  expect(await volumes({ from: "2026-11-30", to: "2026-12-06" })).toEqual({ Rafa: 400, Duda: 500 });
-  expect(await volumes({})).toEqual({ Rafa: 400, Duda: 1000 });
+  expect(await volumes({ from: "2026-11-30", to: "2026-12-06" })).toEqual({ Nina: 400, Dani: 500 });
+  expect(await volumes({})).toEqual({ Nina: 400, Dani: 1000 });
 });
 
 test("removing an exercise removes its sets", async () => {
@@ -304,7 +304,7 @@ test("profile: my days, places and records in the group", async () => {
   await friend.mutation(api.sets.save, { exerciseId: second, sets: [{ kg: 70, reps: 10 }] });
 
   const profile = await friend.query(api.profile.mine, { groupId, today: "2026-12-02" });
-  expect(profile?.nickname).toBe("Duda");
+  expect(profile?.nickname).toBe("Dani");
   expect(profile?.days).toEqual([
     { date: "2026-11-30", volume: 1160, position: 1, people: 2 },
     { date: "2026-12-01", volume: 700, position: 1, people: 1 },
@@ -329,7 +329,7 @@ test("profile: the same exercise typed with or without accents is one record; pe
 
   const profile = await admin.query(api.profile.mine, { groupId, today: "2026-12-02" });
   expect(profile?.records).toEqual([{ name: "elevacao lateral", kg: 12, reps: 10, date: "2026-12-01" }]);
-  // Duda moved more on the 30th but is out of the group: the day's board says 1st of 1, and so does Perfil.
+  // Dani moved more on the 30th but is out of the group: the day's board says 1st of 1, and so does Perfil.
   expect(profile?.days[0]).toEqual({ date: "2026-11-30", volume: 120, position: 1, people: 1 });
 });
 
@@ -344,19 +344,19 @@ test("stored day totals follow every save, edit and removal, and the backfill re
   await friend.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 60, reps: 10 }, { kg: 62.5, reps: 8 }] });
   await friend.mutation(api.sets.save, { exerciseId: remada, sets: [{ kg: 40, reps: 12 }] });
   await admin.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 80, reps: 5 }] });
-  expect(await ranking()).toEqual({ Duda: 600 + 500 + 480, Rafa: 400 });
+  expect(await ranking()).toEqual({ Dani: 600 + 500 + 480, Nina: 400 });
 
   // Editing a set and blanking another.
   await friend.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 70, reps: 10 }, null] });
-  expect(await ranking()).toEqual({ Duda: 700 + 480, Rafa: 400 });
+  expect(await ranking()).toEqual({ Dani: 700 + 480, Nina: 400 });
 
   // Removing an exercise takes its volume out of everyone's total.
   await admin.mutation(api.workouts.removeExercise, { exerciseId: remada });
-  expect(await ranking()).toEqual({ Duda: 700, Rafa: 400 });
+  expect(await ranking()).toEqual({ Dani: 700, Nina: 400 });
 
   // Blanking everything leaves no row at all.
   await admin.mutation(api.sets.save, { exerciseId: supino, sets: [] });
-  expect(await ranking()).toEqual({ Duda: 700, Rafa: 0 });
+  expect(await ranking()).toEqual({ Dani: 700, Nina: 0 });
   expect(await t.run((ctx) => ctx.db.query("dayTotals").collect())).toHaveLength(1);
   expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
 
@@ -373,7 +373,7 @@ test("stored day totals follow every save, edit and removal, and the backfill re
   vi.useRealTimers();
   expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
   expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
-  expect(await ranking()).toEqual({ Duda: 700, Rafa: 0 });
+  expect(await ranking()).toEqual({ Dani: 700, Nina: 0 });
   expect(await friend.query(api.profile.mine, { groupId, today: DATE })).toEqual(before);
 });
 
@@ -394,7 +394,7 @@ test("the backfill walks every page of workouts", async () => {
   vi.useRealTimers();
   expect(await t.run((ctx) => ctx.db.query("dayTotals").collect())).toHaveLength(25);
   const rows = await friend.query(api.ranking.totals, { groupId });
-  expect(rows?.find((row) => row.nickname === "Duda")?.volume).toBe(10 * (25 * 26) / 2);
+  expect(rows?.find((row) => row.nickname === "Dani")?.volume).toBe(10 * (25 * 26) / 2);
   expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
 });
 
@@ -416,7 +416,7 @@ test("a member can leave; the admin must pass the admin first", async () => {
   expect(await friend.mutation(api.groups.leave, { groupId })).toEqual({ deleted: false });
   expect(await friend.query(api.groups.mine, {})).toEqual([]);
   expect(await friend.query(api.workouts.forDate, { groupId, date: DATE })).toBeNull();
-  expect((await admin.query(api.workouts.forDate, { groupId, date: DATE }))?.members.map((m) => m.nickname)).toEqual(["Rafa"]);
+  expect((await admin.query(api.workouts.forDate, { groupId, date: DATE }))?.members.map((m) => m.nickname)).toEqual(["Nina"]);
 });
 
 test("the last one out takes the group with them", async () => {
@@ -447,10 +447,10 @@ test("the admin removes members and passes the admin", async () => {
   expect(await code(friend.mutation(api.groups.transferAdmin, { groupId, userId: friendRow.userId }))).toBe("NOT_ADMIN");
 
   // A stranger is not a member, so neither action reaches them.
-  await stranger.mutation(api.groups.join, { code: invite, nickname: "Caio" });
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" });
   const [request] = await admin.query(api.groups.requests, { groupId });
   await admin.mutation(api.groups.answer, { requestId: request.requestId, accept: true });
-  const caio = (await admin.query(api.workouts.forDate, { groupId, date: DATE }))!.members.find((m) => m.nickname === "Caio")!;
+  const caio = (await admin.query(api.workouts.forDate, { groupId, date: DATE }))!.members.find((m) => m.nickname === "Beto")!;
   await admin.mutation(api.groups.removeMember, { groupId, userId: caio.userId });
   expect(await stranger.query(api.groups.mine, {})).toEqual([]);
   expect(await code(admin.mutation(api.groups.transferAdmin, { groupId, userId: caio.userId }))).toBe("MEMBER_NOT_FOUND");

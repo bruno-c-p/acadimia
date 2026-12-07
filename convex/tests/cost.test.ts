@@ -50,7 +50,7 @@ beforeAll(async () => {
   t = convexTest(schema, modules);
   const users = await t.run(async (ctx) => Promise.all(Array.from({ length: MEMBERS }, () => ctx.db.insert("users", {}))));
   me = t.withIdentity({ subject: users[0] });
-  ({ groupId } = await me.mutation(api.groups.create, { name: "Os Monstros", nickname: "U0" }));
+  ({ groupId } = await me.mutation(api.groups.create, { name: "Os Marombas", nickname: "U0" }));
   await t.run(async (ctx) => {
     for (const [i, userId] of users.entries()) if (i > 0) await ctx.db.insert("members", { groupId, userId, nickname: `U${i}` });
     for (let ago = DAYS - 1; ago >= 0; ago--) {

@@ -5,7 +5,7 @@ const id = <T>(value: string) => value as unknown as T
 
 function day(entries: [user: string, exercise: string, setIndex: number, kg: number, reps: number][]): Day {
   return {
-    group: { name: 'Os Monstros', code: 'MONSTR' },
+    group: { name: 'Os Marombas', code: 'MONSTR' },
     isAdmin: false,
     members: ['eu', 'rafa', 'duda'].map((name) => ({ userId: id(name), nickname: name, isMe: name === 'eu', isAdmin: name === 'rafa' })),
     workout: { workoutId: id('w'), date: '2026-11-30', status: 'published' },
@@ -69,10 +69,10 @@ test('exercises done counts each exercise once per member', () => {
 })
 
 test('name lists read naturally', () => {
-  expect(nameList(['Caio'])).toBe('Caio')
-  expect(nameList(['Caio', 'Tito'])).toBe('Caio e Tito')
-  expect(nameList(['Caio', 'Tito', 'Lia'])).toBe('Caio, Tito e Lia')
-  expect(nameList(['Caio', 'Tito', 'Lia', 'Bia'])).toBe('Caio, Tito e mais 2')
+  expect(nameList(['Beto'])).toBe('Beto')
+  expect(nameList(['Beto', 'Zeca'])).toBe('Beto e Zeca')
+  expect(nameList(['Beto', 'Zeca', 'Lia'])).toBe('Beto, Zeca e Lia')
+  expect(nameList(['Beto', 'Zeca', 'Lia', 'Bia'])).toBe('Beto, Zeca e mais 2')
 })
 
 test('a set left undone on the phone is not counted and keeps the others in place', () => {

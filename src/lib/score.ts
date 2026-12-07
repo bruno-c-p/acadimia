@@ -107,7 +107,7 @@ export function exercisesDone(day: Day): Map<string, number> {
   return done
 }
 
-/** "Caio", "Caio e Tito", "Caio, Tito e mais 2". */
+/** "Beto", "Beto e Zeca", "Beto, Zeca e mais 2". */
 /** The one weight and reps every set shares, or undefined when they differ or there are none. */
 export function sameSet<T extends { kg: number; reps: number }>(sets: T[]): T | undefined {
   const [first] = sets
