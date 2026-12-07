@@ -38,3 +38,7 @@ npm run check    # lint, tipos e testes (o mesmo que o CI roda)
   no dia, aparece "Carregando" até o sinal voltar.
 - Dá pra estar em vários grupos (troca na tela de convite), mas o ranking é por grupo: não há placar somando grupos.
 - O "dia" do treino é a data do celular de cada um.
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).

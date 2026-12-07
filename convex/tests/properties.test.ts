@@ -38,8 +38,8 @@ async function setup() {
   const [adminId, friendId] = await t.run(async (ctx) => [await ctx.db.insert("users", {}), await ctx.db.insert("users", {})]);
   const users = { admin: t.withIdentity({ subject: adminId }), friend: t.withIdentity({ subject: friendId }) };
   const ids = { admin: adminId, friend: friendId };
-  const { groupId, code } = await users.admin.mutation(api.groups.create, { name: "Os Monstros", nickname: "Rafa" });
-  await users.friend.mutation(api.groups.join, { code, nickname: "Duda" });
+  const { groupId, code } = await users.admin.mutation(api.groups.create, { name: "Os Marombas", nickname: "Nina" });
+  await users.friend.mutation(api.groups.join, { code, nickname: "Dani" });
   const [request] = await users.admin.query(api.groups.requests, { groupId });
   await users.admin.mutation(api.groups.answer, { requestId: request.requestId, accept: true });
   const exercises: Id<"exercises">[] = [];
