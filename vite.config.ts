@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -28,6 +29,15 @@ function versionFile(): Plugin {
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      // The app at /, and the public landing page at /sobre/.
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        sobre: fileURLToPath(new URL('./sobre/index.html', import.meta.url)),
+      },
+    },
+  },
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
@@ -61,9 +71,11 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The landing page is for visitors, not part of the installed app.
+        globIgnores: ['sobre/**', 'assets/sobre-*'],
         navigateFallback: '/index.html',
         // Never answer the version check from the service worker.
-        navigateFallbackDenylist: [/^\/version\.json/],
+        navigateFallbackDenylist: [/^\/version\.json/, /^\/sobre/],
       },
     }),
   ],
