@@ -1,8 +1,39 @@
 # Acadimia
 
+[![check](https://github.com/bruno-c-p/acadimia/actions/workflows/check.yml/badge.svg)](https://github.com/bruno-c-p/acadimia/actions/workflows/check.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+
 PWA de disputa de treino entre amigos. O admin monta o treino do dia, todo
 mundo executa, e o ranking é por volume: carga × repetições, somando todas as
 séries de todos os exercícios.
+
+**App:** https://acadimia.brunocardozo.com.br
+
+## O que dá pra fazer
+
+- **Treino do dia:** o admin do grupo monta os exercícios e o número de séries; dá pra reordenar, editar sem perder o que já foi lançado e copiar o treino de outro dia.
+- **Registrar séries rápido:** a carga já vem com o peso da última vez, e salvar leva direto pro próximo exercício que falta. Também dá pra corrigir séries de dias passados.
+- **Ranking por volume:** hoje, semana e geral, com pódio e barras proporcionais ao volume de cada um.
+- **Perfil:** volume total, melhor dia, sequência de treinos e recordes por exercício.
+- **Compartilhar:** gera a imagem do treino ou do ranking em formato quadrado ou de Stories.
+- **Grupos:** entrar por convite, sair, remover membro e passar o admin.
+- **Funciona com sinal ruim:** as séries ficam guardadas no celular e sobem quando a conexão volta.
+- **Sem senha:** login com passkey (Face ID, digital ou PIN do celular).
+
+## Tecnologias
+
+- [React 19](https://react.dev), [Vite](https://vite.dev) e [Tailwind CSS 4](https://tailwindcss.com), instalável como PWA ([vite-plugin-pwa](https://vite-pwa-org.netlify.app))
+- [Convex](https://convex.dev) como backend e banco, com [Convex Auth](https://labs.convex.dev/auth) e passkeys
+- [Vitest](https://vitest.dev), [convex-test](https://www.npmjs.com/package/convex-test) e [fast-check](https://fast-check.dev) para testes, incluindo testes de propriedade
+- [oxlint](https://oxc.rs) e TypeScript no CI
+
+## Estrutura
+
+```
+src/screens/   telas do app (Hoje, Ranking, Perfil, Montar, convite, login)
+src/lib/       regras do cliente: placar, fila offline, imagem de compartilhar
+convex/        backend: schema, consultas, mutações e testes
+```
 
 ## Rodar localmente
 
@@ -41,4 +72,4 @@ npm run check    # lint, tipos e testes (o mesmo que o CI roda)
 
 ## Licença
 
-MIT. Veja [LICENSE](LICENSE).
+[MIT](LICENSE)
