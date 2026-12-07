@@ -8,6 +8,32 @@
     <meta name="theme-color" content="#0F100D" />
     <meta name="description" content="Disputa de treino entre amigos: quem move mais peso sobe no ranking." />
     <title>Acadimia</title>
+    <script>
+      // Visitors who aren't signed in see the landing page at /sobre/. Stay in the app
+      // when there's a session (or one was ever saved on this device), in the installed
+      // app, on invite links (?codigo=), on deep links (#/...), and after "Entrar" on
+      // the landing page (?entrar, remembered for this tab so a reload keeps the sign-in).
+      ;(function () {
+        try {
+          var url = new URL(location.href)
+          if (url.searchParams.has('entrar')) {
+            sessionStorage.setItem('acadimia.entrar', '1')
+            url.searchParams.delete('entrar')
+            history.replaceState(null, '', url.pathname + url.search + url.hash)
+          }
+          if (url.pathname !== '/' || location.hash.length > 1 || url.searchParams.has('codigo')) return
+          if (sessionStorage.getItem('acadimia.entrar')) return
+          if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i) || ''
+            if (key.indexOf('__convexAuthRefreshToken') === 0 || key.indexOf('acadimia.') === 0) return
+          }
+          location.replace('/sobre/')
+        } catch (e) {
+          // Storage blocked: open the app, which can still sign in.
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
