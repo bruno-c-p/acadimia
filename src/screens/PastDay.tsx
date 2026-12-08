@@ -2,9 +2,11 @@ import { formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
 import { cleanVolume } from '../../convex/volume'
 import { sameSet, setsOf, sumVolumes, type Day } from '../lib/score'
+import RepeatWorkout from './RepeatWorkout'
+import type { Id } from '../../convex/_generated/dataModel'
 import { BackLink, Eyebrow, Icon, Notice, Screen, SectionLabel, Title } from '../lib/ui'
 
-export default function PastDay({ day, date, today, userId }: { day: Day; date: string; today: string; userId?: string }) {
+export default function PastDay({ day, date, today, userId, groupId }: { day: Day; date: string; today: string; userId?: string; groupId: Id<'groups'> }) {
   const me = day.members.find((member) => member.isMe)
   const targetId = day.isAdmin && userId !== undefined ? userId : me?.userId
   const target = day.members.find((member) => member.userId === targetId)
@@ -96,6 +98,8 @@ export default function PastDay({ day, date, today, userId }: { day: Day; date: 
           </p>
         </>
       )}
+
+      {day.isAdmin && day.exercises.length > 0 && <RepeatWorkout key={date} groupId={groupId} fromDate={date} />}
     </Screen>
   )
 }

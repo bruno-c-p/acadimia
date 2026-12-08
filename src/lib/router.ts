@@ -4,7 +4,7 @@ export type Route =
   | { name: 'today' }
   | { name: 'log'; exerciseId: string }
   | { name: 'ranking' }
-  | { name: 'admin' }
+  | { name: 'admin'; date?: string }
   | { name: 'invite' }
   | { name: 'groups' }
   | { name: 'profile' }
@@ -23,7 +23,7 @@ function parse(hash: string): Route {
   }
   if (first === 'registrar' && second) return { name: 'log', exerciseId: second }
   if (first === 'ranking') return { name: 'ranking' }
-  if (first === 'montar') return { name: 'admin' }
+  if (first === 'montar') return { name: 'admin', date: second && DATE.test(second) ? second : undefined }
   if (first === 'convidar') return { name: 'invite' }
   if (first === 'grupos') return { name: 'groups' }
   if (first === 'perfil') return { name: 'profile' }
@@ -49,7 +49,7 @@ export function useRoute(): Route {
   return parse(hash)
 }
 
-export function navigate(path: '#/' | '#/ranking' | '#/montar' | '#/convidar' | '#/grupos' | '#/perfil' | '#/importar' | `#/registrar/${string}` | `#/dia/${string}`) {
+export function navigate(path: '#/' | '#/ranking' | '#/montar' | `#/montar/${string}` | '#/convidar' | '#/grupos' | '#/perfil' | '#/importar' | `#/registrar/${string}` | `#/dia/${string}`) {
   window.location.hash = path
 }
 
