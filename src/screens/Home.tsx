@@ -81,7 +81,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const waitingCount = day.exercises.filter((exercise) => pending[exercise.exerciseId] !== undefined).length
 
   if (route.name === 'day' || route.name === 'fix') {
-    return route.date === date ? <DayRoute route={route} day={day} today={date} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} />
+    return route.date === date ? <DayRoute route={route} day={day} today={date} groupId={groupId} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} />
   }
   if (route.name === 'log') {
     return (
@@ -116,7 +116,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'admin' && day.isAdmin) {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Admin groupId={groupId} />
+        <Admin key={route.date ?? ''} groupId={groupId} initialDate={route.date} />
       </Suspense>
     )
   }
@@ -159,7 +159,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
 type DayRouteName = Extract<Route, { name: 'day' | 'fix' }>
 
-function DayRoute(props: { route: DayRouteName; day: Day; today: string }) {
+function DayRoute(props: { route: DayRouteName; day: Day; today: string; groupId: Id<'groups'> }) {
   return (
     <Suspense fallback={<ScreenSkeleton route={props.route} />}>
       <DayScreen {...props} />
@@ -167,8 +167,8 @@ function DayRoute(props: { route: DayRouteName; day: Day; today: string }) {
   )
 }
 
-function DayScreen({ route, day, today }: { route: DayRouteName; day: Day; today: string }) {
-  if (route.name === 'day') return <PastDay day={day} date={route.date} today={today} userId={route.userId} />
+function DayScreen({ route, day, today, groupId }: { route: DayRouteName; day: Day; today: string; groupId: Id<'groups'> }) {
+  if (route.name === 'day') return <PastDay day={day} date={route.date} today={today} userId={route.userId} groupId={groupId} />
   const userId = day.isAdmin ? route.userId : undefined
   return (
     <Log
@@ -200,5 +200,5 @@ function OtherDay({ route, groupId, today, connected }: { route: DayRouteName; g
       </Screen>
     )
   }
-  return <DayRoute route={route} day={withPending(fresh, pending)} today={today} />
+  return <DayRoute route={route} day={withPending(fresh, pending)} today={today} groupId={groupId} />
 }

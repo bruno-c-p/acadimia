@@ -11,9 +11,9 @@ import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from
 
 const SET_CHOICES = [2, 3, 4, 5]
 
-export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
+export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>; initialDate?: string }) {
   const days = upcomingDays(5)
-  const [date, setDate] = useState(days[0].key)
+  const [date, setDate] = useState(initialDate !== undefined && days.some((item) => item.key === initialDate) ? initialDate : days[0].key)
   const day = useQuery(api.workouts.forDate, { groupId, date })
   const planned = useQuery(api.workouts.planned, { groupId, from: days[0].key, to: days[days.length - 1].key })
   const withWorkout = new Set(planned?.map((workout) => workout.date))
