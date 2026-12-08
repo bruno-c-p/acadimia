@@ -16,6 +16,7 @@ séries de todos os exercícios.
 - **Ranking por volume:** hoje, semana e geral, com pódio e barras proporcionais ao volume de cada um.
 - **Perfil:** volume total, melhor dia, sequência de treinos e recordes por exercício.
 - **Compartilhar:** gera a imagem do treino ou do ranking em formato quadrado ou de Stories.
+- **Retrospectiva:** no Perfil, um card do mês ou do ano com volume total, exercício favorito, maior carga, recordes batidos e quem mais treinou no grupo (no solo, o melhor dia).
 - **Grupos:** entrar por convite, sair, remover membro e passar o admin.
 - **Treino solo:** treinar sozinho, sem grupo nem ranking, montando o treino na hora. Dá pra importar o histórico do Hevy (CSV de treinos), com os nomes dos exercícios em português.
 - **Funciona com sinal ruim:** as séries ficam guardadas no celular e sobem quando a conexão volta.

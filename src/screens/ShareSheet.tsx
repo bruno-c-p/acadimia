@@ -1,12 +1,13 @@
 import { useQuery } from 'convex/react'
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { weekRange } from '../lib/date'
 import { rank } from '../lib/score'
 import type { Day } from '../lib/score'
-import { renderShareImage, shareImage, SHARE_SIZES, rankingCard, summarize, type RankingCard, type ShareFormat, type ShareKind } from '../lib/shareCard'
-import { ErrorNote, PrimaryButton, TextButton } from '../lib/ui'
+import { canShareFiles, renderShareImage, shareImage, rankingCard, SHARE_FORMATS as FORMATS, summarize, type RankingCard, type ShareFormat, type ShareKind } from '../lib/shareCard'
+import { ErrorNote } from '../lib/ui'
+import { BottomSheet, CardPreview, Choices, SheetActions } from './BottomSheet'
 
 type Rendered = { blob: Blob; url: string }
 type Key = `${ShareKind}-${ShareFormat}`
@@ -18,20 +19,6 @@ const KINDS: { value: ShareKind; label: string }[] = [
   { value: 'all', label: 'Ranking geral' },
 ]
 const FILE_NAMES: Record<ShareKind, string> = { workout: 'treino', today: 'ranking-dia', week: 'ranking-semana', all: 'ranking-geral' }
-
-const FORMATS: { value: ShareFormat; label: string }[] = [
-  { value: 'square', label: 'Quadrado 1:1' },
-  { value: 'story', label: 'Stories 9:16' },
-]
-
-function canShareFiles(): boolean {
-  if (typeof navigator.canShare !== 'function') return false
-  try {
-    return navigator.canShare({ files: [new File([''], 'treino.png', { type: 'image/png' })] })
-  } catch {
-    return false
-  }
-}
 
 export default function ShareSheet({
   day,
@@ -48,7 +35,6 @@ export default function ShareSheet({
   initialKind?: ShareKind
   onClose: () => void
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const [summary] = useState(() => summarize(day, fileDate))
   const kinds = KINDS.filter((option) => hasWorkout || (option.value !== 'workout' && option.value !== 'today'))
   const [kind, setKind] = useState<ShareKind>(kinds.some((option) => option.value === initialKind) ? initialKind! : kinds[0].value)
@@ -74,10 +60,6 @@ export default function ShareSheet({
   const [failed, setFailed] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [sharable] = useState(canShareFiles)
-
-  useEffect(() => {
-    dialogRef.current?.showModal()
-  }, [])
 
   const started = useRef(new Set<string>())
   const made = useRef<Rendered[]>([])
@@ -110,48 +92,6 @@ export default function ShareSheet({
   }, [])
 
   const current = images[`${kind}-${format}`]
-  const { width, height } = SHARE_SIZES[format]
-
-  const drag = useRef<{ id: number; startY: number; startTime: number; dy: number; active: boolean } | null>(null)
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return
-    drag.current = { id: event.pointerId, startY: event.clientY, startTime: event.timeStamp, dy: 0, active: false }
-  }
-  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const state = drag.current
-    const dialog = dialogRef.current
-    if (state === null || dialog === null || event.pointerId !== state.id) return
-    state.dy = Math.max(0, event.clientY - state.startY)
-    if (!state.active) {
-      if (event.clientY - state.startY < -8) drag.current = null
-      if (state.dy <= 8) return
-      state.active = true
-      event.currentTarget.setPointerCapture(event.pointerId)
-      dialog.style.transition = 'none'
-    }
-    dialog.style.transform = `translateY(${state.dy}px)`
-  }
-  function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
-    const state = drag.current
-    const dialog = dialogRef.current
-    if (state === null || dialog === null || event.pointerId !== state.id) return
-    drag.current = null
-    if (!state.active) return
-    const speed = state.dy / Math.max(1, event.timeStamp - state.startTime)
-    const dismiss = event.type === 'pointerup' && (state.dy > event.currentTarget.offsetHeight / 4 || (speed > 0.5 && state.dy > 24))
-    dialog.style.transition = ''
-    if (!dismiss) {
-      dialog.style.transform = ''
-      return
-    }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      dialog.close()
-      return
-    }
-    dialog.style.transform = 'translateY(100%)'
-    dialog.addEventListener('transitionend', () => dialog.close(), { once: true })
-    setTimeout(() => dialog.open && dialog.close(), 400)
-  }
 
   async function share() {
     if (current === undefined) return
@@ -161,85 +101,22 @@ export default function ShareSheet({
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="share-title"
-      onClose={onClose}
-      onClick={(event) => event.target === dialogRef.current && dialogRef.current?.close()}
-      className="share-sheet m-0 mt-auto w-full max-w-none border-0 bg-transparent p-0 text-chalk"
-    >
-      <div
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        className="mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
-        <h2 id="share-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
-          Compartilhar
-        </h2>
-
-        <div role="group" aria-label="O que compartilhar" className="grid grid-cols-2 gap-1 rounded-2xl bg-ink p-1">
-          {kinds.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={option.value === kind}
-              onClick={() => setKind(option.value)}
-              className={`h-11 rounded-xl text-sm font-semibold transition-colors duration-150 ${option.value === kind ? 'bg-chalk text-ink' : 'text-muted'}`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-
-        <div role="group" aria-label="Formato da imagem" className="grid grid-cols-2 gap-1 rounded-2xl bg-ink p-1">
-          {FORMATS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={option.value === format}
-              onClick={() => setFormat(option.value)}
-              className={`h-11 rounded-xl text-sm font-semibold transition-colors duration-150 ${option.value === format ? 'bg-surface-2 text-chalk' : 'text-muted'}`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative min-h-0 shrink grow-0 basis-[46dvh]">
-          <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
-            <div
-              className="relative overflow-hidden rounded-2xl border border-line bg-ink"
-              style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, ${(width / height) * 100}cqh)` }}
-            >
-              {current !== undefined ? (
-                <img src={current.url} alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`} draggable={false} className="block h-full w-full select-none" />
-              ) : (
-                !failed && (
-                  <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
-                    <span className="sr-only">Gerando imagem…</span>
-                  </span>
-                )
-              )}
-            </div>
-          </div>
-        </div>
-
-        {failed && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
-        {note !== null && (
-          <span role="status" className="text-center text-[13px] font-semibold text-lime">
-            {note}
-          </span>
-        )}
-
-        <PrimaryButton type="button" disabled={current === undefined} onClick={() => void share()}>
-          {sharable ? 'Compartilhar' : 'Baixar imagem'}
-        </PrimaryButton>
-        <TextButton type="button" className="h-10" onClick={() => dialogRef.current?.close()}>
-          Fechar
-        </TextButton>
-      </div>
-    </dialog>
+    <BottomSheet title="Compartilhar" onClose={onClose}>
+      <Choices label="O que compartilhar" options={kinds} value={kind} onChange={setKind} />
+      <Choices label="Formato da imagem" options={FORMATS} value={format} onChange={setFormat} tone="surface" />
+      <CardPreview
+        format={format}
+        url={current?.url}
+        failed={failed}
+        alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`}
+      />
+      {failed && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
+      {note !== null && (
+        <span role="status" className="text-center text-[13px] font-semibold text-lime">
+          {note}
+        </span>
+      )}
+      <SheetActions ready={current !== undefined} sharable={sharable} onShare={() => void share()} />
+    </BottomSheet>
   )
 }

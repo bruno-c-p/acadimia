@@ -17,6 +17,7 @@ import type * as lib from "../lib.js";
 import type * as maintenance from "../maintenance.js";
 import type * as profile from "../profile.js";
 import type * as ranking from "../ranking.js";
+import type * as recap from "../recap.js";
 import type * as sets from "../sets.js";
 import type * as totals from "../totals.js";
 import type * as users from "../users.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   maintenance: typeof maintenance;
   profile: typeof profile;
   ranking: typeof ranking;
+  recap: typeof recap;
   sets: typeof sets;
   totals: typeof totals;
   users: typeof users;

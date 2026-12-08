@@ -10,16 +10,16 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
   story: { width: 1080, height: 1920 },
 }
 
-const INK = '#0f100d'
-const SURFACE = '#1a1c17'
-const SURFACE_2 = '#24271f'
-const LINE_STRONG = '#4a4f40'
-const CHALK = '#f3f1e7'
-const MUTED = '#a3a698'
-const LIME = '#c6f135'
+export const INK = '#0f100d'
+export const SURFACE = '#1a1c17'
+export const SURFACE_2 = '#24271f'
+export const LINE_STRONG = '#4a4f40'
+export const CHALK = '#f3f1e7'
+export const MUTED = '#a3a698'
+export const LIME = '#c6f135'
 const WARN = '#ff9a62'
-const DISPLAY = "'Barlow Condensed', 'Inter', sans-serif"
-const SANS = "'Inter', system-ui, sans-serif"
+export const DISPLAY = "'Barlow Condensed', 'Inter', sans-serif"
+export const SANS = "'Inter', system-ui, sans-serif"
 
 type ExerciseLine = { name: string; detail: string; volume: number; position: number | null; done: boolean }
 type RankLine = { nickname: string; isMe: boolean; volume: number; position: number | null; detail: string }
@@ -118,7 +118,11 @@ export function rankingCard(
   }
 }
 
-function font(weight: number, size: number, family: string): string {
+function headerMeta(summary: ShareSummary): string {
+  return `${summary.dateLabel} · ${summary.groupName}`
+}
+
+export function font(weight: number, size: number, family: string): string {
   return `${weight} ${size}px ${family}`
 }
 
@@ -135,14 +139,14 @@ export function visibleRows<T extends { isMe: boolean }>(rows: T[], room: number
   return [...rows.slice(0, slots - 1), rows[myIndex]]
 }
 
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text
   let cut = text
   while (cut.length > 1 && ctx.measureText(`${cut}…`).width > max) cut = cut.slice(0, -1)
   return `${cut.trimEnd()}…`
 }
 
-function tracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign = 'left') {
+export function tracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number, align: CanvasTextAlign = 'left') {
   ctx.letterSpacing = `${spacing}px`
   ctx.textAlign = align
   ctx.fillText(text, x, y)
@@ -150,17 +154,17 @@ function tracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   ctx.textAlign = 'left'
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.roundRect(x, y, w, h, r)
 }
 
-const LAYOUT = {
+export const LAYOUT = {
   square: { pad: 72, top: 76, title: 104, hero: 216, heroNumber: 184, heroVolume: 64, rowH: 92, rowGap: 12, rowsTop: 22, footer: 1080 - 64 },
   story: { pad: 80, top: 250, title: 150, hero: 340, heroNumber: 290, heroVolume: 88, rowH: 118, rowGap: 16, rowsTop: 40, footer: 1920 - 250 },
 }
 
-function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat, title: string): number {
+export function drawHeader(ctx: CanvasRenderingContext2D, meta: string, format: ShareFormat, title: string): number {
   const { width, height } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const big = format === 'story'
@@ -177,9 +181,8 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   tracked(ctx, 'ACADIMIA', L.pad, y + eyebrow, 3)
   ctx.font = font(600, eyebrow, SANS)
   ctx.fillStyle = MUTED
-  const meta = `${summary.dateLabel} · ${summary.groupName}`.toUpperCase()
   ctx.letterSpacing = '2px'
-  const metaText = fit(ctx, meta, inner - 260)
+  const metaText = fit(ctx, meta.toUpperCase(), inner - 260)
   ctx.letterSpacing = '0px'
   tracked(ctx, metaText, width - L.pad, y + eyebrow, 2, 'right')
 
@@ -192,7 +195,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   return y
 }
 
-function drawLabel(ctx: CanvasRenderingContext2D, text: string, y: number, format: ShareFormat): number {
+export function drawLabel(ctx: CanvasRenderingContext2D, text: string, y: number, format: ShareFormat): number {
   const big = format === 'story'
   const label = big ? 28 : 23
   ctx.font = font(600, label, SANS)
@@ -201,12 +204,12 @@ function drawLabel(ctx: CanvasRenderingContext2D, text: string, y: number, forma
   return y + label + (big ? 24 : 16)
 }
 
-function rowsBottom(format: ShareFormat): number {
+export function rowsBottom(format: ShareFormat): number {
   const big = format === 'story'
   return LAYOUT[format].footer - (big ? 30 : 24) - (big ? 40 : 28)
 }
 
-function drawFooter(ctx: CanvasRenderingContext2D, note: string, format: ShareFormat) {
+export function drawFooter(ctx: CanvasRenderingContext2D, note: string, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
   const footerSize = format === 'story' ? 30 : 24
@@ -226,7 +229,7 @@ function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, for
   const L = LAYOUT[format]
   const big = format === 'story'
   const inner = width - L.pad * 2
-  let y = drawHeader(ctx, summary, format, 'TREINO DO DIA')
+  let y = drawHeader(ctx, headerMeta(summary), format, 'TREINO DO DIA')
 
   y += big ? 48 : 32
   roundRect(ctx, L.pad, y, inner, L.hero, big ? 40 : 32)
@@ -283,7 +286,7 @@ function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, c
   const L = LAYOUT[format]
   const big = format === 'story'
   const inner = width - L.pad * 2
-  let y = drawHeader(ctx, summary, format, card.title)
+  let y = drawHeader(ctx, headerMeta(summary), format, card.title)
 
   y = drawLabel(ctx, card.label, y + (big ? 56 : 36), format)
   const rowH = big ? 120 : 84
@@ -307,7 +310,7 @@ function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, c
   drawFooter(ctx, card.note, format)
 }
 
-function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
+export function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
   const trained = member.position !== null
   const fg = member.isMe ? INK : CHALK
   const sub = member.isMe ? INK : MUTED
@@ -397,7 +400,11 @@ function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: numbe
   ctx.fillText(fit(ctx, exercise.detail, textW), textX, y + h / 2 + (big ? 34 : 28))
 }
 
-export async function renderShareImage(summary: ShareSummary, format: ShareFormat, ranking?: RankingCard): Promise<Blob> {
+export function renderShareImage(summary: ShareSummary, format: ShareFormat, ranking?: RankingCard): Promise<Blob> {
+  return renderCard(format, (ctx) => (ranking !== undefined ? drawRankingCard(ctx, summary, ranking, format) : drawShareCard(ctx, summary, format)))
+}
+
+export async function renderCard(format: ShareFormat, draw: (ctx: CanvasRenderingContext2D) => void): Promise<Blob> {
   await Promise.all([
     document.fonts.load(font(700, 40, DISPLAY)),
     document.fonts.load(font(400, 20, SANS)),
@@ -410,11 +417,24 @@ export async function renderShareImage(summary: ShareSummary, format: ShareForma
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (ctx === null) throw new Error('CANVAS_UNAVAILABLE')
-  if (ranking !== undefined) drawRankingCard(ctx, summary, ranking, format)
-  else drawShareCard(ctx, summary, format)
+  draw(ctx)
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob === null ? reject(new Error('CANVAS_EXPORT_FAILED')) : resolve(blob)), 'image/png')
   })
+}
+
+export const SHARE_FORMATS: { value: ShareFormat; label: string }[] = [
+  { value: 'square', label: 'Quadrado 1:1' },
+  { value: 'story', label: 'Stories 9:16' },
+]
+
+export function canShareFiles(): boolean {
+  if (typeof navigator.canShare !== 'function') return false
+  try {
+    return navigator.canShare({ files: [new File([''], 'treino.png', { type: 'image/png' })] })
+  } catch {
+    return false
+  }
 }
 
 type ShareResult = 'shared' | 'downloaded' | 'cancelled'

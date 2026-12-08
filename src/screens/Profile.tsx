@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Suspense, useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
@@ -7,10 +7,14 @@ import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { exerciseHref } from '../lib/history'
+import { lazyScreen } from '../lib/lazy'
 import { profileStats } from '../lib/profile'
+import { recapPeriods } from '../lib/recap'
 import { initials, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
 import { ErrorNote, Field, Heading, Icon, Notice, PrimaryButton, SectionLabel, TabScreen, TextButton } from '../lib/ui'
+
+const RecapSheet = lazyScreen(() => import('./RecapSheet'))
 
 type Props = {
   day: Day
@@ -26,6 +30,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
   const nickname = profile?.nickname ?? me?.nickname ?? ''
   const [editing, setEditing] = useState(false)
   const solo = day.group.solo === true
+  const [recap, setRecap] = useState(false)
 
   return (
     <TabScreen current="profile" isAdmin={day.isAdmin} solo={solo}>
@@ -57,6 +62,13 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
         </div>
       )}
 
+      {profile != null && profile.days.some((item) => item.volume > 0) && <RecapButton onClick={() => setRecap(true)} />}
+      {recap && (
+        <Suspense fallback={null}>
+          <RecapSheet groupId={groupId} onClose={() => setRecap(false)} />
+        </Suspense>
+      )}
+
       {profile === undefined ? (
         <ProfileNumbersSkeleton />
       ) : profile === null ? null : (
@@ -83,6 +95,24 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
         </TextButton>
       </div>
     </TabScreen>
+  )
+}
+
+function RecapButton({ onClick }: { onClick: () => void }) {
+  const [label] = useState(() => {
+    const { periods, initial } = recapPeriods()
+    const period = periods.find((item) => item.id === initial) ?? periods[0]
+    return period.kind === 'year' ? period.label : period.label.toLowerCase()
+  })
+  return (
+    <button type="button" onClick={onClick} className="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Retrospectiva</span>
+        <span className="font-display text-[26px] leading-none font-bold">Seu {label} num card</span>
+        <span className="text-[13px] leading-[1.35] text-muted">Volume, exercício favorito, maior carga e recordes, pronto pros Stories.</span>
+      </span>
+      <Icon d="M9 5l7 7-7 7" size={18} className="shrink-0 text-muted" />
+    </button>
   )
 }
 
