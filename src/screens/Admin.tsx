@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
+import { suggestNames } from '../lib/exerciseNames'
 import { useAction } from '../lib/errors'
 import { TextBone } from '../lib/skeleton'
 import { AdminListSkeleton } from './Skeletons'
@@ -25,6 +26,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const [copying, setCopying] = useState(false)
   const recent = useQuery(api.workouts.recent, copying ? { groupId, before: date } : 'skip')
   const publish = useMutation(api.workouts.publish)
+  const usedNames = useQuery(api.workouts.exerciseNames, { groupId }) ?? []
   const [name, setName] = useState('')
   const [sets, setSets] = useState(3)
   const { busy, error, setError, run } = useAction()
@@ -86,6 +88,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
                 key={exercise.exerciseId}
                 name={exercise.name}
                 sets={exercise.sets}
+                usedNames={usedNames}
                 busy={busy}
                 onCancel={() => setEditing(null)}
                 onSave={(newName, newSets) =>
@@ -195,6 +198,7 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
           autoComplete="off"
           className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
+        <NameSuggestions typed={name} usedNames={usedNames} onPick={setName} />
         <SetChoices choices={SET_CHOICES} value={sets} onChange={setSets} />
         <button type="submit" disabled={busy || name.trim() === ''} className="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
           Adicionar ao treino
@@ -229,6 +233,28 @@ function IconButton({ label, path, disabled, onClick }: { label: string; path: s
   )
 }
 
+function NameSuggestions({ typed, usedNames, onPick }: { typed: string; usedNames: string[]; onPick: (name: string) => void }) {
+  const suggestions = suggestNames(typed, usedNames)
+  if (suggestions.length === 0) return null
+  return (
+    <div role="group" aria-label="Nomes que você já usou" className="flex flex-col gap-1.5">
+      <span className="text-xs text-muted">Já usou um destes? Escolha pra juntar o histórico.</span>
+      <div className="flex flex-wrap gap-1.5">
+        {suggestions.map((suggestion) => (
+          <button
+            key={suggestion}
+            type="button"
+            onClick={() => onPick(suggestion)}
+            className="h-10 max-w-full truncate rounded-full border border-line-strong bg-surface-2 px-3.5 text-sm font-semibold text-chalk"
+          >
+            {suggestion}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function SetChoices({ choices, value, onChange }: { choices: number[]; value: number; onChange: (sets: number) => void }) {
   return (
     <div role="group" aria-label="Número de séries" className="grid auto-cols-fr grid-flow-col gap-1.5">
@@ -250,12 +276,14 @@ function SetChoices({ choices, value, onChange }: { choices: number[]; value: nu
 function EditExercise({
   name: initialName,
   sets: initialSets,
+  usedNames,
   busy,
   onCancel,
   onSave,
 }: {
   name: string
   sets: number
+  usedNames: string[]
   busy: boolean
   onCancel: () => void
   onSave: (name: string, sets: number) => void
@@ -285,6 +313,7 @@ function EditExercise({
           autoFocus
           className="h-12 rounded-xl border border-line-strong bg-ink px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
+        <NameSuggestions typed={name === initialName ? '' : name} usedNames={usedNames} onPick={setName} />
         <SetChoices choices={choices} value={sets} onChange={setSets} />
         <span className="text-xs text-muted">As séries já lançadas continuam valendo.</span>
         <div className="grid grid-cols-2 gap-1.5">

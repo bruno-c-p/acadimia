@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { cleanName, exercisesOf, getMembership, isDateKey, isGroupAdmin, requireAdmin } from "./lib";
+import { exerciseKey } from "./sets";
 import { refreshWorkoutTotals } from "./totals";
 
 function checkDate(date: string) {
@@ -167,6 +168,31 @@ export const recent = query({
       if (exercises.length > 0) result.push({ date: workout.date, exercises: exercises.map((e) => ({ name: e.name, sets: e.sets })) });
     }
     return result;
+  },
+});
+
+const NAME_LOOKBACK_WORKOUTS = 120;
+
+export const exerciseNames = query({
+  args: { groupId: v.id("groups") },
+  handler: async (ctx, args) => {
+    if (!(await isGroupAdmin(ctx, args.groupId))) return [];
+    const workouts = await ctx.db
+      .query("workouts")
+      .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId))
+      .order("desc")
+      .take(NAME_LOOKBACK_WORKOUTS);
+    const seen = new Map<string, { name: string; uses: number; first: number }>();
+    for (const workout of workouts) {
+      const exercises = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
+      for (const exercise of exercises) {
+        const key = exerciseKey(exercise.name);
+        const found = seen.get(key);
+        if (found === undefined) seen.set(key, { name: exercise.name, uses: 1, first: seen.size });
+        else found.uses++;
+      }
+    }
+    return [...seen.values()].sort((a, b) => b.uses - a.uses || a.first - b.first).map((item) => item.name);
   },
 });
 
