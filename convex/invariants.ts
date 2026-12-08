@@ -4,16 +4,6 @@ import { internalQuery, type QueryCtx } from "./_generated/server";
 import { isDateKey } from "./lib";
 import { cleanVolume } from "./volume";
 
-/**
- * The rules the rest of the backend relies on without checking them on every
- * read. `findViolations` checks them over a set of rows; the model test in
- * tests/invariants.test.ts runs it after every step of random sequences of
- * mutations, and `check` below runs it over production, a page of groups at a time.
- *
- * Deliberately NOT an invariant (by design, see groups.leave/removeMember):
- * a set's owner is a current member: sets of someone who left or was removed stay.
- */
-
 export type Tables = {
   groups: Doc<"groups">[];
   members: Doc<"members">[];
@@ -26,7 +16,6 @@ export type Tables = {
   memberTotals: Doc<"memberTotals">[];
 };
 
-/** What a member's dayTotals row must hold, from their sets in creation order, written independently of totals.ts. */
 function expectedTotal(entries: Doc<"setEntries">[]) {
   let volume = 0;
   const bests = new Map<string, { kg: number; reps: number }>();
@@ -51,7 +40,6 @@ function duplicates<T>(rows: T[], key: (row: T) => string): string[] {
   return [...dupes];
 }
 
-/** Every broken rule, as a short code and the ids involved. Empty means everything holds. */
 export function findViolations(t: Tables): string[] {
   const out: string[] = [];
   const groups = new Map(t.groups.map((row) => [row._id as string, row]));
@@ -60,14 +48,12 @@ export function findViolations(t: Tables): string[] {
   const memberKey = (groupId: string, userId: string) => `${groupId}/${userId}`;
   const memberships = new Set(t.members.map((row) => memberKey(row.groupId, row.userId)));
 
-  // Groups: exactly one admin, who is a member; codes are unique and readable out loud.
   for (const group of t.groups) {
     if (!memberships.has(memberKey(group._id, group.adminId))) out.push(`ADMIN_NOT_MEMBER ${group._id}`);
     if (!CODE.test(group.code)) out.push(`BAD_CODE ${group._id}`);
   }
   for (const code of duplicates(t.groups, (row) => row.code)) out.push(`DUPLICATE_CODE ${code}`);
 
-  // Members and requests: one row per person per group, and never both at once.
   for (const k of duplicates(t.members, (row) => memberKey(row.groupId, row.userId))) out.push(`DUPLICATE_MEMBER ${k}`);
   for (const k of duplicates(t.joinRequests, (row) => memberKey(row.groupId, row.userId))) out.push(`DUPLICATE_REQUEST ${k}`);
   for (const row of t.members) if (!groups.has(row.groupId)) out.push(`ORPHAN_MEMBER ${row._id}`);
@@ -76,26 +62,22 @@ export function findViolations(t: Tables): string[] {
     if (memberships.has(memberKey(row.groupId, row.userId))) out.push(`REQUEST_FROM_MEMBER ${row._id}`);
   }
 
-  // Workouts: one per group per real day.
   for (const k of duplicates(t.workouts, (row) => `${row.groupId}/${row.date}`)) out.push(`DUPLICATE_WORKOUT ${k}`);
   for (const row of t.workouts) {
     if (!groups.has(row.groupId)) out.push(`ORPHAN_WORKOUT ${row._id}`);
     if (!isDateKey(row.date)) out.push(`BAD_DATE ${row._id}`);
   }
 
-  // A published workout always has at least one exercise.
   for (const row of t.workouts) {
     if (row.status === "published" && !t.exercises.some((exercise) => exercise.workoutId === row._id)) out.push(`PUBLISHED_EMPTY ${row._id}`);
   }
 
-  // Exercises: 1 to 10 sets, distinct positions in their workout.
   for (const row of t.exercises) {
     if (!workouts.has(row.workoutId)) out.push(`ORPHAN_EXERCISE ${row._id}`);
     if (!Number.isInteger(row.sets) || row.sets < 1 || row.sets > 10) out.push(`BAD_SET_COUNT ${row._id}`);
   }
   for (const k of duplicates(t.exercises, (row) => `${row.workoutId}/${row.order}`)) out.push(`DUPLICATE_ORDER ${k}`);
 
-  // Sets: inside the exercise's set count, on a published workout, sane values, one row per slot.
   for (const k of duplicates(t.setEntries, (row) => `${row.exerciseId}/${row.userId}/${row.setIndex}`)) out.push(`DUPLICATE_SET ${k}`);
   for (const row of t.setEntries) {
     const exercise = exercises.get(row.exerciseId);
@@ -111,7 +93,6 @@ export function findViolations(t: Tables): string[] {
     if (!(Number.isInteger(row.reps) && row.reps > 0 && row.reps <= 999)) out.push(`BAD_REPS ${row._id}`);
   }
 
-  // Day totals: exactly one row per person per workout with sets, equal to a fresh sum of those sets.
   for (const k of duplicates(t.dayTotals, (row) => `${row.workoutId}/${row.userId}`)) out.push(`DUPLICATE_TOTAL ${k}`);
   const entriesBy = new Map<string, Doc<"setEntries">[]>();
   for (const entry of [...t.setEntries].sort((a, b) => a._creationTime - b._creationTime)) {
@@ -135,13 +116,11 @@ export function findViolations(t: Tables): string[] {
       row.bests.length === fresh.bests.size &&
       row.bests.every((item) => fresh.bests.get(item.exerciseId)?.kg === item.kg && fresh.bests.get(item.exerciseId)?.reps === item.reps);
     if (!sameBests) out.push(`WRONG_BESTS ${row._id}`);
-    // Perfil shows the name stored with the best, so a renamed exercise must be refreshed.
     for (const item of row.bests) {
       if (item.name !== undefined && item.name !== exercises.get(item.exerciseId)?.name) out.push(`STALE_BEST_NAME ${row._id}`);
     }
   }
 
-  // Workout rows: the volumes of everyone still in the group that day, highest first; no row when there are none.
   for (const k of duplicates(t.workoutTotals, (row) => row.workoutId)) out.push(`DUPLICATE_WORKOUT_TOTAL ${k}`);
   const summaries = new Map(t.workoutTotals.map((row) => [row.workoutId as string, row]));
   for (const workout of t.workouts) {
@@ -155,7 +134,6 @@ export function findViolations(t: Tables): string[] {
   }
   for (const row of t.workoutTotals) if (!workouts.has(row.workoutId)) out.push(`STALE_WORKOUT_TOTAL ${row._id}`);
 
-  // All-time rows: one per person per group, equal to the sum of their day rows.
   for (const k of duplicates(t.memberTotals, (row) => memberKey(row.groupId, row.userId))) out.push(`DUPLICATE_MEMBER_TOTAL ${k}`);
   const dayRowsOf = new Map<string, number[]>();
   for (const row of t.dayTotals) dayRowsOf.set(memberKey(row.groupId, row.userId), [...(dayRowsOf.get(memberKey(row.groupId, row.userId)) ?? []), row.volume]);
@@ -167,7 +145,6 @@ export function findViolations(t: Tables): string[] {
   return out;
 }
 
-/** All rows that belong to one group. */
 async function groupTables(ctx: Pick<QueryCtx, "db">, group: Doc<"groups">): Promise<Tables> {
   const groupId: Id<"groups"> = group._id;
   const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", groupId)).collect();
@@ -191,11 +168,6 @@ async function groupTables(ctx: Pick<QueryCtx, "db">, group: Doc<"groups">): Pro
   return tables;
 }
 
-/**
- * Read-only: checks every rule above for one page of groups. Pass the returned
- * cursor back in until `done` is true. Empty `violations` means the data holds.
- *   npx convex run --prod invariants:check '{}'
- */
 export const check = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {

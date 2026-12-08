@@ -1,7 +1,4 @@
 /// <reference types="vite/client" />
-// Read cost of the queries the app keeps open, on a group with a year of history.
-// Convex bills and rate-limits by documents and bytes read, and re-runs a query
-// every time a document it read changes, so these numbers are what each phone pays.
 import { convexTest } from "convex-test";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { TransactionMetricsTracker } from "../../node_modules/convex-test/dist/transactionMetrics.js";
@@ -54,7 +51,7 @@ beforeAll(async () => {
   await t.run(async (ctx) => {
     for (const [i, userId] of users.entries()) if (i > 0) await ctx.db.insert("members", { groupId, userId, nickname: `U${i}` });
     for (let ago = DAYS - 1; ago >= 0; ago--) {
-      if (ago % 7 === 5 || ago % 7 === 6) continue; // weekends off
+      if (ago % 7 === 5 || ago % 7 === 6) continue;
       const date = dateKey(ago);
       const workoutId = await ctx.db.insert("workouts", { groupId, date, status: "published" });
       for (let e = 0; e < 6; e++) {
@@ -64,8 +61,6 @@ beforeAll(async () => {
       }
     }
   });
-  // Everyone logs most days. Written straight to the tables (the mutation is far
-  // too slow in convex-test for 60k sets); the rollups match what totals.ts writes.
   await t.run(async (ctx) => {
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -105,7 +100,7 @@ type Row = { name: string; docs: number; kb: number; ranges: number; ms: number 
 const rows: Row[] = [];
 
 async function measure(name: string, run: () => Promise<unknown>) {
-  await run(); // warm up
+  await run();
   Object.assign(counters, { docs: 0, bytes: 0, ranges: 0 });
   const start = performance.now();
   await run();
@@ -131,9 +126,6 @@ test("Ranking: week", async () => {
   await measure("ranking.totals semana", () => me.query(api.ranking.totals, { groupId, ...WEEK }));
 });
 
-// Budgets: a year of history must not make these grow with the number of days.
-// Before the rollups, the all-time ranking read 2,820 documents (1.7 MB) and
-// Perfil 4,129 documents (1.9 MB) in 1,324 separate lookups.
 test("Ranking: all time reads one row per member", async () => {
   const row = await measure("ranking.totals geral", () => me.query(api.ranking.totals, { groupId }));
   expect(row.docs).toBeLessThanOrEqual(3 * MEMBERS);

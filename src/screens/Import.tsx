@@ -7,7 +7,6 @@ import { messageFor } from '../lib/errors'
 import { parseHevy, type HevyImport } from '../lib/hevy'
 import { BackLink, ErrorNote, Eyebrow, Icon, PrimaryButton, Screen, Title } from '../lib/ui'
 
-/** Days sent per call, at most MAX_IMPORT_DAYS in convex/imports.ts. */
 const BATCH = 10
 
 type Step =
@@ -16,7 +15,6 @@ type Step =
   | { name: 'importing'; data: HevyImport; done: number }
   | { name: 'done'; imported: number; skipped: number }
 
-/** Solo only: read Hevy's workout export and bring every past workout into this group. */
 export default function Import({ groupId }: { groupId: Id<'groups'> }) {
   const importWorkouts = useMutation(api.imports.workouts)
   const [step, setStep] = useState<Step>({ name: 'pick' })
@@ -49,7 +47,6 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
       }
       setStep({ name: 'done', imported, skipped })
     } catch (caught) {
-      // Days already sent stay; sending the file again skips them.
       setError(`${messageFor(caught)} ${imported > 0 ? `${count(imported, 'dia entrou', 'dias entraram')}; mande o arquivo de novo pra continuar.` : ''}`)
       setStep({ name: 'preview', data })
     }
@@ -116,7 +113,6 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
   )
 }
 
-/** What the file holds and what is left out, before anything is sent. */
 function Preview({ data }: { data: HevyImport }) {
   const first = data.days[0].date
   const last = data.days[data.days.length - 1].date
@@ -152,7 +148,6 @@ function Preview({ data }: { data: HevyImport }) {
   )
 }
 
-/** "2 de abr. de 2025" */
 function fullDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map(Number)
   return new Date(year, month - 1, day).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })

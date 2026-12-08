@@ -2,15 +2,6 @@ import { ConvexError } from 'convex/values'
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 
-/**
- * The offline queue against a fake server, under random interleavings of
- * saves, answers (ok, session ran out, refused for good, no answer), sign-outs
- * and sign-ins as another account. Two promises are checked:
- * - never lost: once everyone signs in again with signal, each account's last
- *   saved sets per exercise are on the server, unless the server refused those very sets;
- * - never someone else's: sets are only ever sent under the account that typed them.
- */
-
 type Call = { user: string | null; exerciseId: string; value: number; settle: (outcome: Outcome) => void }
 type Outcome = 'ok' | 'retry' | 'reject' | 'network'
 
@@ -99,13 +90,11 @@ test('the offline queue never loses sets and never sends them as someone else', 
         } else if (action.kind === 'flush') {
           outbox.flushOutbox()
         } else if (action.kind === 'signOut') {
-          // "Sair desta conta", then someone signs in.
           outbox.parkOutbox()
           authUser = null
           outbox.pauseOutbox()
           signIn(USERS[action.user])
         } else if (action.kind === 'expire') {
-          // The session ran out on its own; whoever signs in next may be someone else.
           authUser = null
           outbox.pauseOutbox()
           signIn(USERS[action.user])
@@ -113,7 +102,6 @@ test('the offline queue never loses sets and never sends them as someone else', 
         await settle()
       }
 
-      // Signal comes back and every account on the phone signs in once more.
       for (const user of USERS) {
         outbox.parkOutbox()
         authUser = null

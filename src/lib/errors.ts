@@ -2,7 +2,6 @@ import { ConvexError } from 'convex/values'
 import { useState } from 'react'
 
 const MESSAGES: Record<string, string> = {
-  // passkey sign-in
   USERNAME_TOO_SHORT: 'Apelido curto demais.',
   USERNAME_TOO_LONG: 'Apelido longo demais.',
   USERNAME_HAS_SURROUNDING_WHITESPACE: 'Tire os espaços do começo e do fim do apelido.',
@@ -13,7 +12,6 @@ const MESSAGES: Record<string, string> = {
   CHALLENGE_EXPIRED: 'Demorou demais. Tente de novo.',
   WEBAUTHN_UNSUPPORTED: 'Este navegador não suporta passkey.',
   ALREADY_PENDING: 'Já tem uma confirmação em andamento.',
-  // app
   NOT_SIGNED_IN: 'Sua sessão acabou. Entre de novo.',
   GROUP_NOT_FOUND: 'Não achei nenhum grupo com esse código.',
   NAME_REQUIRED: 'Preencha o nome.',
@@ -43,14 +41,12 @@ const MESSAGES: Record<string, string> = {
 
 const FALLBACK = 'Algo deu errado. Tente de novo.'
 
-/** Turns an error code or a thrown error into a message for the person. */
 export function messageFor(error: unknown): string {
   if (typeof error === 'string') return MESSAGES[error] ?? FALLBACK
   if (error instanceof ConvexError && typeof error.data === 'string') return MESSAGES[error.data] ?? FALLBACK
   return FALLBACK
 }
 
-/** Runs the screen's actions one at a time: `busy` while one runs, and the message if it failed. */
 export function useAction() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

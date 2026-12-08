@@ -6,12 +6,6 @@ import { exerciseKey } from "./sets";
 import { workoutVolumes } from "./totals";
 import { cleanVolume } from "./volume";
 
-/**
- * The signed-in member's numbers in one group: every published workout up to
- * `today` (YYYY-MM-DD, the phone's date) with their volume and place that day,
- * plus the heaviest set they ever logged per exercise name.
- * Returns null when the caller is signed out or not in the group.
- */
 export const mine = query({
   args: { groupId: v.id("groups"), today: v.string() },
   handler: async (ctx, args) => {
@@ -26,8 +20,6 @@ export const mine = query({
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lte("date", args.today))
       .collect();
 
-    // Rollups from totals.ts: my own row per day, and everyone's volumes per
-    // workout, instead of every member's row for every day.
     const mineRows = await ctx.db
       .query("dayTotals")
       .withIndex("by_group_user_date", (q) => q.eq("groupId", args.groupId).eq("userId", userId).lte("date", args.today))
@@ -45,11 +37,8 @@ export const mine = query({
     for (const workout of workouts) {
       if (workout.status !== "published") continue;
       const mine = myTotals.get(workout._id);
-      // No summary row: nobody logged that day, or the backfill has not run yet.
       const volumes = (everyone.get(workout._id) ?? (await workoutVolumes(ctx, workout))).map(cleanVolume);
-      // Rows stored before volumes were rounded compare the same as new ones.
       const volume = cleanVolume(mine?.volume ?? 0);
-      // Ties share a place: 1 + how many people moved strictly more.
       const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
       days.push({ date: workout.date, volume, position, people: volumes.filter((other) => other > 0).length });
 
@@ -57,7 +46,6 @@ export const mine = query({
       for (const best of mine.bests) {
         const name = best.name || (await ctx.db.get("exercises", best.exerciseId))?.name;
         if (name === undefined) continue;
-        // Same rule as the weight suggestions: "Elevação" and "elevacao" are one exercise, one record.
         const key = exerciseKey(name);
         const record = records.get(key);
         if (record === undefined || best.kg > record.kg || (best.kg === record.kg && best.reps > record.reps)) {

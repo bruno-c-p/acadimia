@@ -7,8 +7,6 @@ import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
 import { dayStandings } from "../../src/lib/score";
 
-// Sessions live in the auth component, which these tests do not run. Here the
-// identity's subject is the user id itself.
 vi.mock("@convex-dev/auth/server", async (original) => ({
   ...(await original<typeof import("@convex-dev/auth/server")>()),
   getAuthUserId: async (ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }) =>
@@ -67,7 +65,7 @@ test("a member can rename themselves in the group", async () => {
 test("the code only asks to join; the admin decides", async () => {
   const { admin, friend, stranger, groupId, code: invite } = await setup();
   expect(await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" })).toEqual({ groupId, pending: true });
-  await stranger.mutation(api.groups.join, { code: invite, nickname: "Betão" }); // asking again keeps one request
+  await stranger.mutation(api.groups.join, { code: invite, nickname: "Betão" });
   expect(await stranger.query(api.workouts.forDate, { groupId, date: DATE })).toBeNull();
   expect(await stranger.query(api.groups.waiting, {})).toEqual([{ groupId, name: "Os Marombas" }]);
 
@@ -86,7 +84,7 @@ test("the code only asks to join; the admin decides", async () => {
   expect((await stranger.query(api.workouts.forDate, { groupId, date: DATE }))?.members).toHaveLength(3);
 
   await stranger.mutation(api.groups.join, { code: invite, nickname: "Zeca" });
-  await stranger.mutation(api.groups.cancelRequest, { groupId }); // already in: nothing to cancel, nickname changed
+  await stranger.mutation(api.groups.cancelRequest, { groupId });
   expect(await admin.query(api.groups.requests, { groupId })).toEqual([]);
 });
 
@@ -135,16 +133,13 @@ test("sets can be left undone, each one needs weight and reps, and saving again 
   expect(await save([{ kg: 50, reps: 2.5 }])).toBe("BAD_REPS");
   expect(await save([null, null, null, null])).toBe("TOO_MANY_SETS");
 
-  // Only the first set done: the missing ones at the end count as undone.
   expect(await save([{ kg: 50, reps: 10 }])).toBe("NO_ERROR");
   expect(await mine()).toEqual([[0, 50, 10]]);
 
-  // Skipping the middle set keeps the third in its place.
   expect(await save([{ kg: 60, reps: 10 }, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR");
-  expect(await save([{ kg: 60, reps: 10 }, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR"); // the offline queue resends
+  expect(await save([{ kg: 60, reps: 10 }, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR");
   expect(await mine()).toEqual([[0, 60, 10], [2, 60, 8]]);
 
-  // A set that was saved and is now blank is removed.
   expect(await save([null, null, { kg: 60, reps: 8 }])).toBe("NO_ERROR");
   expect(await mine()).toEqual([[2, 60, 8]]);
 });
@@ -161,22 +156,17 @@ test("a member fixes their own sets from a past day; only the admin fixes someon
   const friendId = (await friend.query(api.workouts.forDate, { groupId, date: lastWeek }))!.members.find((member) => member.isMe)!.userId;
   const adminId = (await admin.query(api.workouts.forDate, { groupId, date: lastWeek }))!.members.find((member) => member.isMe)!.userId;
 
-  // Typo on the day, fixed days later by the person themselves.
   await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 500, reps: 10 }, { kg: 50, reps: 10 }] });
   await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 50, reps: 10 }, { kg: 50, reps: 10 }] });
-  // Passing your own id is the same as leaving it out.
   await friend.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 55, reps: 10 }, { kg: 50, reps: 10 }] });
   expect(await entries()).toEqual([[friendId, 0, 55, 10], [friendId, 1, 50, 10]]);
 
-  // A member can't touch anyone else's sets.
   expect(await code(friend.mutation(api.sets.save, { exerciseId, userId: adminId, sets: [{ kg: 1, reps: 1 }] }))).toBe("NOT_ADMIN");
 
-  // The admin corrects one set and clears the other.
   await admin.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 52.5, reps: 10 }, null] });
   expect(await entries()).toEqual([[friendId, 0, 52.5, 10]]);
   expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: friendId, sets: [{ kg: 0, reps: 10 }] }))).toBe("BAD_KG");
 
-  // Only people in the group: someone who just asked to join doesn't count.
   await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" });
   const strangerId = await t.run(async (ctx) => (await ctx.db.query("joinRequests").first())!.userId);
   expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: strangerId, sets: [{ kg: 50, reps: 10 }] }))).toBe("MEMBER_NOT_FOUND");
@@ -203,7 +193,7 @@ test("the ranking adds up published workouts in the period only", async () => {
   await admin.mutation(api.workouts.publish, { groupId, date: DATE });
   const lastWeek = await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-11-23", name: "Terra", sets: 1 });
   await admin.mutation(api.workouts.publish, { groupId, date: "2026-11-23" });
-  await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-12-01", name: "Rosca", sets: 1 }); // draft
+  await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-12-01", name: "Rosca", sets: 1 });
 
   await friend.mutation(api.sets.save, { exerciseId: monday, sets: [{ kg: 50, reps: 10 }] });
   await friend.mutation(api.sets.save, { exerciseId: lastWeek, sets: [{ kg: 100, reps: 5 }] });
@@ -224,7 +214,6 @@ test("removing an exercise removes its sets", async () => {
   expect(await code(friend.mutation(api.workouts.removeExercise, { exerciseId }))).toBe("NOT_ADMIN");
   await admin.mutation(api.workouts.removeExercise, { exerciseId });
   expect(await t.run((ctx) => ctx.db.query("setEntries").collect())).toEqual([]);
-  // A published workout never ends up empty: the last exercise stays.
   expect(await code(admin.mutation(api.workouts.removeExercise, { exerciseId: other }))).toBe("LAST_EXERCISE");
 });
 
@@ -261,7 +250,7 @@ test("the admin reorders exercises with up and down", async () => {
   expect(await names()).toEqual(["A", "C", "B"]);
   await admin.mutation(api.workouts.moveExercise, { exerciseId: a, direction: "down" });
   expect(await names()).toEqual(["C", "A", "B"]);
-  await admin.mutation(api.workouts.moveExercise, { exerciseId: c, direction: "up" }); // already first
+  await admin.mutation(api.workouts.moveExercise, { exerciseId: c, direction: "up" });
   expect(await names()).toEqual(["C", "A", "B"]);
   expect(await code(friend.mutation(api.workouts.moveExercise, { exerciseId: a, direction: "up" }))).toBe("NOT_ADMIN");
 });
@@ -298,7 +287,7 @@ test("profile: my days, places and records in the group", async () => {
   };
   const first = await plan("2026-11-30", "Supino");
   const second = await plan("2026-12-01", "supino");
-  await plan("2026-12-05", "Agachamento"); // after "today": left out
+  await plan("2026-12-05", "Agachamento");
   await friend.mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 60, reps: 10 }, { kg: 70, reps: 8 }] });
   await admin.mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 100, reps: 10 }] });
   await friend.mutation(api.sets.save, { exerciseId: second, sets: [{ kg: 70, reps: 10 }] });
@@ -329,7 +318,6 @@ test("profile: the same exercise typed with or without accents is one record; pe
 
   const profile = await admin.query(api.profile.mine, { groupId, today: "2026-12-02" });
   expect(profile?.records).toEqual([{ name: "elevacao lateral", kg: 12, reps: 10, date: "2026-12-01" }]);
-  // Dani moved more on the 30th but is out of the group: the day's board says 1st of 1, and so does Perfil.
   expect(profile?.days[0]).toEqual({ date: "2026-11-30", volume: 120, position: 1, people: 1 });
 });
 
@@ -346,26 +334,21 @@ test("stored day totals follow every save, edit and removal, and the backfill re
   await admin.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 80, reps: 5 }] });
   expect(await ranking()).toEqual({ Dani: 600 + 500 + 480, Nina: 400 });
 
-  // Editing a set and blanking another.
   await friend.mutation(api.sets.save, { exerciseId: supino, sets: [{ kg: 70, reps: 10 }, null] });
   expect(await ranking()).toEqual({ Dani: 700 + 480, Nina: 400 });
 
-  // Removing an exercise takes its volume out of everyone's total.
   await admin.mutation(api.workouts.removeExercise, { exerciseId: remada });
   expect(await ranking()).toEqual({ Dani: 700, Nina: 400 });
 
-  // Blanking everything leaves no row at all.
   await admin.mutation(api.sets.save, { exerciseId: supino, sets: [] });
   expect(await ranking()).toEqual({ Dani: 700, Nina: 0 });
   expect(await t.run((ctx) => ctx.db.query("dayTotals").collect())).toHaveLength(1);
   expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
 
-  // Data from before the totals existed: the check spots it, the backfill fixes it.
   const before = await friend.query(api.profile.mine, { groupId, today: DATE });
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query("dayTotals").collect()) await ctx.db.delete("dayTotals", row._id);
   });
-  // The missing day row, and the workout summary that no longer matches it.
   expect((await t.query(internal.totals.check, {})).mismatches).toHaveLength(2);
   vi.useFakeTimers();
   expect(await t.mutation(internal.totals.backfill, {})).toEqual({ workouts: 1, done: true });
@@ -446,7 +429,6 @@ test("the admin removes members and passes the admin", async () => {
   expect(await code(admin.mutation(api.groups.removeMember, { groupId, userId: adminRow.userId }))).toBe("CANNOT_REMOVE_SELF");
   expect(await code(friend.mutation(api.groups.transferAdmin, { groupId, userId: friendRow.userId }))).toBe("NOT_ADMIN");
 
-  // A stranger is not a member, so neither action reaches them.
   await stranger.mutation(api.groups.join, { code: invite, nickname: "Beto" });
   const [request] = await admin.query(api.groups.requests, { groupId });
   await admin.mutation(api.groups.answer, { requestId: request.requestId, accept: true });
@@ -460,7 +442,6 @@ test("the admin removes members and passes the admin", async () => {
   expect((await friend.query(api.groups.mine, {}))[0].isAdmin).toBe(true);
   expect((await admin.query(api.groups.mine, {}))[0].isAdmin).toBe(false);
   expect(await code(admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 3 }))).toBe("NOT_ADMIN");
-  // No longer admin, so the old admin can now leave.
   expect(await admin.mutation(api.groups.leave, { groupId })).toEqual({ deleted: false });
 });
 

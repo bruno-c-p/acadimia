@@ -1,9 +1,3 @@
-/**
- * PR #5: weight and reps typed on the log screen were lost when leaving it.
- * Drafts now live on the phone. Model check: after any mix of typing, saving
- * (which clears the draft), and the day turning over, each exercise's draft
- * is exactly the last thing typed for it today, and nothing from yesterday.
- */
 import fc from 'fast-check'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { clearDraft, loadDraft, saveDraft, type DraftRow } from './drafts'

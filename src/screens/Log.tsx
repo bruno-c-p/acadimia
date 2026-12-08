@@ -16,22 +16,11 @@ import { scrollAppToTop } from '../lib/viewport'
 type Props = {
   day: Day
   exerciseId: string
-  /** Whose sets: left out for your own; the admin passes someone else's id to fix theirs. */
   userId?: string
-  /** Set when fixing a day other than today: where to go back to, and the day shown in the header. */
   past?: { backHref: `#/dia/${string}`; date: string }
-  /** Your weights from the last time this exercise came up, to start the weight fields with. */
   lastLoad?: LastLoad
 }
 
-/**
- * Log weight and reps for the sets of one exercise. Sets left blank are saved
- * as not done (zero volume); a set with only weight or only reps blocks saving.
- * The same screen fixes sets of a past day, and lets the admin fix anyone's.
- * Logging your own sets today, weight fields start with what you lifted last
- * time (`auto`; such a set without reps still counts as blank), and saving
- * moves on to the next exercise.
- */
 export default function Log({ day, exerciseId, userId, past, lastLoad: load }: Props) {
   const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
   const exercise = day.exercises[index]
@@ -39,7 +28,6 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
   const targetId = userId ?? me?.userId
   const target = day.members.find((member) => member.userId === targetId)
   const mine = target !== undefined && target.isMe
-  // Today's own logging: suggest last time's weights and go on to the next exercise.
   const logging = mine && past === undefined
   const lastLoad = logging ? load : undefined
   const backHref = past?.backHref ?? '#/'
@@ -48,13 +36,10 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
   const [error, setError] = useState<string | null>(null)
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
-    // Unsaved typing wins over saved sets, so leaving and coming back keeps it.
-    // Drafts are yours only: the admin fixing someone else starts from what they saved.
     const draft = mine ? loadDraft(exerciseId) : undefined
     return startRows(exercise?.sets ?? 0, saved, draft, lastLoad)
   })
 
-  // Last time's weights can arrive after the screen opens: fill the sets still empty, once.
   const filled = useRef(lastLoad !== undefined)
   useEffect(() => {
     if (lastLoad === undefined || filled.current) return
@@ -67,7 +52,6 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
     )
   }, [lastLoad])
 
-  // Coming from the previous exercise, start at the top.
   useEffect(() => {
     scrollAppToTop()
   }, [])
@@ -85,8 +69,6 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
     )
   }
 
-  // A weight filled in from last time with no reps is a set not done yet, not half a set.
-  // A set with only one of the two filled in is a typo in progress, not a skipped set.
   const read = readRows(rows)
   const { parsed, half, skipped, total } = read
   const done = read.complete
@@ -94,10 +76,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
   const hadSaved = setsOf(day, exerciseId, target.userId).length > 0
   const canSave = canSaveRows(read, hadSaved)
 
-  // Live board for this exercise: everyone else's saved volume, the person being edited as typed.
   const volumes = sumVolumes(day.entries.filter((entry) => entry.exerciseId === exerciseId && entry.userId !== target.userId))
   volumes.set(target.userId, total)
-  // Training alone there is no scoreboard to show.
   const solo = day.group.solo === true
   const board = rank(day.members, volumes).filter((member) => member.volume > 0 || member.userId === target.userId)
   const targetIndex = board.findIndex((member) => member.userId === target.userId)
@@ -106,7 +86,6 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
 
   function update(i: number, field: 'kg' | 'reps', value: string) {
     const clean = value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6)
-    // Touching the weight makes it the person's own.
     const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto } : row))
     setRows(next)
     if (mine) saveDraft(exerciseId, next)
@@ -118,13 +97,11 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
     if (!canSave || sending || target === undefined) return
     const { sets } = read
     if (mine) {
-      // Your own sets go through the offline queue, on any day.
       saveSets(exerciseId, sets)
       clearDraft(exerciseId)
       navigate(goNext && next !== undefined ? `#/registrar/${next.exerciseId}` : backHref)
       return
     }
-    // The admin fixing someone else needs signal: wait for the server to confirm.
     setSending(true)
     setError(null)
     try {

@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-/** Which build this is: the deployed commit on Vercel, else the local commit, else the build time. */
 function buildId(): string {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA
   try {
@@ -17,7 +16,6 @@ function buildId(): string {
 
 const BUILD_ID = buildId()
 
-/** Writes /version.json next to the app so open tabs can tell a newer deploy is live. */
 function versionFile(): Plugin {
   return {
     name: 'acadimia-version-file',
@@ -31,7 +29,6 @@ function versionFile(): Plugin {
 export default defineConfig({
   build: {
     rollupOptions: {
-      // The app at /, and the public landing page at /sobre/.
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         sobre: fileURLToPath(new URL('./sobre/index.html', import.meta.url)),
@@ -66,15 +63,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // injectRegister: false turns these off in vite-plugin-pwa, which left each new
-        // deploy's service worker waiting forever behind the old one. Keep them on.
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The landing page is for visitors, not part of the installed app.
         globIgnores: ['sobre/**', 'assets/sobre-*'],
         navigateFallback: '/index.html',
-        // Never answer the version check from the service worker.
         navigateFallbackDenylist: [/^\/version\.json/, /^\/sobre/],
       },
     }),

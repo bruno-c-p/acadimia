@@ -18,7 +18,6 @@ export async function getMembership(ctx: Ctx, groupId: Id<"groups">, userId: Id<
     .unique();
 }
 
-/** The caller must belong to the group. Returns the caller, the group and the membership. */
 export async function requireMember(ctx: Ctx, groupId: Id<"groups">) {
   const userId = await requireUser(ctx);
   const group = await ctx.db.get("groups", groupId);
@@ -28,7 +27,6 @@ export async function requireMember(ctx: Ctx, groupId: Id<"groups">) {
   return { userId, group, membership };
 }
 
-/** Whether the caller is signed in and is the group's admin. For queries that answer empty to everyone else. */
 export async function isGroupAdmin(ctx: Ctx, groupId: Id<"groups">): Promise<boolean> {
   const userId = await getAuthUserId(ctx);
   if (userId === null) return false;
@@ -36,7 +34,6 @@ export async function isGroupAdmin(ctx: Ctx, groupId: Id<"groups">): Promise<boo
   return group !== null && group.adminId === userId;
 }
 
-/** The caller must be the admin of the group. */
 export async function requireAdmin(ctx: Ctx, groupId: Id<"groups">) {
   const result = await requireMember(ctx, groupId);
   if (result.group.adminId !== result.userId) throw new ConvexError("NOT_ADMIN");
@@ -50,7 +47,6 @@ export function cleanName(value: string, max: number): string {
   return name;
 }
 
-/** YYYY-MM-DD that names a real calendar day ("2026-02-30" does not). */
 export function isDateKey(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const [year, month, day] = date.split("-").map(Number);
@@ -62,7 +58,6 @@ export async function groupByCode(ctx: Ctx, code: string) {
   return await ctx.db.query("groups").withIndex("by_code", (q) => q.eq("code", code.trim().toUpperCase())).unique();
 }
 
-/** A workout's exercises, in the order the admin set. */
 export async function exercisesOf(ctx: Ctx, workoutId: Id<"workouts">) {
   const rows = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workoutId)).collect();
   return rows.sort((a, b) => a.order - b.order);

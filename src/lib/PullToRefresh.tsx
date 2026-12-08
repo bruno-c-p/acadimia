@@ -1,20 +1,9 @@
 import { useEffect, useState } from 'react'
 import { updateNow } from './update'
 
-/** How far (px) the finger has to pull down from the top before letting go reloads. */
 const TRIGGER = 80
-/** The pull is damped so the indicator lags behind the finger, like the native one. */
 const DAMPING = 0.5
 
-/**
- * Pull down from the top of any screen to reload the app. The page itself no
- * longer scrolls (#root does, see viewport.ts), which also took away the
- * browser's own pull-to-refresh, and an installed iOS app never had one.
- *
- * With signal, the reload also drops the service worker and its caches (same
- * as the "Atualizar" banner), so it always comes back on the latest deploy.
- * Offline it only reloads: dropping the cache there would leave no app to open.
- */
 export default function PullToRefresh() {
   const [pull, setPull] = useState(0)
   const [reloading, setReloading] = useState(false)
@@ -27,7 +16,6 @@ export default function PullToRefresh() {
 
     function onStart(event: TouchEvent) {
       const target = event.target
-      // Only from the very top, with one finger, and never inside an open sheet or while typing.
       const blocked =
         target instanceof Element && (target.closest('dialog[open]') !== null || target.closest('input, textarea, select') !== null)
       startY = root!.scrollTop <= 0 && event.touches.length === 1 && !blocked ? event.touches[0].clientY : null

@@ -18,7 +18,6 @@ test('rank: a place is 1 + how many moved strictly more, the same rule Perfil us
         const expected = row.volume > 0 ? 1 + members.filter((other) => other.volume > row.volume).length : null
         expect(row.position).toBe(expected)
       }
-      // Highest first, and nobody without volume sits above someone with it.
       for (let i = 1; i < standings.length; i++) expect(standings[i - 1].volume).toBeGreaterThanOrEqual(standings[i].volume)
     }),
   )
@@ -37,7 +36,6 @@ test('suggestedKg only ever suggests a weight used last time', () => {
     const suggestion = suggestedKg({ date: '2026-12-01', kg }, i)
     if (kg.every((value) => value === null)) expect(suggestion).toBeNull()
     else expect(kg).toContain(suggestion)
-    // The set's own weight wins when it was done last time.
     if (i < kg.length && kg[i] !== null) expect(suggestion).toBe(kg[i])
   }))
 })

@@ -1,9 +1,5 @@
 export type ProfileDay = { date: string; volume: number; position: number | null; people: number }
 
-/**
- * Published workouts in a row the person trained, counting back from the most
- * recent one. Today's workout doesn't break the streak while it is still open.
- */
 export function streak(days: ProfileDay[], today: string): number {
   let count = 0
   for (let at = days.length - 1; at >= 0; at--) {
@@ -15,7 +11,6 @@ export function streak(days: ProfileDay[], today: string): number {
   return count
 }
 
-/** Headline numbers for the profile. */
 export function profileStats(days: ProfileDay[], today: string) {
   const trained = days.filter((day) => day.volume > 0)
   const best = trained.reduce<ProfileDay | null>((top, day) => (top === null || day.volume > top.volume ? day : top), null)

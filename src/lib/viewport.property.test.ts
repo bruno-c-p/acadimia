@@ -1,11 +1,3 @@
-/**
- * PR #25: on iOS the tab bar floated mid-screen after the keyboard closed,
- * because the document stayed scrolled. The page itself must never stay
- * scrolled once nothing is being typed in, whatever happened before.
- *
- * Runs `keepDocumentPinned` against a tiny fake of the browser: iOS scrolls
- * the document when an input gets focus and may leave it there after blur.
- */
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -52,7 +44,7 @@ afterEach(() => {
 type Step =
   | { kind: 'focus'; tag: 'input' | 'textarea' | 'select' | 'button' }
   | { kind: 'blur' }
-  | { kind: 'iosScroll'; y: number } // iOS scrolls the page to show the field, or leaves it scrolled
+  | { kind: 'iosScroll'; y: number }
   | { kind: 'keyboardResize' }
   | { kind: 'wait'; ms: number }
 
@@ -80,15 +72,12 @@ test('once nothing is being typed in, the page is back at the top; while typing 
           browser.document.activeElement = browser.body
           browser.fire('document', 'focusout')
         } else if (current.kind === 'iosScroll') {
-          // The browser moves the page by itself; the app hears about it through `scroll`.
           browser.window.scrollY = current.y
           browser.fire('window', 'scroll')
-          // While a field is being typed in, iOS gets to keep it in view: the app does not fight it.
           if (browser.document.activeElement.tag !== 'body' && browser.document.activeElement.tag !== 'button') expect(browser.window.scrollY).toBe(current.y)
         } else if (current.kind === 'keyboardResize') browser.fire('viewport', 'resize')
         else vi.advanceTimersByTime(current.ms)
       }
-      // The keyboard closes: focus leaves, the viewport resizes, and things settle.
       browser.document.activeElement = browser.body
       browser.fire('document', 'focusout')
       browser.fire('viewport', 'resize')

@@ -3,15 +3,8 @@ import { mutation } from "./_generated/server";
 import { cleanName, isDateKey, requireAdmin } from "./lib";
 import { refreshDayTotal } from "./totals";
 
-/** Days per call: the client sends a long history in batches so one mutation stays small. */
 export const MAX_IMPORT_DAYS = 20;
 
-/**
- * Brings past workouts from another app (Hevy) into the caller's solo group.
- * Each day becomes a published workout with the caller's sets in it, like a
- * workout built and logged here. A day that already has a workout is left
- * alone and counted as skipped, so importing the same file twice adds nothing.
- */
 export const workouts = mutation({
   args: {
     groupId: v.id("groups"),
@@ -27,7 +20,6 @@ export const workouts = mutation({
     if (group.solo !== true) throw new ConvexError("NOT_SOLO");
     if (args.days.length > MAX_IMPORT_DAYS) throw new ConvexError("TOO_MANY_DAYS");
 
-    // Check everything before writing anything, so a bad row leaves no half-imported day.
     for (const day of args.days) {
       if (!isDateKey(day.date)) throw new ConvexError("BAD_DATE");
       if (day.exercises.length === 0 || day.exercises.length > 30) throw new ConvexError("NO_EXERCISES");

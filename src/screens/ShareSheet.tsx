@@ -23,7 +23,6 @@ const FORMATS: { value: ShareFormat; label: string }[] = [
   { value: 'story', label: 'Stories 9:16' },
 ]
 
-/** The round button in a screen's header that opens the sheet. */
 export function ShareButton({ label, onClick, className = '' }: { label: string; onClick: () => void; className?: string }) {
   return (
     <button
@@ -37,7 +36,6 @@ export function ShareButton({ label, onClick, className = '' }: { label: string;
   )
 }
 
-/** True when this browser can hand an image file to the phone's share sheet. */
 function canShareFiles(): boolean {
   if (typeof navigator.canShare !== 'function') return false
   try {
@@ -47,13 +45,6 @@ function canShareFiles(): boolean {
   }
 }
 
-/**
- * Bottom sheet that turns the group into an image: my workout or the ranking
- * of the day (when there is a workout today), or the ranking of the week or
- * of all time (always), square or Stories. Shows the preview, then shares (or downloads
- * where sharing files isn't supported). Every image is drawn up front so the
- * tap goes straight to the share sheet.
- */
 export default function ShareSheet({
   summary,
   fileDate,
@@ -75,7 +66,6 @@ export default function ShareSheet({
   const [week] = useState(weekRange)
   const weekTotals = useQuery(api.ranking.totals, { groupId, ...week })
   const allTotals = useQuery(api.ranking.totals, { groupId })
-  // Freeze each ranking at its first answer, so the image doesn't redraw while the sheet is open.
   const [frozen, setFrozen] = useState<{ week?: typeof weekTotals; all?: typeof allTotals }>({})
   if (frozen.week === undefined && weekTotals !== undefined) setFrozen({ ...frozen, week: weekTotals })
   if (frozen.all === undefined && allTotals !== undefined) setFrozen({ ...frozen, all: allTotals })
@@ -100,7 +90,6 @@ export default function ShareSheet({
     dialogRef.current?.showModal()
   }, [])
 
-  // Draw each image once, as soon as its data is in (the week and all-time rankings load from the server).
   const started = useRef(new Set<string>())
   const made = useRef<Rendered[]>([])
   const alive = useRef(true)
@@ -134,8 +123,6 @@ export default function ShareSheet({
   const current = images[`${kind}-${format}`]
   const { width, height } = SHARE_SIZES[format]
 
-  // Swipe down to close: drag the sheet from anywhere on it; let go past a quarter
-  // of its height (or with a quick flick) and it slides away, otherwise it snaps back.
   const drag = useRef<{ id: number; startY: number; startTime: number; dy: number; active: boolean } | null>(null)
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
@@ -231,8 +218,6 @@ export default function ShareSheet({
           ))}
         </div>
 
-        {/* The preview takes up to 46dvh and gives way on short screens, so the
-            Stories image never spills over the buttons. It fits inside that box at its own ratio. */}
         <div className="relative min-h-0 shrink grow-0 basis-[46dvh]">
           <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
             <div

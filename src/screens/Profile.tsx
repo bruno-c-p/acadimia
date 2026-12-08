@@ -14,12 +14,10 @@ import { ErrorNote, Field, Heading, Icon, Notice, PrimaryButton, SectionLabel, T
 type Props = {
   day: Day
   groupId: Id<'groups'>
-  /** Every group the person is in; unknown while there is no answer from the server. */
   groups?: { groupId: Id<'groups'>; name: string }[]
   onSignOut: () => void
 }
 
-/** Your numbers in this group: total volume, streak, wins, records and recent workouts. */
 export default function Profile({ day, groupId, groups, onSignOut }: Props) {
   const today = todayKey()
   const profile = useQuery(api.profile.mine, { groupId, today })
@@ -87,7 +85,6 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
   )
 }
 
-/** Inline form that replaces the name header while the person types a new name. */
 function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current: string; onDone: () => void }) {
   const rename = useMutation(api.groups.rename)
   const [value, setValue] = useState(current)
@@ -170,7 +167,6 @@ function Numbers({ days, records, today, solo }: { days: Data['days']; records: 
 
       <div className="mt-2.5 grid grid-cols-3 gap-2.5">
         {solo ? (
-          // Alone every workout is trained, so "x de y" and the streak say nothing: count the week instead.
           <>
             <Stat value={`${stats.trained}`} label={stats.trained === 1 ? 'treino' : 'treinos'} />
             <Stat value={`${week}`} label="nos últimos 7 dias" highlight={week >= 3} />
