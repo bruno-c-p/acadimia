@@ -24,6 +24,16 @@ export function suggestedKg(last: LastLoad | undefined, i: number): number | nul
   return suggestedSet(last, i)?.kg ?? null
 }
 
+export function suggestedRow(last: LastLoad | undefined, i: number): DraftRow | null {
+  const set = suggestedSet(last, i)
+  if (set === null) return null
+  return set.reps === null ? { kg: kgText(set.kg), reps: '', auto: true } : { kg: kgText(set.kg), reps: String(set.reps), auto: true, autoReps: true }
+}
+
+export function untouched(row: DraftRow): boolean {
+  return row.auto === true && (row.autoReps === true || row.reps.trim() === '')
+}
+
 export function lastSetsText(last: LastLoad): string {
   return last.kg
     .flatMap((kg, i) => {
@@ -53,10 +63,7 @@ export function toNumber(text: string): number | null {
 }
 
 export function readRows(rows: DraftRow[]): ReadRows {
-  const parsed = rows.map((row) => {
-    const reps = toNumber(row.reps)
-    return { kg: row.auto && reps === null ? null : toNumber(row.kg), reps }
-  })
+  const parsed = rows.map((row) => (untouched(row) ? { kg: null, reps: null } : { kg: toNumber(row.kg), reps: toNumber(row.reps) }))
   const sets = parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null))
   const complete = sets.filter((set) => set !== null).length
   const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
@@ -79,7 +86,6 @@ export function startRows(
     if (kept !== undefined) return kept
     const set = saved.find((item) => item.setIndex === i)
     if (set !== undefined) return { kg: kgText(set.kg), reps: String(set.reps) }
-    const suggestion = suggestedKg(lastLoad, i)
-    return suggestion === null ? { kg: '', reps: '' } : { kg: kgText(suggestion), reps: '', auto: true }
+    return suggestedRow(lastLoad, i) ?? { kg: '', reps: '' }
   })
 }

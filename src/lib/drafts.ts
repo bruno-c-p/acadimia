@@ -1,7 +1,9 @@
 import { todayKey } from './date'
 import { readJSON, removeItem, writeJSON } from './storage'
 
-export type DraftRow = { kg: string; reps: string; auto?: boolean }
+// auto: the weight came from last time and was not typed. autoReps: same for the reps.
+// A row where nothing was typed yet counts as blank.
+export type DraftRow = { kg: string; reps: string; auto?: boolean; autoReps?: boolean }
 
 type Drafts = { date: string; rows: Record<string, DraftRow[]> }
 

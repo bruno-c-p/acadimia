@@ -7,7 +7,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, kgText, lastSetsText, readRows, startRows, suggestedKg, suggestedSet, type LastLoad } from '../lib/logging'
+import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
@@ -50,8 +50,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
     filled.current = true
     setRows((current) =>
       current.map((row, i) => {
-        const suggestion = suggestedKg(lastLoad, i)
-        return row.kg === '' && row.reps === '' && suggestion !== null ? { kg: kgText(suggestion), reps: '', auto: true } : row
+        const suggestion = suggestedRow(lastLoad, i)
+        return row.kg === '' && row.reps === '' && suggestion !== null ? suggestion : row
       }),
     )
   }, [lastLoad])
@@ -76,7 +76,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const read = readRows(rows)
   const { parsed, half, skipped, total } = read
   const done = read.complete
-  const hasAuto = rows.some((row) => row.auto)
+  const hasAuto = rows.some(untouched)
   const hadSaved = setsOf(day, exerciseId, target.userId).length > 0
   const canSave = canSaveRows(read, hadSaved)
   const deleting = done === 0 && hadSaved
@@ -91,7 +91,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
-    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto } : row))
+    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps } : row))
     setRows(next)
     setSavedHere(false)
     if (mine) saveDraft(exerciseId, next)
@@ -140,7 +140,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
         </span>
         {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
           <span className="text-sm text-lime">
-            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{hasAuto && ' É só pôr as reps.'}
+            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{hasAuto && ' Digite as reps de hoje pra contar.'}
           </span>
         )}
         {mine && (
@@ -201,18 +201,18 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event)}
                 {...selectOnFocus}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${row.auto && set.reps === null ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
               <input
                 type="text"
                 inputMode="numeric"
                 aria-label={`Repetições da ${i + 1}ª série`}
-                placeholder={row.auto ? String(suggestedSet(lastLoad, i)?.reps ?? 'reps') : 'reps'}
+                placeholder="reps"
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event)}
                 {...selectOnFocus}
-                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
                 {done ? formatKg(set.kg! * set.reps!) : blank ? '–' : 'falta'}
