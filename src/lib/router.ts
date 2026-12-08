@@ -9,6 +9,7 @@ export type Route =
   | { name: 'groups' }
   | { name: 'profile' }
   | { name: 'import' }
+  | { name: 'exercise'; exercise: string }
   | { name: 'day'; date: string; userId?: string }
   | { name: 'fix'; date: string; exerciseId: string; userId?: string }
 
@@ -27,6 +28,14 @@ function parse(hash: string): Route {
   if (first === 'grupos') return { name: 'groups' }
   if (first === 'perfil') return { name: 'profile' }
   if (first === 'importar') return { name: 'import' }
+  if (first === 'exercicio' && second) {
+    try {
+      const exercise = decodeURIComponent(second).trim()
+      if (exercise !== '') return { name: 'exercise', exercise }
+    } catch {
+      return { name: 'profile' }
+    }
+  }
   return { name: 'today' }
 }
 

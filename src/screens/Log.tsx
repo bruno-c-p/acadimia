@@ -8,6 +8,7 @@ import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
 import { canSaveRows, kgText, nextExercise, readRows, startRows, suggestedKg, type LastLoad } from '../lib/logging'
+import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
@@ -20,9 +21,10 @@ type Props = {
   userId?: string
   past?: { backHref: `#/dia/${string}`; date: string }
   lastLoad?: LastLoad
+  record?: Best
 }
 
-export default function Log({ day, exerciseId, userId, past, lastLoad: load }: Props) {
+export default function Log({ day, exerciseId, userId, past, lastLoad: load, record }: Props) {
   const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
   const exercise = day.exercises[index]
   const me = day.members.find((member) => member.isMe)
@@ -98,6 +100,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
     if (!canSave || sending || target === undefined) return
     const { sets } = read
     if (mine) {
+      const beaten = logging ? newRecord(sets, record) : null
+      if (beaten !== null && record !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous: record })
       saveSets(exerciseId, sets)
       clearDraft(exerciseId)
       navigate(goNext && next !== undefined ? `#/registrar/${next.exerciseId}` : backHref)
@@ -131,6 +135,12 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
         </span>
         {hasAuto && lastLoad !== undefined && (
           <span className="text-sm text-lime">Carga da última vez ({longDate(lastLoad.date)}). É só pôr as reps.</span>
+        )}
+        {mine && (
+          <a href={exerciseHref(exercise.name)} className="flex items-center gap-1 text-sm font-semibold text-chalk no-underline">
+            {logging && record !== undefined ? `Recorde: ${formatKg(record.kg)} kg × ${record.reps}` : 'Seu histórico'}
+            <span className="text-muted">· ver evolução ›</span>
+          </a>
         )}
       </div>
 

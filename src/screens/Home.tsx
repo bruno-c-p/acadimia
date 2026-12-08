@@ -27,6 +27,8 @@ const PastDay = lazyScreen(loadPastDay)
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
 const Import = lazyScreen(() => import('./Import'))
+const loadExercise = () => import('./Exercise')
+const Exercise = lazyScreen(loadExercise)
 
 type Props = {
   groupId: Id<'groups'>
@@ -48,6 +50,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const live = fresh === undefined ? saved : fresh
   const requests = useQuery(api.groups.requests, connected && live?.isAdmin ? { groupId } : 'skip')
   const lastLoads = useQuery(api.sets.lastLoads, connected ? { groupId, date } : 'skip')
+  const records = useQuery(api.history.records, connected ? { groupId, date } : 'skip')
 
   useEffect(() => {
     if (fresh != null) saveSnapshot({ groupId, date, day: fresh })
@@ -57,7 +60,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
-    preloadWhenIdle(loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite)
+    preloadWhenIdle(loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite, loadExercise)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -83,7 +86,16 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'log') {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)} />
+        <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)}
+          record={records?.find((record) => record.exerciseId === route.exerciseId)}
+        />
+      </Suspense>
+    )
+  }
+  if (route.name === 'exercise') {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Exercise groupId={groupId} name={route.exercise} today={date} />
       </Suspense>
     )
   }

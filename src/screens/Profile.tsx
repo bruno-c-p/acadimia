@@ -6,6 +6,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
+import { exerciseHref } from '../lib/history'
 import { profileStats } from '../lib/profile'
 import { initials, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
@@ -201,11 +202,12 @@ function Numbers({ days, records, today, solo }: { days: Data['days']; records: 
         <>
           <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
             <SectionLabel>Recordes</SectionLabel>
-            <span className="text-xs text-muted">maior carga por exercício</span>
+            <span className="text-xs text-muted">toque pra ver a evolução</span>
           </div>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {records.map((record) => (
-              <li key={record.name} className="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5">
+              <li key={record.name}>
+                <a href={exerciseHref(record.name)} className="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[15px] font-semibold">{record.name}</span>
                   <span className="text-xs text-muted">{shortDate(record.date)}</span>
@@ -213,6 +215,8 @@ function Numbers({ days, records, today, solo }: { days: Data['days']; records: 
                 <span className="font-display text-[22px] font-bold">
                   {formatKg(record.kg)} kg <span className="text-muted">× {record.reps}</span>
                 </span>
+                <Icon d="M9 5l7 7-7 7" size={16} className="shrink-0 text-muted" />
+                </a>
               </li>
             ))}
           </ul>

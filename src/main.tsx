@@ -7,6 +7,7 @@ import App from './App.tsx'
 import './index.css'
 import { convex } from './lib/convex'
 import PullToRefresh from './lib/PullToRefresh'
+import RecordToast from './lib/RecordToast'
 import UpdateBanner from './lib/UpdateBanner'
 import { keepDocumentPinned } from './lib/viewport'
 
@@ -40,6 +41,7 @@ createRoot(root).render(
     >
       <App />
       <UpdateBanner />
+      <RecordToast />
       <PullToRefresh />
     </ConvexAuthProvider>
   </StrictMode>,
