@@ -171,7 +171,7 @@ export const recent = query({
   },
 });
 
-const NAME_LOOKBACK_WORKOUTS = 120;
+const NAME_LOOKBACK_WORKOUTS = 60;
 
 export const exerciseNames = query({
   args: { groupId: v.id("groups") },

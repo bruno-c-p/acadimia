@@ -23,9 +23,10 @@ test('accents, case and extra spaces do not matter', () => {
   expect(suggestNames('  agach   liv ', used)).toEqual(['Agachamento livre'])
 })
 
-test('once the typed name is already one of them, there is nothing left to suggest', () => {
+test('the name already typed is not suggested again, but longer names that start with it are', () => {
   expect(suggestNames('supino reto', used)).toEqual([])
   expect(suggestNames('Rosca Diréta', used)).toEqual([])
+  expect(suggestNames('supino', ['Supino', 'Supino reto'])).toEqual(['Supino reto'])
 })
 
 test('at most the limit is shown', () => {

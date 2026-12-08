@@ -10,7 +10,7 @@ export function suggestNames(typed: string, names: readonly string[], limit = 5)
   const others: string[] = []
   for (const name of names) {
     const key = nameKey(name)
-    if (key === query) return []
+    if (key === query) continue
     const words = key.split(' ')
     if (!tokens.every((token) => words.some((word) => word.startsWith(token)))) continue
     if (key.startsWith(query)) starts.push(name)
