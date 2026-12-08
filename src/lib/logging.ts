@@ -1,16 +1,38 @@
 import { cleanVolume } from '../../convex/volume'
+import { formatKg } from './date'
 import type { DraftRow } from './drafts'
 import { mySets, type Day } from './score'
 
-export type LastLoad = { date: string; kg: (number | null)[] }
+export type LastLoad = { date: string; kg: (number | null)[]; reps?: (number | null)[] }
+
+export type LastSet = { kg: number; reps: number | null }
+
+export function suggestedSet(last: LastLoad | undefined, i: number): LastSet | null {
+  if (last === undefined) return null
+  const at = (index: number): LastSet | null => {
+    const kg = last.kg[index]
+    return kg == null ? null : { kg, reps: last.reps?.[index] ?? null }
+  }
+  for (let index = Math.min(i, last.kg.length - 1); index >= 0; index--) {
+    const set = at(index)
+    if (set !== null) return set
+  }
+  const first = last.kg.findIndex((kg) => kg != null)
+  return first === -1 ? null : at(first)
+}
 
 export function suggestedKg(last: LastLoad | undefined, i: number): number | null {
-  if (last === undefined) return null
-  for (let at = Math.min(i, last.kg.length - 1); at >= 0; at--) {
-    const kg = last.kg[at]
-    if (kg != null) return kg
-  }
-  return last.kg.find((kg) => kg != null) ?? null
+  return suggestedSet(last, i)?.kg ?? null
+}
+
+export function lastSetsText(last: LastLoad): string {
+  return last.kg
+    .flatMap((kg, i) => {
+      if (kg == null) return []
+      const reps = last.reps?.[i]
+      return [reps == null ? `${formatKg(kg)} kg` : `${formatKg(kg)} kg × ${reps}`]
+    })
+    .join(' · ')
 }
 
 export function kgText(kg: number): string {

@@ -7,7 +7,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, kgText, nextExercise, readRows, startRows, suggestedKg, type LastLoad } from '../lib/logging'
+import { canSaveRows, kgText, lastSetsText, nextExercise, readRows, startRows, suggestedKg, suggestedSet, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
@@ -133,8 +133,10 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
         <span className="text-sm text-muted">
           {mine ? `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
         </span>
-        {hasAuto && lastLoad !== undefined && (
-          <span className="text-sm text-lime">Carga da última vez ({longDate(lastLoad.date)}). É só pôr as reps.</span>
+        {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
+          <span className="text-sm text-lime">
+            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{hasAuto && ' É só pôr as reps.'}
+          </span>
         )}
         {mine && (
           <a href={exerciseHref(exercise.name)} className="flex items-center gap-1 text-sm font-semibold text-chalk no-underline">
@@ -201,7 +203,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
                 type="text"
                 inputMode="numeric"
                 aria-label={`Repetições da ${i + 1}ª série`}
-                placeholder="reps"
+                placeholder={row.auto ? String(suggestedSet(lastLoad, i)?.reps ?? 'reps') : 'reps'}
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event)}
                 {...selectOnFocus}

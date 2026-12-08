@@ -28,7 +28,7 @@ export const lastLoads = query({
       const key = exerciseKey(exercise.name);
       wanted.set(key, [...(wanted.get(key) ?? []), exercise._id]);
     }
-    const loads: { exerciseId: Id<"exercises">; date: string; kg: (number | null)[] }[] = [];
+    const loads: { exerciseId: Id<"exercises">; date: string; kg: (number | null)[]; reps: (number | null)[] }[] = [];
     const earlier = ctx.db
       .query("workouts")
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).lt("date", args.date))
@@ -47,8 +47,10 @@ export const lastLoads = query({
           .withIndex("by_exercise_user_set", (q) => q.eq("exerciseId", exercise._id).eq("userId", userId))
           .collect();
         if (sets.length === 0) continue;
-        const kg = Array.from({ length: Math.max(...sets.map((set) => set.setIndex)) + 1 }, (_, i) => sets.find((set) => set.setIndex === i)?.kg ?? null);
-        for (const exerciseId of todayIds) loads.push({ exerciseId, date: workout.date, kg });
+        const byIndex = Array.from({ length: Math.max(...sets.map((set) => set.setIndex)) + 1 }, (_, i) => sets.find((set) => set.setIndex === i));
+        const kg = byIndex.map((set) => set?.kg ?? null);
+        const reps = byIndex.map((set) => set?.reps ?? null);
+        for (const exerciseId of todayIds) loads.push({ exerciseId, date: workout.date, kg, reps });
         wanted.delete(key);
       }
     }
