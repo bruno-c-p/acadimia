@@ -1,22 +1,13 @@
-/**
- * Property tests for the log screen's rules, each tied to a bug that shipped:
- * - PR #5: typed weight and reps were lost when leaving the screen.
- * - PR #6: an exercise could not be saved with only some sets done, and
- *   skipping a set must not shift the next one.
- * - PR #21: a weight filled in from last time, with no reps, must count as a
- *   set not done instead of blocking the save.
- */
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { DraftRow } from './drafts'
 import { canSaveRows, nextExercise, readRows, startRows, suggestedKg, type LastLoad } from './logging'
 import type { Day } from './score'
 
-const kg = fc.integer({ min: 1, max: 4000 }).map((quarter) => quarter / 4) // 0.25 to 1000 kg
+const kg = fc.integer({ min: 1, max: 4000 }).map((quarter) => quarter / 4)
 const reps = fc.integer({ min: 1, max: 999 })
 const kgText = fc.tuple(kg, fc.constantFrom(',', '.')).map(([value, mark]) => String(value).replace('.', mark))
 
-/** A row as the person can leave it: done, blank, half typed, or last time's weight untouched. */
 const row: fc.Arbitrary<DraftRow> = fc.oneof(
   fc.record({ kg: kgText, reps: reps.map(String) }),
   fc.constant({ kg: '', reps: '' }),
@@ -156,7 +147,6 @@ describe('the next exercise after saving (PR #21)', () => {
         else {
           const at = Number(next!.exerciseId.slice(1))
           expect(others).toContain(at)
-          // The first such one going down and round to the top.
           const order = others.map((i) => (i - current + count) % count)
           expect((at - current + count) % count).toBe(Math.min(...order))
         }

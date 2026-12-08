@@ -10,13 +10,11 @@ import { clearSnapshot } from '../lib/snapshot'
 import { initials, type Day } from '../lib/score'
 import { BackLink, ErrorNote, Eyebrow, Icon, Screen, SectionLabel, TextButton, Title } from '../lib/ui'
 
-/** The group's invite code, with copy and share, and who is already in. */
 type Props = {
   day: Day
   groupId: Id<'groups'>
   groups?: { groupId: Id<'groups'>; name: string }[]
   waiting?: { groupId: Id<'groups'>; name: string }[]
-  /** Admin only: people asking to get in. */
   requests?: { requestId: Id<'joinRequests'>; nickname: string }[]
   onSignOut: () => void
 }
@@ -32,7 +30,6 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   const [copied, setCopied] = useState(false)
   const link = `${window.location.origin}/?codigo=${day.group.code}`
   const canShare = typeof navigator.share === 'function'
-  // Right after creating the group, this screen is the second step of the setup.
   const solo = day.group.solo === true
   const justCreated = !solo && day.isAdmin && day.members.length === 1 && day.workout === null
 
@@ -47,7 +44,6 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      // clipboard blocked: the code is on screen to type by hand
     }
   }
 
@@ -55,7 +51,6 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
     try {
       await navigator.share({ title: 'Acadimia', text: `Entra no ${day.group.name} no Acadimia. Código: ${day.group.code}`, url: link })
     } catch {
-      // share sheet dismissed
     }
   }
 
@@ -126,7 +121,6 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {day.members.map((member) => {
-          // The admin can open anyone else's row to remove them or pass the admin.
           const manageable = day.isAdmin && !member.isMe
           const open = manageable && openMember === member.userId
           const badge = (
@@ -261,7 +255,6 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   )
 }
 
-/** Under an opened member row: pass the admin or remove, each asking once before it happens. */
 function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: string; busy: boolean; onTransfer: () => void; onRemove: () => void }) {
   const [asking, setAsking] = useState<'admin' | 'remove' | null>(null)
 
@@ -303,7 +296,6 @@ function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: str
   )
 }
 
-/** "Sair do grupo", with a confirmation. The admin of a group with other people is told to pass the admin first. */
 function LeaveGroup({ solo, name, blocked, alone, busy, onLeave }: { solo: boolean; name: string; blocked: boolean; alone: boolean; busy: boolean; onLeave: () => void }) {
   const [asking, setAsking] = useState(false)
 

@@ -1,9 +1,6 @@
-/* Latin only: it covers Portuguese (á, ç, õ…) and punctuation. */
 @import './fonts/app.css';
 @import 'tailwindcss';
 
-/* "Placar" look: near-black ground, chalk text, lime for you/leading,
-   orange for behind/missing. Condensed display type for numbers and titles. */
 @theme {
   --color-ink: #0f100d;
   --color-surface: #1a1c17;
@@ -24,9 +21,6 @@ body,
   height: 100%;
 }
 
-/* App shell: the document never scrolls, #root does. A sticky tab bar inside
-   it then always sits at the bottom of the screen, and iOS can't rubber-band
-   or leave the page scrolled past the end after the keyboard closes. */
 html,
 body {
   overflow: hidden;
@@ -50,7 +44,6 @@ input::placeholder {
   color: #8b8e80;
 }
 
-/* Share sheet: a modal <dialog> pinned to the bottom that slides up. */
 .share-sheet {
   position: fixed;
   inset: auto 0 0 0;

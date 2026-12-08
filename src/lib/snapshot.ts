@@ -2,11 +2,6 @@ import { useSyncExternalStore } from 'react'
 import type { Day } from './score'
 import { readJSON, removeItem, writeJSON } from './storage'
 
-/**
- * The last day's workout the server sent, kept on the phone so the app opens
- * with no signal: the service worker serves the app itself, this serves the
- * data. Only today's snapshot is ever shown; an older one is ignored.
- */
 type Snapshot = { groupId: string; date: string; day: Day }
 
 const KEY = 'acadimia.snapshot'
@@ -20,12 +15,10 @@ export function loadSnapshot(date: string): Snapshot | null {
   return snapshot?.date === date ? snapshot : null
 }
 
-/** The group of the last snapshot, whatever its day: the group this phone opened last. */
 export function snapshotGroupId(): string | null {
   return readJSON<Snapshot | null>(KEY, null)?.groupId ?? null
 }
 
-/** Called on sign-out, so the next account on this phone never sees it. */
 export function clearSnapshot() {
   removeItem(KEY)
 }

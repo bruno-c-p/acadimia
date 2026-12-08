@@ -1,6 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
-/** Full-height phone column every screen sits in. */
 export function Screen({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
@@ -9,7 +8,6 @@ export function Screen({ children }: { children: ReactNode }) {
   )
 }
 
-/** Line icon on a 24 grid: pass a path, or the shapes as children. Decorative unless it has a label. */
 export function Icon({ d, size = 20, label, strokeWidth = 2, className, children }: { d?: string; size?: number; label?: string; strokeWidth?: number; className?: string; children?: ReactNode }) {
   return (
     <svg
@@ -38,7 +36,6 @@ export function Title({ children }: { children: ReactNode }) {
   return <h1 className="m-0 font-display text-[44px] leading-none font-bold uppercase">{children}</h1>
 }
 
-/** A screen's eyebrow and title, with optional buttons on the right. */
 export function Heading({ eyebrow, title, children }: { eyebrow: ReactNode; title: ReactNode; children?: ReactNode }) {
   const heading = (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -55,7 +52,6 @@ export function Heading({ eyebrow, title, children }: { eyebrow: ReactNode; titl
   )
 }
 
-/** Dashed box for an empty state or a short explanation. */
 export function Notice({ className = 'mt-5', children }: { className?: string; children: ReactNode }) {
   return <p className={`rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted ${className}`}>{children}</p>
 }
@@ -117,7 +113,6 @@ const TAB_ICONS = {
 
 type Tab = 'today' | 'ranking' | 'admin' | 'profile'
 
-/** Bottom navigation. The "Montar" tab only exists for the group's admin; training solo there is no "Ranking". */
 function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; solo: boolean }) {
   const tabs = [
     { id: 'today' as const, href: '#/', label: 'Hoje' },
@@ -145,7 +140,6 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
   )
 }
 
-/** Screen with the tab bar pinned to the bottom. */
 export function TabScreen({ current, isAdmin, solo = false, children }: { current: Tab; isAdmin: boolean; solo?: boolean; children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))]">

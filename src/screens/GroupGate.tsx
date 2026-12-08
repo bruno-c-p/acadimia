@@ -15,19 +15,13 @@ const ADMIN_FACTS = [
   'Quem tiver o código pede pra entrar, e você aceita ou recusa.',
 ]
 
-// Already opened from the home screen: no need to suggest installing.
 const INSTALLED = window.matchMedia('(display-mode: standalone)').matches
 
-/**
- * Join a group by code, or create one and become its admin. Shown to someone
- * in no group yet, and (`extra`) to someone adding another group.
- */
 export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () => void; extra?: boolean }) {
   const [mode, setMode] = useState<'join' | 'create'>('join')
   const join = useMutation(api.groups.join)
   const create = useMutation(api.groups.create)
   const createSolo = useMutation(api.groups.createSolo)
-  // An invite link carries the code as ?codigo=XXXXXX.
   const [code, setCode] = useState(() => (new URLSearchParams(window.location.search).get('codigo') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
   const found = useQuery(api.groups.preview, mode === 'join' && code.length === 6 ? { code } : 'skip')
   const [groupName, setGroupName] = useState('')
@@ -39,7 +33,6 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
     void run(async () => {
       if (mode === 'join') {
         const { groupId, pending } = await join({ code, nickname })
-        // Not in yet: the admin has to accept. The waiting state shows on the next screen.
         if (!pending) selectGroup(groupId)
         navigate(pending && extra ? '#/convidar' : '#/')
       } else {

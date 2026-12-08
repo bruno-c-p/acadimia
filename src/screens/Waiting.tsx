@@ -3,7 +3,6 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { Eyebrow, Screen, SectionLabel, TextButton, Title } from '../lib/ui'
 
-/** Asked to join and in no group yet. The screen gives way to the workout as soon as the admin accepts. */
 export default function Waiting({ requests, onSignOut }: { requests: { groupId: Id<'groups'>; name: string }[]; onSignOut: () => void }) {
   const cancel = useMutation(api.groups.cancelRequest)
 

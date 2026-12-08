@@ -7,8 +7,8 @@ test('the day key is the local date', () => {
 })
 
 test('the week runs monday to sunday', () => {
-  expect(weekRange(new Date(2026, 10, 30))).toEqual({ from: '2026-11-30', to: '2026-12-06' }) // a monday
-  expect(weekRange(new Date(2026, 11, 6))).toEqual({ from: '2026-11-30', to: '2026-12-06' }) // the sunday
+  expect(weekRange(new Date(2026, 10, 30))).toEqual({ from: '2026-11-30', to: '2026-12-06' })
+  expect(weekRange(new Date(2026, 11, 6))).toEqual({ from: '2026-11-30', to: '2026-12-06' })
   expect(weekRange(new Date(2026, 11, 7))).toEqual({ from: '2026-12-07', to: '2026-12-13' })
 })
 

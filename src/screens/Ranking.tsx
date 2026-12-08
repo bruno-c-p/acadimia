@@ -10,7 +10,6 @@ import { ShareButton } from './ShareButton'
 import { RankingFootnote, type Period } from './RankingFootnote'
 import { RankingListSkeleton } from './Skeletons'
 
-// Drawing the share image is only needed once someone taps share.
 const ShareSheet = lazyScreen(() => import('./ShareSheet'))
 
 const PERIODS: { id: Period; label: string }[] = [
@@ -19,7 +18,6 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: 'all', label: 'Geral' },
 ]
 
-/** Volume ranking for today (live), this week or all time. */
 export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'groups'> }) {
   const [period, setPeriod] = useState<Period>('today')
   const [sharing, setSharing] = useState<Day | null>(null)
@@ -33,9 +31,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
   const scored = standings?.filter((member) => member.position !== null) ?? []
   const podium = scored.length >= 3 ? scored.slice(0, 3) : []
   const rest = standings?.filter((member) => !podium.includes(member)) ?? []
-  // Podium order on screen: 2nd, 1st, 3rd.
   const steps = podium.length === 3 ? [podium[1], podium[0], podium[2]] : []
-  // Steps and bars are sized by volume against the leader, not by position.
   const leader = scored[0]?.volume ?? 0
   const sizes = ['text-4xl', 'text-5xl', 'text-3xl']
   const done = exercisesDone(day)
@@ -74,7 +70,6 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
       </div>
 
       {standings === undefined ? (
-        // One row per member, with the podium once there are enough people for one.
         <RankingListSkeleton rows={day.members.length} podium={day.members.length >= 3} />
       ) : (
         <>
@@ -105,7 +100,6 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
             {rest.map((member) => (
               <li key={member.userId} className={`relative flex h-[52px] items-center gap-3 overflow-hidden rounded-xl px-3.5 ${member.isMe && member.position !== null ? 'bg-lime text-ink' : 'bg-surface'}`}>
                 {member.position !== null && leader > 0 && (
-                  // Bar against the leader's volume, like on the share image.
                   <span
                     aria-hidden="true"
                     style={{ width: `${shareOfLeader(member.volume, leader) * 100}%` }}

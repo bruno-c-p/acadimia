@@ -11,7 +11,6 @@ import { cleanVolume } from "../volume";
 import schema from "../schema";
 import { dayStandings } from "../../src/lib/score";
 
-// Same stand-in for the auth component as backend.test.ts: the identity's subject is the user id.
 vi.mock("@convex-dev/auth/server", async (original) => ({
   ...(await original<typeof import("@convex-dev/auth/server")>()),
   getAuthUserId: async (ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }) =>
@@ -35,14 +34,12 @@ async function snapshot(t: ReturnType<typeof convexTest>): Promise<Tables> {
   }));
 }
 
-/** A set as someone might type it: mostly fine, sometimes out of range, sometimes left undone. */
 const setArb = fc.oneof(
   { weight: 1, arbitrary: fc.constant(null) },
   { weight: 4, arbitrary: fc.record({ kg: fc.constantFrom(0.5, 20, 22.5, 33.3, 60, 99.9, 100.25, 0.1, 1000), reps: fc.integer({ min: 1, max: 15 }) }) },
   { weight: 1, arbitrary: fc.record({ kg: fc.constantFrom(-5, 0, 1001, Number.NaN), reps: fc.constantFrom(0, 1.5, 1000, 8) }) },
 );
 
-/** One step: who does what, with numbers that pick among whatever rows exist at that moment. */
 const OPS = [
   "create", "join", "answer", "cancel", "rename", "leave", "remove", "transfer",
   "add", "removeExercise", "update", "move", "copy", "publish", "save", "saveOther",
@@ -50,7 +47,6 @@ const OPS = [
 
 const stepArb = fc.record({
   actor: fc.nat(3),
-  /** Most steps are taken by the admin of the group they touch, so admin-only paths get exercised too. */
   asAdmin: fc.boolean(),
   op: fc.constantFrom(...OPS, "save", "save"),
   a: fc.nat(20),
@@ -69,7 +65,6 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
       const users = await t.run(async (ctx) => Promise.all([0, 1, 2, 3].map(() => ctx.db.insert("users", {}))));
       const as = (i: number) => t.withIdentity({ subject: users[i] });
 
-      // Start from a group in use: an admin, two members, one waiting, a published day with sets.
       const { groupId: firstGroup, code } = await as(0).mutation(api.groups.create, { name: "G", nickname: "A" });
       for (const i of [1, 2, 3]) await as(i).mutation(api.groups.join, { code, nickname: `M${i}` });
       for (const request of (await as(0).query(api.groups.requests, { groupId: firstGroup })).slice(0, 2)) {
@@ -85,7 +80,6 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
         const group = pick(db.groups, step.a);
         const exercise = pick(db.exercises, step.a);
         const workoutOf = (id: Id<"workouts">) => db.workouts.find((row) => row._id === id);
-        // The group this step touches, for picking its admin as the actor.
         const touched =
           ["removeExercise", "update", "move", "save", "saveOther"].includes(step.op) && exercise !== undefined
             ? db.groups.find((row) => row._id === workoutOf(exercise.workoutId)?.groupId)
@@ -97,7 +91,6 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
         const actor = step.asAdmin && touched !== undefined ? users.indexOf(touched.adminId) : step.actor;
         const me = as(actor);
         const groupId = group?._id;
-        // Now and then a date the phone could never send, to prove the server refuses it.
         const date = step.b === 20 ? "2026-02-30" : DATES[step.b % DATES.length];
         const call = async (): Promise<unknown> => {
           switch (step.op) {
@@ -143,18 +136,15 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
           const r = await call();
           if (r !== undefined) succeeded.set(step.op, (succeeded.get(step.op) ?? 0) + 1);
         } catch (error) {
-          // A refusal with a code is the app saying no on purpose. Anything else is a crash.
           if (!(error instanceof ConvexError)) throw error;
         }
         const violations = findViolations(await snapshot(t));
         if (violations.length > 0) throw new Error(`after ${step.op}: ${violations.join(", ")}`);
       }
 
-      // The production checker agrees with the in-memory one on the final state.
       const report = await t.query(internal.invariants.check, {});
       expect(report.violations).toEqual([]);
 
-      // Every screen that ranks a day agrees: Perfil's place, Ranking's total and the day's own board.
       const final = await snapshot(t);
       for (const group of final.groups) {
         for (const member of final.members.filter((row) => row.groupId === group._id)) {
@@ -177,7 +167,6 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
     }),
     { numRuns: 300 },
   );
-  // Not vacuous: every kind of step went through at least once, not only refusals.
   expect([...succeeded.keys()].sort()).toEqual([...OPS].sort());
 });
 

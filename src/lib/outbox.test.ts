@@ -7,11 +7,10 @@ vi.mock('./convex', () => ({ convex: { mutation: (...args: unknown[]) => mutatio
 async function load() {
   vi.resetModules()
   const outbox = await import('./outbox')
-  outbox.setOutboxOwner('u1') // the server said who is signed in
+  outbox.setOutboxOwner('u1')
   return outbox
 }
 
-/** Lets the pending mutation promise settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('outbox', () => {
@@ -25,7 +24,7 @@ describe('outbox', () => {
     expect(Object.keys(getPending(outbox))).toEqual(['ex1'])
 
     mutation.mockResolvedValueOnce(null)
-    outbox.setOutboxOwner('u1') // signed back in as the same account
+    outbox.setOutboxOwner('u1')
     outbox.flushOutbox()
     await settle()
     expect(mutation).toHaveBeenCalledTimes(2)
@@ -49,7 +48,6 @@ describe('outbox', () => {
   })
 })
 
-/** Reads the queue through the same hook the screens use, outside React. */
 function getPending(outbox: typeof import('./outbox')) {
   return outbox.pendingSnapshot()
 }

@@ -3,14 +3,8 @@ import { RankingFootnote } from './RankingFootnote'
 import { Bone, Loading, TextBone } from '../lib/skeleton'
 import { Heading, Icon, SectionLabel, TabScreen } from '../lib/ui'
 
-/**
- * Loading versions of the screens, drawn with the same boxes as the real ones
- * so nothing jumps when the server answers.
- */
-
 const BLOCK_PULSE = 'animate-pulse motion-reduce:animate-none'
 
-/** Whole screen while the day's workout hasn't arrived, matching the screen in the URL. */
 export function ScreenSkeleton({ route }: { route: Route }) {
   if (route.name === 'ranking') {
     return (
@@ -74,7 +68,6 @@ function PeriodTabs() {
   )
 }
 
-/** The "Hoje" tab, assuming a published workout (the usual case). */
 function TodaySkeleton() {
   return (
     <TabScreen current="today" isAdmin={false}>
@@ -86,7 +79,6 @@ function TodaySkeleton() {
           </div>
         </Heading>
 
-        {/* Same box as the lime "where you stand" card, contents kept for size but hidden. */}
         <div aria-hidden="true" className={`mt-[18px] flex items-center gap-4 rounded-[18px] bg-surface-2 px-[18px] py-4 ${BLOCK_PULSE}`}>
           <div className="invisible font-display text-[64px] leading-[0.9] font-bold">1º</div>
           <div className="invisible flex flex-1 flex-col gap-1">
@@ -131,10 +123,6 @@ function TodaySkeleton() {
   )
 }
 
-/**
- * Ranking rows (and the podium when it will likely show) while the week or
- * all-time totals load. `rows` is how many people the group has.
- */
 export function RankingListSkeleton({ rows, podium = false }: { rows: number; podium?: boolean }) {
   const heights = ['h-[100px]', 'h-[140px]', 'h-[76px]']
   const listRows = Math.max(0, podium ? rows - 3 : rows)
@@ -171,7 +159,6 @@ export function RankingListSkeleton({ rows, podium = false }: { rows: number; po
   )
 }
 
-/** Profile numbers while they load: volume card, three stats, the last-workouts chart and records. */
 export function ProfileNumbersSkeleton() {
   const bars = [55, 70, 40, 85, 60, 100, 45, 75, 65, 90]
   return (
@@ -223,7 +210,6 @@ export function ProfileNumbersSkeleton() {
   )
 }
 
-/** The admin's exercise list for a day while it loads. */
 export function AdminListSkeleton() {
   return (
     <Loading>

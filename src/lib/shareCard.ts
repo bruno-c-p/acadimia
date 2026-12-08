@@ -2,7 +2,6 @@ import { count, formatKg, longDate, shortDate } from './date'
 import { dayStandings, exerciseStandings, exercisesDone, mySets, sameSet, type Day, type Standing } from './score'
 
 export type ShareFormat = 'square' | 'story'
-/** My workout of the day, or the group's ranking for a period. */
 export type ShareKind = 'workout' | 'today' | 'week' | 'all'
 type RankingPeriod = Exclude<ShareKind, 'workout'>
 
@@ -11,7 +10,6 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
   story: { width: 1080, height: 1920 },
 }
 
-// Same palette and type as index.css, so the image looks like the app.
 const INK = '#0f100d'
 const SURFACE = '#1a1c17'
 const SURFACE_2 = '#24271f'
@@ -26,10 +24,8 @@ const SANS = "'Inter', system-ui, sans-serif"
 type ExerciseLine = { name: string; detail: string; volume: number; position: number | null; done: boolean }
 type RankLine = { nickname: string; isMe: boolean; volume: number; position: number | null; detail: string }
 
-/** One ranking image: its title, the line above the rows, the rows and the footer note. */
 export type RankingCard = { title: string; label: string; note: string; rows: RankLine[] }
 
-/** What the image shows: my day, as of now. */
 export type ShareSummary = {
   dateLabel: string
   groupName: string
@@ -92,7 +88,6 @@ const PERIOD_TEXT: Record<RankingPeriod, { title: string; label: string; idle: s
   all: { title: 'RANKING GERAL', label: 'VOLUME DE TODOS OS TREINOS', idle: 'sem treino ainda' },
 }
 
-/** Builds a ranking image from standings already ranked by volume. */
 export function rankingCard(
   period: RankingPeriod,
   standings: Standing[],
@@ -127,21 +122,11 @@ function font(weight: number, size: number, family: string): string {
   return `${weight} ${size}px ${family}`
 }
 
-/**
- * The font size that keeps text no wider than `max`, given its width at
- * `size`: `size` itself when it fits, else scaled down (text width grows in
- * step with the font size).
- */
 export function fitSize(width: number, size: number, max: number): number {
   if (width <= max) return size
   return Math.floor((size * max) / width)
 }
 
-/**
- * The ranking rows that fit in `room` slots. When not everyone fits, one slot
- * goes to the "+ N pessoas" line, the top of the ranking fills the rest, and
- * my row is always kept (in the last slot when it is not already in the top).
- */
 export function visibleRows<T extends { isMe: boolean }>(rows: T[], room: number): T[] {
   if (rows.length <= room) return rows
   const slots = Math.max(room - 1, 1)
@@ -150,7 +135,6 @@ export function visibleRows<T extends { isMe: boolean }>(rows: T[], room: number
   return [...rows.slice(0, slots - 1), rows[myIndex]]
 }
 
-/** Cuts text with an ellipsis so it fits `max` px in the current font. */
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text
   let cut = text
@@ -171,13 +155,11 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.roundRect(x, y, w, h, r)
 }
 
-/** Layout knobs per format. Stories keep content inside Instagram's safe area. */
 const LAYOUT = {
   square: { pad: 72, top: 76, title: 104, hero: 216, heroNumber: 184, heroVolume: 64, rowH: 92, rowGap: 12, rowsTop: 22, footer: 1080 - 64 },
   story: { pad: 80, top: 250, title: 150, hero: 340, heroNumber: 290, heroVolume: 88, rowH: 118, rowGap: 16, rowsTop: 40, footer: 1920 - 250 },
 }
 
-/** Background, wordmark, date and group, and the big title. Returns the y below the title. */
 function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format: ShareFormat, title: string): number {
   const { width, height } = SHARE_SIZES[format]
   const L = LAYOUT[format]
@@ -202,7 +184,6 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   tracked(ctx, metaText, width - L.pad, y + eyebrow, 2, 'right')
 
   y += eyebrow + 24 + L.title * 0.82
-  // "RANKING DA SEMANA" is wider than a Stories card at full size: shrink it to fit.
   ctx.font = font(700, L.title, DISPLAY)
   const titleSize = fitSize(ctx.measureText(title).width, L.title, inner + 4)
   ctx.font = font(700, titleSize, DISPLAY)
@@ -211,7 +192,6 @@ function drawHeader(ctx: CanvasRenderingContext2D, summary: ShareSummary, format
   return y
 }
 
-/** The small caps line above the rows. Returns the y where the rows start. */
 function drawLabel(ctx: CanvasRenderingContext2D, text: string, y: number, format: ShareFormat): number {
   const big = format === 'story'
   const label = big ? 28 : 23
@@ -221,7 +201,6 @@ function drawLabel(ctx: CanvasRenderingContext2D, text: string, y: number, forma
   return y + label + (big ? 24 : 16)
 }
 
-/** Lowest y the rows may reach, leaving room for the footer. */
 function rowsBottom(format: ShareFormat): number {
   const big = format === 'story'
   return LAYOUT[format].footer - (big ? 30 : 24) - (big ? 40 : 28)
@@ -249,7 +228,6 @@ function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, for
   const inner = width - L.pad * 2
   let y = drawHeader(ctx, summary, format, 'TREINO DO DIA')
 
-  // Hero: position and volume on lime, like the Today card.
   y += big ? 48 : 32
   roundRect(ctx, L.pad, y, inner, L.hero, big ? 40 : 32)
   ctx.fillStyle = LIME
@@ -272,7 +250,6 @@ function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, for
   ctx.font = font(500, big ? 30 : 24, SANS)
   ctx.fillText(fit(ctx, summary.headline, textW), textX, midY + (big ? 92 : 74))
 
-  // Exercises, as many as fit above the footer.
   const done = summary.exercises.filter((exercise) => exercise.done).length
   y = drawLabel(ctx, `${count(summary.exercises.length, 'EXERCÍCIO', 'EXERCÍCIOS')} · ${count(done, 'FEITO', 'FEITOS')}`, y + L.hero + L.rowsTop, format)
   const room = Math.floor((rowsBottom(format) - y + L.rowGap) / (L.rowH + L.rowGap))
@@ -301,7 +278,6 @@ function drawShareCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, for
   drawFooter(ctx, summary.ranking.note, format)
 }
 
-/** A ranking: everyone's volume, me highlighted, a bar against the leader. */
 function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, card: RankingCard, format: ShareFormat) {
   const { width } = SHARE_SIZES[format]
   const L = LAYOUT[format]
@@ -315,7 +291,6 @@ function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, c
   const room = Math.max(Math.floor((rowsBottom(format) - y + gap) / (rowH + gap)), 1)
   const leader = Math.max(...card.rows.map((member) => member.volume), 0)
 
-  // When not everyone fits, keep the top and make sure my row is still there.
   const rows = visibleRows(card.rows, room)
   const hidden = card.rows.length - rows.length
 
@@ -340,7 +315,6 @@ function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number,
   ctx.fillStyle = member.isMe ? LIME : SURFACE
   ctx.fill()
 
-  // Bar against the leader's volume, along the bottom of the row.
   if (trained && leader > 0) {
     ctx.save()
     roundRect(ctx, x, y, w, h, big ? 26 : 20)
@@ -387,7 +361,6 @@ function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: numbe
     ctx.setLineDash([])
   }
 
-  // Position badge.
   const pad = big ? 22 : 18
   const badge = h - pad * 2
   roundRect(ctx, x + pad, y + pad, badge, badge, big ? 18 : 14)
@@ -405,7 +378,6 @@ function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: numbe
   ctx.fillText(exercise.done && exercise.position !== null ? `${exercise.position}º` : '–', x + pad + badge / 2, y + h / 2 + (big ? 16 : 13))
   ctx.textAlign = 'left'
 
-  // Volume on the right, name and detail in between.
   const right = x + w - (big ? 30 : 24)
   ctx.font = font(700, big ? 52 : 44, DISPLAY)
   ctx.fillStyle = exercise.done ? CHALK : MUTED
@@ -425,7 +397,6 @@ function drawRow(ctx: CanvasRenderingContext2D, exercise: ExerciseLine, x: numbe
   ctx.fillText(fit(ctx, exercise.detail, textW), textX, y + h / 2 + (big ? 34 : 28))
 }
 
-/** Renders the card to a PNG. Waits for the app fonts so the canvas doesn't fall back. */
 export async function renderShareImage(summary: ShareSummary, format: ShareFormat, ranking?: RankingCard): Promise<Blob> {
   await Promise.all([
     document.fonts.load(font(700, 40, DISPLAY)),
@@ -448,10 +419,6 @@ export async function renderShareImage(summary: ShareSummary, format: ShareForma
 
 type ShareResult = 'shared' | 'downloaded' | 'cancelled'
 
-/**
- * Opens the phone's share sheet with the image, or downloads it where the
- * browser can't share files (most desktops). Call it straight from a tap.
- */
 export async function shareImage(blob: Blob, fileName: string): Promise<ShareResult> {
   const file = new File([blob], fileName, { type: 'image/png' })
   if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
@@ -460,7 +427,6 @@ export async function shareImage(blob: Blob, fileName: string): Promise<ShareRes
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
-      // NotAllowedError and friends: fall through to the download.
     }
   }
   const url = URL.createObjectURL(blob)

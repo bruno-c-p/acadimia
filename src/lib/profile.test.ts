@@ -5,7 +5,7 @@ const day = (date: string, volume: number, position: number | null = volume > 0 
 
 test('streak counts back from the latest workout', () => {
   expect(streak([day('2026-11-28', 100), day('2026-11-29', 0), day('2026-11-30', 100), day('2026-12-01', 50)], '2026-12-02')).toBe(2)
-  expect(streak([day('2026-12-01', 100), day('2026-12-02', 0)], '2026-12-02')).toBe(1) // today still open
+  expect(streak([day('2026-12-01', 100), day('2026-12-02', 0)], '2026-12-02')).toBe(1)
   expect(streak([day('2026-12-01', 0), day('2026-12-02', 0)], '2026-12-02')).toBe(0)
   expect(streak([], '2026-12-02')).toBe(0)
 })

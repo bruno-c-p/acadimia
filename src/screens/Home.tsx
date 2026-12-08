@@ -14,9 +14,6 @@ import { ScreenSkeleton } from './Skeletons'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 
-// Only Today comes with the app. Every other screen loads on demand, and ahead
-// of time once the app is idle (Log first: it is the next tap), so opening the
-// app downloads and runs less JavaScript but switching tabs stays instant.
 const loadLog = () => import('./Log')
 const loadRanking = () => import('./Ranking')
 const loadProfile = () => import('./Profile')
@@ -31,12 +28,9 @@ const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
 const Import = lazyScreen(() => import('./Import'))
 
-/** Everything after joining a group. One live subscription to today's workout feeds every screen. */
 type Props = {
   groupId: Id<'groups'>
-  /** Every group the person is in; unknown while there is no answer from the server. */
   groups?: { groupId: Id<'groups'>; name: string }[]
-  /** Groups the person asked to join and the admin has not answered yet. */
   waiting?: { groupId: Id<'groups'>; name: string }[]
   onSignOut: () => void
   connected: boolean
@@ -47,16 +41,12 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const date = todayKey()
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date } : 'skip')
   const online = useOnline()
-  // Until the server answers, show today's workout as this phone last saw it.
   const saved = useMemo(() => {
     const snapshot = loadSnapshot(date)
     return snapshot !== null && snapshot.groupId === groupId ? snapshot.day : undefined
   }, [groupId, date])
   const live = fresh === undefined ? saved : fresh
-  // Admin only: people waiting to be let in.
   const requests = useQuery(api.groups.requests, connected && live?.isAdmin ? { groupId } : 'skip')
-  // Weights from the last time each of today's exercises came up, to fill the log screen.
-  // Loaded here so it is ready by the time someone opens an exercise.
   const lastLoads = useQuery(api.sets.lastLoads, connected ? { groupId, date } : 'skip')
 
   useEffect(() => {
@@ -88,7 +78,6 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const waitingCount = day.exercises.filter((exercise) => pending[exercise.exerciseId] !== undefined).length
 
   if (route.name === 'day' || route.name === 'fix') {
-    // Today's sets come from the live subscription above; other days load on their own.
     return route.date === date ? <DayRoute route={route} day={day} today={date} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} />
   }
   if (route.name === 'log') {
@@ -168,7 +157,6 @@ function DayRoute(props: { route: DayRouteName; day: Day; today: string }) {
 
 function DayScreen({ route, day, today }: { route: DayRouteName; day: Day; today: string }) {
   if (route.name === 'day') return <PastDay day={day} date={route.date} today={today} userId={route.userId} />
-  // The admin is the only one who can open someone else's sets; Log checks the person is in the group.
   const userId = day.isAdmin ? route.userId : undefined
   return (
     <Log
@@ -181,7 +169,6 @@ function DayScreen({ route, day, today }: { route: DayRouteName; day: Day; today
   )
 }
 
-/** A day other than today, to fix sets in it. Needs signal: past days are not kept on the phone. */
 function OtherDay({ route, groupId, today, connected }: { route: DayRouteName; groupId: Id<'groups'>; today: string; connected: boolean }) {
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
   const pending = usePendingSets()

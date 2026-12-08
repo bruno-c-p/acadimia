@@ -6,10 +6,8 @@ import { Heading, Icon, Notice, SectionLabel, TabScreen } from '../lib/ui'
 import { lazyScreen } from '../lib/lazy'
 import { ShareButton } from './ShareButton'
 
-// Drawing the share image is only needed once someone taps share.
 const ShareSheet = lazyScreen(() => import('./ShareSheet'))
 
-/** The day's workout: where you stand and, per exercise, your volume against the leader's. */
 export default function Today({
   day,
   date,
@@ -27,9 +25,7 @@ export default function Today({
   const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
   const left = day.exercises.length - done
   const idle = standings.filter((member) => member.volume <= 0 && !member.isMe).map((member) => member.nickname)
-  // Snapshot of the day taken on tap, so the image doesn't redraw while the sheet is open.
   const [sharing, setSharing] = useState<Day | null>(null)
-  // Training alone: no places, no rivals, and the workout is built on the spot.
   const solo = day.group.solo === true
 
   return (

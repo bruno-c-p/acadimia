@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { updateNow, useUpdateAvailable } from './update'
 
-/** Floats over every screen when a newer version is deployed. */
 export default function UpdateBanner() {
   const available = useUpdateAvailable()
   const [updating, setUpdating] = useState(false)

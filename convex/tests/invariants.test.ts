@@ -1,5 +1,3 @@
-// Static checks over the Convex source. These replace rules that used to live
-// only in prose (README, comments), so a change that breaks them fails `npm test`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -9,12 +7,10 @@ const KINDS = ["query", "mutation", "action", "internalQuery", "internalMutation
 type Kind = (typeof KINDS)[number];
 type Fn = { file: string; name: string; kind: Kind; body: string };
 
-/** Drops comments so a commented-out call does not count. */
 function stripComments(source: string) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
-/** Every `export const name = kind({ ... })` in convex/*.ts, with its source up to the next top-level statement. */
 function convexFunctions(): Fn[] {
   const fns: Fn[] = [];
   for (const file of readdirSync(DIR).filter((f) => f.endsWith(".ts"))) {
@@ -38,7 +34,6 @@ test("the scanner finds the Convex functions", () => {
 });
 
 describe("every public function checks who is calling", () => {
-  // isGroupAdmin (lib.ts) and requireExerciseAdmin (workouts.ts) call getAuthUserId / requireAdmin themselves.
   const AUTH = /\b(getAuthUserId|requireUser|requireMember|requireAdmin|isGroupAdmin|requireExerciseAdmin)\(/;
   for (const fn of fns.filter((fn) => fn.kind === "query" || fn.kind === "mutation" || fn.kind === "action")) {
     test(label(fn), () => {

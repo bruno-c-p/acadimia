@@ -1,17 +1,4 @@
 /// <reference types="vite/client" />
-/**
- * Model-based property tests for the backend, each tied to bugs that shipped:
- * - PR #6: saving only some sets. A skipped set is not stored and never
- *   shifts the next one; saving again replaces (the offline queue resends).
- * - PR #19 (stale ranking): Ranking and Perfil read `dayTotals`, which must
- *   follow every change to the raw sets, or the ranking shows old numbers.
- * - PR #19 (backfill): the backfill must rebuild the totals from any state,
- *   and running it again changes nothing.
- * - PR #20: editing an exercise can't drop sets already logged.
- *
- * fast-check plays random sequences of saves, admin fixes, invalid saves,
- * exercise edits and removals against a model, and checks after every step.
- */
 import { convexTest } from "convex-test";
 import { ConvexError } from "convex/values";
 import fc from "fast-check";
@@ -85,7 +72,6 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { arbitrary: fc.record({ kind: fc.constant("remove" as const), exercise }), weight: 1 },
 );
 
-/** What the database should hold: exercises with their set count, and every stored set. */
 type Model = { sets: Map<string, number>; entries: Map<string, { kg: number; reps: number }> };
 const entryKey = (userId: string, exerciseId: string, setIndex: number) => `${userId}|${exerciseId}|${setIndex}`;
 
@@ -120,7 +106,7 @@ async function run(env: Awaited<ReturnType<typeof setup>>, model: Model, current
           ? [...current.sets, { kg: 50, reps: 2.5 }]
           : Array.from({ length: 11 }, () => null);
     const result = await errorCode(users[current.who].mutation(api.sets.save, { exerciseId, sets: bad }));
-    expect(result).not.toBeNull(); // refused, and the model is unchanged: a refused save changes nothing
+    expect(result).not.toBeNull();
   } else if (current.kind === "editSets") {
     const result = await errorCode(users.admin.mutation(api.workouts.updateExercise, { exerciseId, name: "Supino", sets: current.count }));
     if (!exists) return expect(result).toBe("EXERCISE_NOT_FOUND");
@@ -129,7 +115,6 @@ async function run(env: Awaited<ReturnType<typeof setup>>, model: Model, current
     expect(result).toBeNull();
     model.sets.set(exerciseId, current.count);
   } else {
-    // Exercises come two per day (see setup): the last one left on a published day stays.
     const day = Math.floor(current.exercise / 2);
     const left = exercises.slice(day * 2, day * 2 + 2).filter((id) => model.sets.has(id)).length;
     if (exists && left === 1) return expect(await errorCode(users.admin.mutation(api.workouts.removeExercise, { exerciseId }))).toBe("LAST_EXERCISE");
@@ -139,20 +124,16 @@ async function run(env: Awaited<ReturnType<typeof setup>>, model: Model, current
   }
 }
 
-/** Everything the database says agrees with the model, and the stored totals with the raw sets. */
 async function checkAgainst(env: Awaited<ReturnType<typeof setup>>, model: Model) {
   const { t, users, groupId } = env;
   const stored = await t.run(async (ctx) => (await ctx.db.query("setEntries").collect()).map((row) => [entryKey(row.userId, row.exerciseId, row.setIndex), { kg: row.kg, reps: row.reps }] as const));
   expect(new Map(stored)).toEqual(model.entries);
-  expect(stored).toHaveLength(model.entries.size); // one row per set, no duplicates
+  expect(stored).toHaveLength(model.entries.size);
 
-  // No set is stored past the exercise's set count.
   for (const [key] of stored) expect(Number(key.split("|")[2])).toBeLessThan(model.sets.get(key.split("|")[1])!);
 
-  // The stored totals match a fresh sum of the raw sets...
   expect((await t.query(internal.totals.check, {})).mismatches).toEqual([]);
   expect((await t.query(internal.totals.checkMembers, {})).mismatches).toEqual([]);
-  // ...and the ranking the app shows is that sum.
   const expected = new Map<string, number>([[env.ids.admin, 0], [env.ids.friend, 0]]);
   for (const [key, value] of model.entries) expected.set(key.split("|")[0], expected.get(key.split("|")[0])! + value.kg * value.reps);
   const rows = (await users.friend.query(api.ranking.totals, { groupId }))!;
@@ -203,7 +184,6 @@ test("the backfill rebuilds the totals from any damage, and running it again cha
       const model = freshModel(env.exercises);
       for (const current of steps) await run(env, model, current);
 
-      // Totals from before they existed, or broken by a bug: rows missing or wrong.
       await env.t.run(async (ctx) => {
         for (const hit of damages) {
           const rows = await ctx.db.query("dayTotals").collect();

@@ -4,7 +4,6 @@ import { mutation, query } from "./_generated/server";
 import { cleanName, getMembership, groupByCode, isGroupAdmin, requireAdmin, requireMember, requireUser } from "./lib";
 import { refreshGroupRows, refreshWorkoutTotals } from "./totals";
 
-// No 0/O or 1/I, so a code read out loud at the gym is unambiguous.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function randomCode(): string {
@@ -15,7 +14,6 @@ function randomCode(): string {
   return code;
 }
 
-/** Creates a group. The caller becomes its admin and first member. */
 export const create = mutation({
   args: { name: v.string(), nickname: v.string() },
   handler: async (ctx, args) => {
@@ -32,10 +30,6 @@ export const create = mutation({
   },
 });
 
-/**
- * Creates the caller's solo group: a group of one to train alone, with
- * nobody to join it. Each person has at most one; calling again returns it.
- */
 export const createSolo = mutation({
   args: { nickname: v.string() },
   handler: async (ctx, args) => {
@@ -55,18 +49,12 @@ export const createSolo = mutation({
   },
 });
 
-/**
- * Asks to join a group by invite code. The admin has to accept before the
- * person becomes a member. Asking again, or asking when already a member,
- * just updates the nickname.
- */
 export const join = mutation({
   args: { code: v.string(), nickname: v.string() },
   handler: async (ctx, args) => {
     const userId = await requireUser(ctx);
     const nickname = cleanName(args.nickname, 16);
     const group = await groupByCode(ctx, args.code);
-    // A solo group has a code only because every group does: nobody joins it.
     if (group === null || group.solo === true) throw new ConvexError("GROUP_NOT_FOUND");
 
     const existing = await getMembership(ctx, group._id, userId);
@@ -87,7 +75,6 @@ export const join = mutation({
   },
 });
 
-/** Changes the name the caller goes by in one group (Perfil > Editar nome). */
 export const rename = mutation({
   args: { groupId: v.id("groups"), nickname: v.string() },
   handler: async (ctx, args) => {
@@ -98,7 +85,6 @@ export const rename = mutation({
   },
 });
 
-/** The caller's requests still waiting for an admin. Empty when signed out. */
 export const waiting = query({
   args: {},
   handler: async (ctx) => {
@@ -114,7 +100,6 @@ export const waiting = query({
   },
 });
 
-/** Withdraws the caller's own request to join a group. */
 export const cancelRequest = mutation({
   args: { groupId: v.id("groups") },
   handler: async (ctx, args) => {
@@ -128,7 +113,6 @@ export const cancelRequest = mutation({
   },
 });
 
-/** Admin: who is waiting to get into the group. Empty for everyone else. */
 export const requests = query({
   args: { groupId: v.id("groups") },
   handler: async (ctx, args) => {
@@ -138,7 +122,6 @@ export const requests = query({
   },
 });
 
-/** Admin: lets the person in, or turns the request down. */
 export const answer = mutation({
   args: { requestId: v.id("joinRequests"), accept: v.boolean() },
   handler: async (ctx, args) => {
@@ -147,7 +130,6 @@ export const answer = mutation({
     await requireAdmin(ctx, request.groupId);
     if (args.accept && (await getMembership(ctx, request.groupId, request.userId)) === null) {
       await ctx.db.insert("members", { groupId: request.groupId, userId: request.userId, nickname: request.nickname });
-      // Someone let back in gets their old days' places back.
       await refreshGroupRows(ctx, request.groupId);
     }
     await ctx.db.delete("joinRequests", request._id);
@@ -155,10 +137,6 @@ export const answer = mutation({
   },
 });
 
-/**
- * What the join screen shows under the code field before joining: the group's
- * name and how many people are in. Null when the code matches nothing.
- */
 export const preview = query({
   args: { code: v.string() },
   handler: async (ctx, args) => {
@@ -170,7 +148,6 @@ export const preview = query({
   },
 });
 
-/** Groups the caller belongs to. Empty when signed out. */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
@@ -194,11 +171,6 @@ export const mine = query({
   },
 });
 
-/**
- * Leaves the group. The admin has to pass the admin to someone else first,
- * unless nobody else is in: then the group goes away with everything in it.
- * The sets someone logged stay, so they come back if they are let in again.
- */
 export const leave = mutation({
   args: { groupId: v.id("groups") },
   handler: async (ctx, args) => {
@@ -211,7 +183,6 @@ export const leave = mutation({
       return { deleted: false };
     }
 
-    // Last one out: nobody can see this group again, so nothing of it is kept.
     const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", args.groupId)).collect();
     for (const workout of workouts) {
       const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).collect();
@@ -230,7 +201,6 @@ export const leave = mutation({
   },
 });
 
-/** Admin: takes someone out of the group. They can ask to join again with the code. */
 export const removeMember = mutation({
   args: { groupId: v.id("groups"), userId: v.id("users") },
   handler: async (ctx, args) => {
@@ -244,7 +214,6 @@ export const removeMember = mutation({
   },
 });
 
-/** Admin: makes another member the admin. The caller stays in as a regular member. */
 export const transferAdmin = mutation({
   args: { groupId: v.id("groups"), userId: v.id("users") },
   handler: async (ctx, args) => {

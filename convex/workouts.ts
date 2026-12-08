@@ -5,7 +5,6 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { cleanName, exercisesOf, getMembership, isDateKey, isGroupAdmin, requireAdmin } from "./lib";
 import { refreshWorkoutTotals } from "./totals";
 
-/** A real calendar day as YYYY-MM-DD: the regex alone let "2026-02-30" create a workout nobody's phone ever opens. */
 function checkDate(date: string) {
   if (!isDateKey(date)) throw new ConvexError("BAD_DATE");
 }
@@ -21,11 +20,6 @@ function checkSets(sets: number) {
   if (!Number.isInteger(sets) || sets < 1 || sets > 10) throw new ConvexError("BAD_SETS");
 }
 
-/**
- * The day's workout, created as a draft if needed, and the order the next
- * exercise added to it takes. In a solo group there is nobody to publish
- * to, so the workout is live from the start.
- */
 async function draftFor(ctx: MutationCtx, groupId: Id<"groups">, date: string) {
   const workout = await findWorkout(ctx, groupId, date);
   const solo = (await ctx.db.get("groups", groupId))?.solo === true;
@@ -34,7 +28,6 @@ async function draftFor(ctx: MutationCtx, groupId: Id<"groups">, date: string) {
   return { workoutId, nextOrder: (existing.at(-1)?.order ?? -1) + 1 };
 }
 
-/** An exercise and its workout, after checking the caller is the admin of its group. */
 async function requireExerciseAdmin(ctx: MutationCtx, exerciseId: Id<"exercises">) {
   const exercise = await ctx.db.get("exercises", exerciseId);
   if (exercise === null) throw new ConvexError("EXERCISE_NOT_FOUND");
@@ -44,14 +37,6 @@ async function requireExerciseAdmin(ctx: MutationCtx, exerciseId: Id<"exercises"
   return { exercise, workout };
 }
 
-/**
- * The workout of one day with everything the screens need: exercises, every
- * member's sets and the member list. Clients compute volume (kg x reps) and
- * the ranking from this, and the subscription keeps the scoreboard live.
- * Members only see published workouts; the admin also sees the draft.
- * Returns null (instead of throwing) when the caller is signed out or not in
- * the group, because a live subscription outlives a sign-out for a moment.
- */
 export const forDate = query({
   args: { groupId: v.id("groups"), date: v.string() },
   handler: async (ctx, args) => {
@@ -65,7 +50,6 @@ export const forDate = query({
     const memberRows = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     const members = memberRows.map((row) => ({ userId: row.userId, nickname: row.nickname, isMe: row.userId === userId, isAdmin: row.userId === group.adminId }));
 
-    // Members never see a draft; for them it is the same as no workout yet.
     const found = await findWorkout(ctx, args.groupId, args.date);
     const workout = found !== null && (found.status === "published" || isAdmin) ? found : null;
 
@@ -83,7 +67,6 @@ export const forDate = query({
   },
 });
 
-/** Admin: which days between two dates (inclusive) already have a workout, and its status. */
 export const planned = query({
   args: { groupId: v.id("groups"), from: v.string(), to: v.string() },
   handler: async (ctx, args) => {
@@ -98,7 +81,6 @@ export const planned = query({
   },
 });
 
-/** Admin: adds an exercise to the day's workout, creating the draft if needed. */
 export const addExercise = mutation({
   args: { groupId: v.id("groups"), date: v.string(), name: v.string(), sets: v.number() },
   handler: async (ctx, args) => {
@@ -111,15 +93,11 @@ export const addExercise = mutation({
   },
 });
 
-/** Admin: removes an exercise and every set logged for it. Never the last one of a published workout. */
 export const removeExercise = mutation({
   args: { exerciseId: v.id("exercises") },
   handler: async (ctx, args) => {
-    // Already gone (a second tap, or another device): nothing to do.
     if ((await ctx.db.get("exercises", args.exerciseId)) === null) return null;
     const { workout } = await requireExerciseAdmin(ctx, args.exerciseId);
-    // A published workout always has something to do: the last exercise can only be swapped, not removed.
-    // Alone, nobody else is looking at it, so the day can be emptied and built again.
     const solo = (await ctx.db.get("groups", workout.groupId))?.solo === true;
     if (workout.status === "published" && !solo) {
       const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
@@ -137,10 +115,6 @@ export const removeExercise = mutation({
   },
 });
 
-/**
- * Admin: fixes an exercise's name or set count. Sets already logged stay; the
- * count can't go below the highest set someone already logged, so nothing is lost.
- */
 export const updateExercise = mutation({
   args: { exerciseId: v.id("exercises"), name: v.string(), sets: v.number() },
   handler: async (ctx, args) => {
@@ -156,13 +130,11 @@ export const updateExercise = mutation({
       if (entries.some((entry) => entry.setIndex >= args.sets)) throw new ConvexError("SETS_ALREADY_LOGGED");
     }
     await ctx.db.patch("exercises", args.exerciseId, { name, sets: args.sets });
-    // Perfil's records carry the exercise name (see totals.ts).
     if (name !== exercise.name) await refreshWorkoutTotals(ctx, workout._id);
     return null;
   },
 });
 
-/** Admin: swaps an exercise with the one above or below it. */
 export const moveExercise = mutation({
   args: { exerciseId: v.id("exercises"), direction: v.union(v.literal("up"), v.literal("down")) },
   handler: async (ctx, args) => {
@@ -172,7 +144,6 @@ export const moveExercise = mutation({
     const to = args.direction === "up" ? from - 1 : from + 1;
     if (to < 0 || to >= list.length) return null;
     [list[from], list[to]] = [list[to], list[from]];
-    // Renumber the whole list, which also repairs any duplicate orders.
     for (const [index, item] of list.entries()) {
       if (item.order !== index) await ctx.db.patch("exercises", item._id, { order: index });
     }
@@ -180,7 +151,6 @@ export const moveExercise = mutation({
   },
 });
 
-/** Admin: the last days before `before` that had a workout, to copy exercises from. */
 export const recent = query({
   args: { groupId: v.id("groups"), before: v.string() },
   handler: async (ctx, args) => {
@@ -200,10 +170,6 @@ export const recent = query({
   },
 });
 
-/**
- * Admin: appends the exercises of another day's workout to this day's,
- * creating the draft if needed. Only the plan is copied, never anyone's sets.
- */
 export const copyFrom = mutation({
   args: { groupId: v.id("groups"), date: v.string(), fromDate: v.string() },
   handler: async (ctx, args) => {
@@ -225,7 +191,6 @@ export const copyFrom = mutation({
   },
 });
 
-/** Admin: makes the day's workout visible to the group. */
 export const publish = mutation({
   args: { groupId: v.id("groups"), date: v.string() },
   handler: async (ctx, args) => {

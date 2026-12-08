@@ -5,7 +5,6 @@ import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { ErrorNote, Field, Icon, PrimaryButton, Screen } from '../lib/ui'
 
-/** Nickname + passkey. A free nickname creates the account; a known one signs in. */
 export default function SignIn() {
   const { signIn, pending } = useSignInWithUsernamePasskey(api.auth)
   const [nickname, setNickname] = useState('')

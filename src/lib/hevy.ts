@@ -1,27 +1,17 @@
-/**
- * Reads the workout export of Hevy (Perfil > Configurações > Exportar e
- * importar dados > Exportar treinos): a CSV with one row per set.
- * Columns used: title, start_time, exercise_title, set_index, set_type,
- * weight_kg (or weight_lbs), reps. Everything else is ignored.
- */
-
 export type ImportSet = { kg: number; reps: number }
 export type ImportExercise = { name: string; sets: ImportSet[] }
 export type ImportDay = { date: string; exercises: ImportExercise[] }
 
 export type HevyImport = {
   days: ImportDay[]
-  /** Hevy workouts read; more than days when two fell on the same day. */
   workouts: number
   sets: number
   skipped: { warmup: number; noWeight: number; extra: number }
 }
 
-/** Sets an exercise can have in a workout here (see workouts.ts). */
 const MAX_SETS = 10
 const LB_TO_KG = 0.45359237
 
-/** Splits CSV text into rows of fields, with quotes and line breaks inside quotes. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = []
   let row: string[] = []
@@ -59,7 +49,6 @@ const MONTHS: Record<string, number> = {
   aug: 8, ago: 8, sep: 9, set: 9, oct: 10, out: 10, nov: 11, dec: 12, dez: 12,
 }
 
-/** "4 Dec 2026, 07:47" (or an ISO date) as 2026-12-04, the day the workout started where it was logged. */
 export function hevyDate(value: string): string | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
@@ -70,7 +59,6 @@ export function hevyDate(value: string): string | null {
   return `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`
 }
 
-/** Hevy's exercise names (English) in the words of a Brazilian gym. Names not listed stay as they are. */
 export const EXERCISE_NAMES: Record<string, string> = {
   '21s Bicep Curl': 'Rosca 21',
   'Arnold Press (Dumbbell)': 'Desenvolvimento Arnold (halteres)',
@@ -180,19 +168,11 @@ export const EXERCISE_NAMES: Record<string, string> = {
   'Triceps Rope Pushdown': 'Tríceps corda',
 }
 
-/** The name the exercise gets here: the translation, or Hevy's own name cut to the 40 characters a name can have. */
 export function exerciseName(hevyName: string): string {
   const name = hevyName.trim().replace(/\s+/g, ' ')
   return (EXERCISE_NAMES[name] ?? name).slice(0, 40).trim()
 }
 
-/**
- * Turns the export into one day per date, oldest first. Two workouts on the
- * same day become one (a workout here is one per day); the same exercise
- * twice in a day gets its sets together. Warm-up sets, sets with no weight
- * (bodyweight, cardio, time) and sets past the 10 an exercise can hold are
- * left out and counted. Throws when the file is not a Hevy workout export.
- */
 export function parseHevy(text: string): HevyImport {
   const [header, ...rows] = parseCsv(text.replace(/^﻿/, ''))
   const column = (name: string) => header?.indexOf(name) ?? -1
@@ -210,8 +190,6 @@ export function parseHevy(text: string): HevyImport {
   const skipped = { warmup: 0, noWeight: 0, extra: 0 }
   const workouts = new Set<string>()
   const byDate = new Map<string, Map<string, ImportSet[]>>()
-  // Hevy lists the newest workout first: put them in the order they happened,
-  // so two workouts merged into one day keep their exercises in that order.
   const when = (row: string[]) => `${hevyDate(row[at.start] ?? '')} ${(/(\d{1,2}):(\d{2})/.exec(row[at.start] ?? '') ?? ['', '00', '00']).slice(1).map((n) => n.padStart(2, '0')).join(':')}`
   const ordered = rows.map((row, index) => ({ row, index, key: when(row) })).sort((a, b) => a.key.localeCompare(b.key) || a.index - b.index)
   for (const { row } of ordered) {

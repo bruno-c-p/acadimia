@@ -9,18 +9,11 @@
     <meta name="description" content="Disputa de treino entre amigos: quem move mais peso sobe no ranking." />
     <title>Acadimia</title>
     <style>
-      /* The skeleton in #root (see vite.config.ts) shows before the app's files arrive.
-         It uses the system font, so the web fonts don't download alongside the
-         JavaScript and slow it down: they load once the app renders. */
       #root[data-shell] * { font-family: system-ui, -apple-system, sans-serif !important; }
       #root[data-shell] h1 { visibility: hidden; }
       [data-no-shell] #root[data-shell] { visibility: hidden; }
     </style>
     <script>
-      // Visitors who aren't signed in see the landing page at /sobre/. Stay in the app
-      // when there's a session (or one was ever saved on this device), in the installed
-      // app, on invite links (?codigo=), on deep links (#/...), and after "Entrar" on
-      // the landing page (?entrar, remembered for this tab so a reload keeps the sign-in).
       var leaving = (function () {
         try {
           var url = new URL(location.href)
@@ -36,17 +29,11 @@
             var key = localStorage.key(i) || ''
             if (key.indexOf('__convexAuthRefreshToken') === 0 || key.indexOf('acadimia.') === 0) return
           }
-          // Leaving: don't flash the app's skeleton (in #root) on the way out.
           document.documentElement.style.display = 'none'
           location.replace('/sobre/')
           return true
-        } catch (e) {
-          // Storage blocked: open the app, which can still sign in.
-        }
+        } catch (e) {}
       })()
-      // The "Hoje" skeleton in #root only fits someone signed in opening the app on
-      // its first screen. Anyone else (sign-in, invite link, a deep link) sees the
-      // plain background until the app draws the right screen.
       try {
         var today = location.hash.length <= 2 && !/[?&]codigo=/.test(location.search)
         var signedIn = false
@@ -57,15 +44,11 @@
       } catch (e) {
         document.documentElement.setAttribute('data-no-shell', '')
       }
-      // Staying: open the backend's websocket now instead of once the JavaScript has
-      // downloaded and run. src/lib/convex.ts hands it to the Convex client.
       var syncUrl = '%ACADIMIA_SYNC_URL%'
       if (!leaving && syncUrl) {
         try {
           window.__acadimiaSocket = new WebSocket(syncUrl)
-        } catch (e) {
-          // No websocket here: the Convex client opens its own.
-        }
+        } catch (e) {}
       }
     </script>
   </head>

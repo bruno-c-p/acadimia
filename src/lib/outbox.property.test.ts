@@ -1,13 +1,3 @@
-/**
- * Model-based property test for the offline queue (PR #28: sets were dropped
- * when the server answered NOT_SIGNED_IN after the phone's session ran out).
- *
- * fast-check plays random sequences of saves, flushes and server answers (ok,
- * no signal, session ran out, refused for good) and checks after every step
- * that the newest sets of each exercise are never lost: they are still on the
- * phone, or the server has them, or the server refused exactly them for good.
- * Once the server answers normally again, everything goes out.
- */
 import fc from 'fast-check'
 import { ConvexError } from 'convex/values'
 import { expect, test, vi } from 'vitest'
@@ -59,7 +49,7 @@ test('the newest sets of an exercise are never lost, and all go out once the ser
       inflight.length = 0
       vi.resetModules()
       const outbox = await import('./outbox')
-      outbox.setOutboxOwner('u') // the server said who is signed in
+      outbox.setOutboxOwner('u')
       const latest = new Map<string, Sets>()
       const server = new Map<string, Sets>()
       const refused = new Map<string, Sets[]>()
@@ -78,7 +68,6 @@ test('the newest sets of an exercise are never lost, and all go out once the ser
       for (const [at, current] of steps.entries()) {
         if (current.kind === 'save') {
           const exerciseId = `ex${current.exercise}`
-          // Every save is different, so we can tell which one the server got.
           const sets: Sets = current.undone ? [null, { kg: at + 1, reps: 8 }] : [{ kg: at + 1, reps: 10 }]
           latest.set(exerciseId, sets)
           outbox.saveSets(exerciseId, sets)
@@ -91,11 +80,9 @@ test('the newest sets of an exercise are never lost, and all go out once the ser
         check()
       }
 
-      // The server is reachable again and the person is signed in: everything goes out.
       for (let round = 0; round < 50 && (inflight.length > 0 || Object.keys(outbox.pendingSnapshot()).length > 0); round++) {
         while (inflight.length > 0) answer(inflight.shift()!, 'ok', server, refused)
         await settle()
-        // Signed in again as the same account (a NOT_SIGNED_IN answer holds the queue until then).
         outbox.setOutboxOwner('u')
         await settle()
       }

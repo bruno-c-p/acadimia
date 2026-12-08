@@ -15,7 +15,6 @@ export const createUser = internalMutation({
   },
 });
 
-/** Who is signed in, or null. The phone's offline queue uses it to send sets only as the account that typed them. */
 export const me = query({
   args: {},
   handler: async (ctx) => await getAuthUserId(ctx),

@@ -4,25 +4,10 @@ import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { cleanVolume } from "./volume";
 
-/**
- * Ranking and Perfil never sum raw sets. They read rollups kept here:
- * - `dayTotals`: one row per member per workout, with the volume (kg x reps)
- *   they moved that day and their heaviest set per exercise.
- * - `workoutTotals`: one row per workout with everyone's volume that day.
- * - `memberTotals`: one row per member per group with their all-time volume.
- * Summing raw sets on every read grows with every set ever logged; these grow
- * one row per person per day at most, and the all-time ranking one per person.
- * convex/tests/invariants.test.ts fails if a function writes `setEntries`
- * without calling one of the refresh helpers below. Renaming an exercise
- * must call `refreshWorkoutTotals` too, since `bests` carry its name.
- */
-
 type Best = { exerciseId: Id<"exercises">; name: string; kg: number; reps: number };
 
-/** Volumes are sums of kg x reps with decimal kg: kept to the hundredth, see volume.ts. */
 const clean = cleanVolume;
 
-/** What the row for one member in one workout should hold, from their sets. */
 async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, userId: Id<"users">) {
   const entries = await ctx.db
     .query("setEntries")
@@ -46,7 +31,6 @@ async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, use
   return { volume: clean(volume), bests, sets: entries.length };
 }
 
-/** A member's all-time volume in a group, summed from their dayTotals. */
 export async function sumMemberVolume(ctx: Pick<QueryCtx, "db">, groupId: Id<"groups">, userId: Id<"users">) {
   const rows = await ctx.db
     .query("dayTotals")
@@ -55,11 +39,6 @@ export async function sumMemberVolume(ctx: Pick<QueryCtx, "db">, groupId: Id<"gr
   return clean(rows.reduce((sum, row) => sum + row.volume, 0));
 }
 
-/**
- * The volumes of everyone still in the group in one workout, from dayTotals.
- * Sets of someone who left stay stored, but like on the day's board they no
- * longer take a place: `refreshGroupRows` runs whenever the member list changes.
- */
 export async function workoutVolumes(ctx: Pick<QueryCtx, "db">, workout: Doc<"workouts">) {
   const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", workout.groupId)).collect();
   const inGroup = new Set(members.map((member) => member.userId as string));
@@ -67,7 +46,6 @@ export async function workoutVolumes(ctx: Pick<QueryCtx, "db">, workout: Doc<"wo
   return rows.filter((row) => inGroup.has(row.userId)).map((row) => row.volume);
 }
 
-/** Moves a member's all-time total by `delta`, or sums it from scratch if it has no row yet. */
 async function bumpMemberTotal(ctx: MutationCtx, groupId: Id<"groups">, userId: Id<"users">, delta: number) {
   const row = await ctx.db
     .query("memberTotals")
@@ -77,7 +55,6 @@ async function bumpMemberTotal(ctx: MutationCtx, groupId: Id<"groups">, userId: 
   else if (delta !== 0) await ctx.db.patch("memberTotals", row._id, { volume: clean(row.volume + delta) });
 }
 
-/** Rewrites one workout's row of everyone's volumes from its dayTotals. */
 async function refreshWorkoutRow(ctx: MutationCtx, workout: Doc<"workouts">) {
   const existing = await ctx.db.query("workoutTotals").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).unique();
   const volumes = (await workoutVolumes(ctx, workout)).sort((a, b) => b - a);
@@ -90,13 +67,11 @@ async function refreshWorkoutRow(ctx: MutationCtx, workout: Doc<"workouts">) {
   else await ctx.db.patch("workoutTotals", existing._id, row);
 }
 
-/** Rewrites every workout row of a group. Call after someone joins, leaves or is removed. */
 export async function refreshGroupRows(ctx: MutationCtx, groupId: Id<"groups">) {
   const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", groupId)).collect();
   for (const workout of workouts) await refreshWorkoutRow(ctx, workout);
 }
 
-/** Recomputes one member's total for one workout. Call after changing their sets. */
 export async function refreshDayTotal(ctx: MutationCtx, workoutId: Id<"workouts">, userId: Id<"users">) {
   const workout = await ctx.db.get("workouts", workoutId);
   const existing = await ctx.db
@@ -119,14 +94,12 @@ export async function refreshDayTotal(ctx: MutationCtx, workoutId: Id<"workouts"
   if (workout !== null) await refreshWorkoutRow(ctx, workout);
 }
 
-/** The workout's stored totals, and everyone who has a total or a set in it. */
 async function peopleIn(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">) {
   const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId)).collect();
   const entries = await ctx.db.query("setEntries").withIndex("by_workout", (q) => q.eq("workoutId", workoutId)).collect();
   return { rows, users: new Set([...rows, ...entries].map((item) => item.userId)) };
 }
 
-/** Recomputes everyone's total for one workout. Call after a change that touches several people's sets. */
 export async function refreshWorkoutTotals(ctx: MutationCtx, workoutId: Id<"workouts">) {
   for (const userId of (await peopleIn(ctx, workoutId)).users) await refreshDayTotal(ctx, workoutId, userId);
   const workout = await ctx.db.get("workouts", workoutId);
@@ -137,17 +110,6 @@ export async function refreshWorkoutTotals(ctx: MutationCtx, workoutId: Id<"work
   }
 }
 
-/**
- * Fills `dayTotals`, `workoutTotals` and `memberTotals` from the sets already
- * logged, a page of workouts at a time (each page schedules the next). Safe
- * to run again: it recomputes. Reads stay correct before it runs (they fall
- * back to summing dayTotals), only slower.
- * Internal: run once after deploying, from the dashboard or the CLI:
- *   npx convex run --prod totals:backfill '{}'
- * then check with:
- *   npx convex run --prod totals:check '{}'
- *   npx convex run --prod totals:checkMembers '{}'
- */
 export const backfill = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {
@@ -159,10 +121,6 @@ export const backfill = internalMutation({
   },
 });
 
-/**
- * Last step of the backfill: sums every stored all-time total again from
- * dayTotals, since the running totals only move by the change of each refresh.
- */
 export const backfillMembers = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {
@@ -176,11 +134,6 @@ export const backfillMembers = internalMutation({
   },
 });
 
-/**
- * Compares the stored totals with a fresh sum of the raw sets, for one page
- * of workouts. Returns the mismatches; empty means the totals are right.
- * Pass the returned cursor back in until `done` is true.
- */
 export const check = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {
@@ -212,10 +165,6 @@ export const check = internalQuery({
   },
 });
 
-/**
- * Compares each stored all-time total with a fresh sum of that member's
- * dayTotals, a page of memberTotals rows at a time. Empty means they match.
- */
 export const checkMembers = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {

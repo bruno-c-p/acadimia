@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Rebuilds src/fonts/*.woff2: Inter and Barlow Condensed, cut down to what the
-# app draws. Same characters as Fontsource's "latin" subset (Portuguese and
-# punctuation), but only the OpenType features the app uses (kerning,
-# ligatures, accents). Inter's stylistic sets and alternates were ~25% of
-# each file.
-#
-# Needs fonttools: pip install fonttools brotli
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)

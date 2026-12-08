@@ -4,13 +4,8 @@ import { cleanVolume } from '../../convex/volume'
 import { sameSet, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, Icon, Notice, Screen, SectionLabel, Title } from '../lib/ui'
 
-/**
- * One day's workout, to fix sets typed wrong: your own on any past day, and,
- * for the admin, anyone's in the group. Arrows step day by day up to today.
- */
 export default function PastDay({ day, date, today, userId }: { day: Day; date: string; today: string; userId?: string }) {
   const me = day.members.find((member) => member.isMe)
-  // Only the admin can look at someone else's sets here.
   const targetId = day.isAdmin && userId !== undefined ? userId : me?.userId
   const target = day.members.find((member) => member.userId === targetId)
   const asParam = target === undefined || target.isMe ? undefined : target.userId

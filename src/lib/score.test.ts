@@ -53,7 +53,7 @@ test('sets waiting on the phone replace what the server has for that exercise', 
     ['rafa', 'supino', 0, 60, 10],
   ]), { supino: [{ kg: 70, reps: 10 }, { kg: 70, reps: 8 }], removido: [{ kg: 1, reps: 1 }] })
   expect(mySets(merged, 'supino')).toEqual([{ setIndex: 0, kg: 70, reps: 10 }, { setIndex: 1, kg: 70, reps: 8 }])
-  expect(merged.entries).toHaveLength(3) // rafa's set stays, the removed exercise is ignored
+  expect(merged.entries).toHaveLength(3)
 })
 
 test('exercises done counts each exercise once per member', () => {
@@ -85,10 +85,10 @@ test('a set left undone on the phone is not counted and keeps the others in plac
 
 test('podium steps follow volume, not position', () => {
   expect(podiumHeight(5000, 5000)).toBe(140)
-  expect(podiumHeight(2500, 5000)).toBe(70) // half the kg, half the height
+  expect(podiumHeight(2500, 5000)).toBe(70)
   expect(podiumHeight(4900, 5000)).toBe(137)
-  expect(podiumHeight(500, 5000)).toBe(56) // floor so the text still fits
-  expect(podiumHeight(4000, 5000)).toBe(podiumHeight(4000, 5000)) // ties are the same height
+  expect(podiumHeight(500, 5000)).toBe(56)
+  expect(podiumHeight(4000, 5000)).toBe(podiumHeight(4000, 5000))
   expect(podiumHeight(0, 5000)).toBe(56)
   expect(podiumHeight(10, 0)).toBe(56)
 })

@@ -10,7 +10,6 @@ import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from
 
 const SET_CHOICES = [2, 3, 4, 5]
 
-/** Admin only: build the workout of a day, exercise by exercise, then publish it. */
 export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const days = upcomingDays(5)
   const [date, setDate] = useState(days[0].key)
@@ -41,7 +40,6 @@ export default function Admin({ groupId }: { groupId: Id<'groups'> }) {
   const exercises = day?.exercises ?? []
   const status = day?.workout?.status
   const hasEntries = (day?.entries.length ?? 0) > 0
-  // Alone there is nobody to publish to: the workout is live as soon as it has an exercise.
   const solo = day?.group.solo === true
 
   return (
@@ -249,7 +247,6 @@ function SetChoices({ choices, value, onChange }: { choices: number[]; value: nu
   )
 }
 
-/** Inline editor for an exercise already in the workout. Logged sets are kept. */
 function EditExercise({
   name: initialName,
   sets: initialSets,

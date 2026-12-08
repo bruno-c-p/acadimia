@@ -1,9 +1,3 @@
-/**
- * Property tests for the scoreboard:
- * - PR #6 / #28: sets waiting on the phone show on the board as if saved,
- *   with a skipped set leaving the others in their place.
- * - PR #14: podium steps and bars follow volume, not position.
- */
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { podiumHeight, rank, setsOf, shareOfLeader, sumVolumes, withPending, type Day } from './score'
@@ -16,7 +10,6 @@ const entries = fc.uniqueArray(
   fc.record({ userId: fc.constantFrom(...people), exerciseId: fc.constantFrom(...exercises), setIndex: fc.nat(3), kg: set.map((s) => s.kg), reps: set.map((s) => s.reps) }),
   { selector: (entry) => `${entry.userId}/${entry.exerciseId}/${entry.setIndex}`, maxLength: 20 },
 )
-// Pending sets can name exercises no longer in the workout ("removido").
 const pending = fc.dictionary(fc.constantFrom(...exercises, 'removido'), fc.array(fc.option(set, { nil: null }), { maxLength: 4 }))
 
 function day(rows: { userId: string; exerciseId: string; setIndex: number; kg: number; reps: number }[]): Day {
@@ -91,10 +84,9 @@ test('podium: more volume is never a shorter step, the leader is full height, al
 })
 
 test('podium: a near tie looks like a near tie, whatever the places', () => {
-  // The bug: steps had fixed heights per place, so 5000 vs 4990 looked like a blowout.
   fc.assert(
     fc.property(fc.integer({ min: 1000, max: 100_000 }), fc.integer({ min: 0, max: 100 }), (leader, gapPerMille) => {
-      const second = leader - Math.floor((leader * gapPerMille) / 1000) // within 10% of the leader
+      const second = leader - Math.floor((leader * gapPerMille) / 1000)
       const gap = podiumHeight(leader, leader) - podiumHeight(second, leader)
       expect(gap).toBeLessThanOrEqual(Math.ceil(140 * (gapPerMille / 1000)) + 1)
     }),

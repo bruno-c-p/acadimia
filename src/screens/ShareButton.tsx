@@ -1,6 +1,5 @@
 import { Icon } from '../lib/ui'
 
-/** The round button in a screen's header that opens the sheet. */
 export function ShareButton({ label, onClick, className = '' }: { label: string; onClick: () => void; className?: string }) {
   return (
     <button
