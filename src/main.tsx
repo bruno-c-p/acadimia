@@ -28,7 +28,12 @@ void updateSW
 
 keepDocumentPinned()
 
-createRoot(document.getElementById('root')!).render(
+// #root holds the skeleton written into index.html at build time, shown while
+// this file downloaded. The app's first render replaces it.
+const root = document.getElementById('root')!
+root.textContent = ''
+root.removeAttribute('data-shell')
+createRoot(root).render(
   <StrictMode>
     <ConvexAuthProvider
       client={convex}

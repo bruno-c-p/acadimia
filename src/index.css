@@ -1,11 +1,5 @@
-/* Latin only: it covers Portuguese (á, ç, õ…) and punctuation. The other
-   subsets (cyrillic, greek, vietnamese…) were precached by the service worker
-   on every install for nothing. */
-@import '@fontsource/inter/latin-400.css';
-@import '@fontsource/inter/latin-500.css';
-@import '@fontsource/inter/latin-600.css';
-@import '@fontsource/barlow-condensed/latin-600.css';
-@import '@fontsource/barlow-condensed/latin-700.css';
+/* Latin only: it covers Portuguese (á, ç, õ…) and punctuation. */
+@import './fonts/app.css';
 @import 'tailwindcss';
 
 /* "Placar" look: near-black ground, chalk text, lime for you/leading,
