@@ -478,8 +478,8 @@ test("last loads: my weights from the last time the same exercise showed up", as
   await add(DATE, "Remada", 3);
   await admin.mutation(api.workouts.publish, { groupId, date: DATE });
 
-  expect(await friend.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: bench, date: "2026-11-25", kg: [null, 50] }]);
-  expect(await admin.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: today, date: "2026-11-25", kg: [100] }]);
+  expect(await friend.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: bench, date: "2026-11-25", kg: [null, 50], reps: [null, 8] }]);
+  expect(await admin.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([{ exerciseId: today, date: "2026-11-25", kg: [100], reps: [5] }]);
   expect(await stranger.query(api.sets.lastLoads, { groupId, date: DATE })).toEqual([]);
 });
 

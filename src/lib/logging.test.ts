@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { nextExercise, suggestedKg } from './logging'
+import { lastSetsText, nextExercise, suggestedKg, suggestedSet } from './logging'
 import type { Day } from './score'
 
 describe('suggestedKg', () => {
@@ -19,6 +19,22 @@ describe('suggestedKg', () => {
   })
   test('nothing from last time, nothing suggested', () => {
     expect(suggestedKg(undefined, 0)).toBeNull()
+  })
+})
+
+describe('reps from last time', () => {
+  const last = { date: '2026-11-25', kg: [40, null, 42.5], reps: [10, null, 8] }
+  test('come with the weight of the same set', () => {
+    expect(suggestedSet(last, 0)).toEqual({ kg: 40, reps: 10 })
+    expect(suggestedSet(last, 1)).toEqual({ kg: 40, reps: 10 })
+    expect(suggestedSet(last, 4)).toEqual({ kg: 42.5, reps: 8 })
+  })
+  test('an older server without reps still suggests the weight', () => {
+    expect(suggestedSet({ date: '2026-11-25', kg: [40] }, 0)).toEqual({ kg: 40, reps: null })
+  })
+  test('the summary lists each set done as kg × reps', () => {
+    expect(lastSetsText(last)).toBe('40 kg × 10 · 42,5 kg × 8')
+    expect(lastSetsText({ date: '2026-11-25', kg: [40] })).toBe('40 kg')
   })
 })
 
