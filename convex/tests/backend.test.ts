@@ -278,6 +278,19 @@ test("copying another day brings its exercises but nobody's sets", async () => {
   expect((await t.run((ctx) => ctx.db.query("setEntries").collect())).length).toBe(1);
 });
 
+test("exercise names already used in the group, most used first, one spelling each, only for the admin", async () => {
+  const { admin, friend, stranger, groupId } = await setup();
+  await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-11-25", name: "Supino Reto", sets: 3 });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-11-25", name: "Remada", sets: 3 });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-11-27", name: "Agachamento", sets: 3 });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: "2026-11-27", name: "Supino reto", sets: 4 });
+  await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Elevação lateral", sets: 3 });
+
+  expect(await admin.query(api.workouts.exerciseNames, { groupId })).toEqual(["Supino reto", "Elevação lateral", "Agachamento", "Remada"]);
+  expect(await friend.query(api.workouts.exerciseNames, { groupId })).toEqual([]);
+  expect(await stranger.query(api.workouts.exerciseNames, { groupId })).toEqual([]);
+});
+
 test("profile: my days, places and records in the group", async () => {
   const { admin, friend, stranger, groupId } = await setup();
   const plan = async (date: string, name: string) => {
