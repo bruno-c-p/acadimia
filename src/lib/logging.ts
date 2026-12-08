@@ -1,7 +1,6 @@
 import { cleanVolume } from '../../convex/volume'
 import { formatKg } from './date'
 import type { DraftRow } from './drafts'
-import { mySets, type Day } from './score'
 
 export type LastLoad = { date: string; kg: (number | null)[]; reps?: (number | null)[] }
 
@@ -37,15 +36,6 @@ export function lastSetsText(last: LastLoad): string {
 
 export function kgText(kg: number): string {
   return String(kg).replace('.', ',')
-}
-
-export function nextExercise(day: Day, exerciseId: string) {
-  const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
-  for (let step = 1; step < day.exercises.length; step++) {
-    const candidate = day.exercises[(index + step) % day.exercises.length]
-    if (mySets(day, candidate.exerciseId).length === 0) return candidate
-  }
-  return undefined
 }
 
 export type ReadRows = {

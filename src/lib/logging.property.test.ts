@@ -1,8 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { DraftRow } from './drafts'
-import { canSaveRows, nextExercise, readRows, startRows, suggestedKg, type LastLoad } from './logging'
-import type { Day } from './score'
+import { canSaveRows, readRows, startRows, suggestedKg, type LastLoad } from './logging'
 
 const kg = fc.integer({ min: 1, max: 4000 }).map((quarter) => quarter / 4)
 const reps = fc.integer({ min: 1, max: 999 })
@@ -122,34 +121,6 @@ describe("last time's weights (PR #21)", () => {
         if (load.kg.every((value) => value === null)) expect(suggestion).toBeNull()
         else expect(load.kg).toContain(suggestion)
         if (i < load.kg.length && load.kg[i] !== null) expect(suggestion).toBe(load.kg[i])
-      }),
-    )
-  })
-})
-
-describe('the next exercise after saving (PR #21)', () => {
-  const me = 'eu'
-  const dayArb = fc.integer({ min: 1, max: 8 }).chain((count) =>
-    fc.tuple(fc.constant(count), fc.subarray(Array.from({ length: count }, (_, i) => i)), fc.nat(count - 1)),
-  )
-
-  test('is never the current one nor one already logged, and is missing only when all are done', () => {
-    fc.assert(
-      fc.property(dayArb, ([count, logged, current]) => {
-        const day = {
-          members: [{ userId: me, nickname: 'Eu', isMe: true, isAdmin: false }],
-          exercises: Array.from({ length: count }, (_, i) => ({ exerciseId: `e${i}`, name: `E${i}`, sets: 3 })),
-          entries: logged.map((i) => ({ exerciseId: `e${i}`, userId: me, setIndex: 0, kg: 10, reps: 10 })),
-        } as unknown as Day
-        const next = nextExercise(day, `e${current}`)
-        const others = Array.from({ length: count }, (_, i) => i).filter((i) => i !== current && !logged.includes(i))
-        if (others.length === 0) expect(next).toBeUndefined()
-        else {
-          const at = Number(next!.exerciseId.slice(1))
-          expect(others).toContain(at)
-          const order = others.map((i) => (i - current + count) % count)
-          expect((at - current + count) % count).toBe(Math.min(...order))
-        }
       }),
     )
   })

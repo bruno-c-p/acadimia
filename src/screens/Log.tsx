@@ -7,7 +7,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, kgText, lastSetsText, nextExercise, readRows, startRows, suggestedKg, suggestedSet, type LastLoad } from '../lib/logging'
+import { canSaveRows, kgText, lastSetsText, readRows, startRows, suggestedKg, suggestedSet, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
@@ -37,6 +37,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const saveOther = useMutation(api.sets.save)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [savedHere, setSavedHere] = useState(false)
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
     const draft = mine ? loadDraft(exerciseId) : undefined
@@ -78,6 +79,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const hasAuto = rows.some((row) => row.auto)
   const hadSaved = setsOf(day, exerciseId, target.userId).length > 0
   const canSave = canSaveRows(read, hadSaved)
+  const deleting = done === 0 && hadSaved
 
   const volumes = sumVolumes(day.entries.filter((entry) => entry.exerciseId === exerciseId && entry.userId !== target.userId))
   volumes.set(target.userId, total)
@@ -91,12 +93,11 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
     const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto } : row))
     setRows(next)
+    setSavedHere(false)
     if (mine) saveDraft(exerciseId, next)
   }
 
-  const next = logging ? nextExercise(day, exerciseId) : undefined
-
-  async function save(goNext: boolean) {
+  async function save(stay: boolean) {
     if (!canSave || sending || target === undefined) return
     const { sets } = read
     if (mine) {
@@ -104,14 +105,18 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       if (beaten !== null && record !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous: record })
       saveSets(exerciseId, sets)
       clearDraft(exerciseId)
-      navigate(goNext && next !== undefined ? `#/registrar/${next.exerciseId}` : backHref)
+      if (stay) setSavedHere(true)
+      else navigate(backHref)
       return
     }
     setSending(true)
     setError(null)
     try {
       await saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets })
-      navigate(backHref)
+      if (stay) {
+        setSavedHere(true)
+        setSending(false)
+      } else navigate(backHref)
     } catch (caught) {
       setError(messageFor(caught))
       setSending(false)
@@ -249,24 +254,18 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
           </span>
         ) : null}
         {error !== null && <ErrorNote>{error}</ErrorNote>}
-        <PrimaryButton type="button" disabled={!canSave || sending} onClick={() => save(true)}>
-          {sending
-            ? 'Salvando…'
-            : next !== undefined
-              ? 'Salvar e ir pro próximo'
-              : done > 0 && skipped > 0 && half === 0
-              ? `Salvar ${done} de ${parsed.length} séries`
-              : done === 0 && hadSaved
-                ? 'Apagar séries'
-                : 'Salvar séries'}
+        {savedHere && (
+          <span role="status" className="text-center text-[13px] font-semibold text-muted">
+            Salvo.
+          </span>
+        )}
+        <PrimaryButton type="button" disabled={!canSave || sending} onClick={() => save(false)}>
+          {sending ? 'Salvando…' : deleting ? 'Apagar séries' : 'Salvar e voltar pra lista'}
         </PrimaryButton>
-        {next !== undefined && (
-          <>
-            <span className="text-center text-[13px] text-muted">Próximo: {next.name}</span>
-            <TextButton type="button" disabled={!canSave} onClick={() => save(false)}>
-              Salvar e voltar pra lista
-            </TextButton>
-          </>
+        {!deleting && (
+          <TextButton type="button" disabled={!canSave || sending} onClick={() => save(true)}>
+            Salvar
+          </TextButton>
         )}
       </div>
     </Screen>
