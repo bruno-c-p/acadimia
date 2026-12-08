@@ -31,7 +31,7 @@ export function suggestedRow(last: LastLoad | undefined, i: number): DraftRow | 
 }
 
 export function untouched(row: DraftRow): boolean {
-  return row.auto === true && (row.autoReps === true || row.reps.trim() === '')
+  return (row.auto === true || row.kg.trim() === '') && (row.autoReps === true || row.reps.trim() === '')
 }
 
 export function lastSetsText(last: LastLoad): string {
