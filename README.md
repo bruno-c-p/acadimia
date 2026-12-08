@@ -23,7 +23,7 @@ séries de todos os exercícios.
 
 ## Tecnologias
 
-- [React 19](https://react.dev), [Vite](https://vite.dev) e [Tailwind CSS 4](https://tailwindcss.com), instalável como PWA ([vite-plugin-pwa](https://vite-pwa-org.netlify.app))
+- Componentes escritos em [React](https://react.dev) e rodando em [Preact](https://preactjs.com) (`preact/compat`, um décimo do tamanho do react-dom), com [Vite](https://vite.dev) e [Tailwind CSS 4](https://tailwindcss.com), instalável como PWA ([vite-plugin-pwa](https://vite-pwa-org.netlify.app))
 - [Convex](https://convex.dev) como backend e banco, com [Convex Auth](https://labs.convex.dev/auth) e passkeys
 - [Vitest](https://vitest.dev), [convex-test](https://www.npmjs.com/package/convex-test) e [fast-check](https://fast-check.dev) para testes, incluindo testes de propriedade
 - [oxlint](https://oxc.rs) e TypeScript no CI
@@ -33,8 +33,22 @@ séries de todos os exercícios.
 ```
 src/screens/   telas do app (Hoje, Ranking, Perfil, Montar, convite, login)
 src/lib/       regras do cliente: placar, fila offline, imagem de compartilhar
+src/fonts/     Inter e Barlow Condensed, recortadas por scripts/subset-fonts.sh
+sobre/         landing page pra quem ainda não entrou
 convex/        backend: schema, consultas, mutações e testes
 ```
+
+## Internet fraca
+
+- O `index.html` já traz o CSS e o esqueleto da tela Hoje: aparece antes de
+  qualquer outro arquivo chegar.
+- Ele também abre o websocket do Convex na hora; `src/lib/convex.ts` entrega
+  essa conexão pro cliente quando o JavaScript termina de baixar.
+- Só a tela Hoje vem no carregamento inicial. As outras carregam sob demanda e
+  são baixadas assim que o app fica ocioso.
+- Preact, Convex e o login ficam num arquivo `vendor` separado, que só muda
+  quando as bibliotecas mudam: depois de um deploy o celular baixa de novo só o
+  código do app.
 
 ## Rodar localmente
 

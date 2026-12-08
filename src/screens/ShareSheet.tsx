@@ -4,8 +4,9 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { weekRange } from '../lib/date'
 import { rank } from '../lib/score'
-import { renderShareImage, shareImage, SHARE_SIZES, rankingCard, type RankingCard, type ShareFormat, type ShareKind, type ShareSummary } from '../lib/shareCard'
-import { ErrorNote, Icon, PrimaryButton, TextButton } from '../lib/ui'
+import type { Day } from '../lib/score'
+import { renderShareImage, shareImage, SHARE_SIZES, rankingCard, summarize, type RankingCard, type ShareFormat, type ShareKind } from '../lib/shareCard'
+import { ErrorNote, PrimaryButton, TextButton } from '../lib/ui'
 
 type Rendered = { blob: Blob; url: string }
 type Key = `${ShareKind}-${ShareFormat}`
@@ -22,20 +23,6 @@ const FORMATS: { value: ShareFormat; label: string }[] = [
   { value: 'square', label: 'Quadrado 1:1' },
   { value: 'story', label: 'Stories 9:16' },
 ]
-
-/** The round button in a screen's header that opens the sheet. */
-export function ShareButton({ label, onClick, className = '' }: { label: string; onClick: () => void; className?: string }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk ${className}`}
-    >
-      <Icon d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-    </button>
-  )
-}
 
 /** True when this browser can hand an image file to the phone's share sheet. */
 function canShareFiles(): boolean {
@@ -55,14 +42,15 @@ function canShareFiles(): boolean {
  * tap goes straight to the share sheet.
  */
 export default function ShareSheet({
-  summary,
+  day,
   fileDate,
   groupId,
   hasWorkout,
   initialKind,
   onClose,
 }: {
-  summary: ShareSummary
+  /** The day as it was when the button was tapped. */
+  day: Day
   fileDate: string
   groupId: Id<'groups'>
   hasWorkout: boolean
@@ -70,6 +58,7 @@ export default function ShareSheet({
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const [summary] = useState(() => summarize(day, fileDate))
   const kinds = KINDS.filter((option) => hasWorkout || (option.value !== 'workout' && option.value !== 'today'))
   const [kind, setKind] = useState<ShareKind>(kinds.some((option) => option.value === initialKind) ? initialKind! : kinds[0].value)
   const [week] = useState(weekRange)

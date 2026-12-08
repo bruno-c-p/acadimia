@@ -10,17 +10,23 @@ import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
 import { Loading } from '../lib/skeleton'
-import Log from './Log'
-import PastDay from './PastDay'
-import Profile from './Profile'
-import Ranking from './Ranking'
 import { ScreenSkeleton } from './Skeletons'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 
-// Opened now and then, not on every visit: loaded on demand, and ahead of time once the app is idle.
+// Only Today comes with the app. Every other screen loads on demand, and ahead
+// of time once the app is idle (Log first: it is the next tap), so opening the
+// app downloads and runs less JavaScript but switching tabs stays instant.
+const loadLog = () => import('./Log')
+const loadRanking = () => import('./Ranking')
+const loadProfile = () => import('./Profile')
+const loadPastDay = () => import('./PastDay')
 const loadAdmin = () => import('./Admin')
 const loadInvite = () => import('./Invite')
+const Log = lazyScreen(loadLog)
+const Ranking = lazyScreen(loadRanking)
+const Profile = lazyScreen(loadProfile)
+const PastDay = lazyScreen(loadPastDay)
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
 const Import = lazyScreen(() => import('./Import'))
@@ -61,7 +67,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
-    preloadWhenIdle(loadAdmin, loadInvite)
+    preloadWhenIdle(loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -85,9 +91,27 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     // Today's sets come from the live subscription above; other days load on their own.
     return route.date === date ? <DayRoute route={route} day={day} today={date} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} />
   }
-  if (route.name === 'log') return <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)} />
-  if (route.name === 'ranking') return <Ranking day={day} groupId={groupId} />
-  if (route.name === 'profile') return <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
+  if (route.name === 'log') {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)} />
+      </Suspense>
+    )
+  }
+  if (route.name === 'ranking') {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Ranking day={day} groupId={groupId} />
+      </Suspense>
+    )
+  }
+  if (route.name === 'profile') {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
+      </Suspense>
+    )
+  }
   if (route.name === 'admin' && day.isAdmin) {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
@@ -134,7 +158,15 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
 type DayRouteName = Extract<Route, { name: 'day' | 'fix' }>
 
-function DayRoute({ route, day, today }: { route: DayRouteName; day: Day; today: string }) {
+function DayRoute(props: { route: DayRouteName; day: Day; today: string }) {
+  return (
+    <Suspense fallback={<ScreenSkeleton route={props.route} />}>
+      <DayScreen {...props} />
+    </Suspense>
+  )
+}
+
+function DayScreen({ route, day, today }: { route: DayRouteName; day: Day; today: string }) {
   if (route.name === 'day') return <PastDay day={day} date={route.date} today={today} userId={route.userId} />
   // The admin is the only one who can open someone else's sets; Log checks the person is in the group.
   const userId = day.isAdmin ? route.userId : undefined
