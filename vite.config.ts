@@ -1,8 +1,9 @@
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
+import preact from '@preact/preset-vite'
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, type Plugin } from 'vite'
+import { createServer, defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 function buildId(): string {
@@ -26,12 +27,73 @@ function versionFile(): Plugin {
   }
 }
 
+function syncUrl(): Plugin {
+  let address = ''
+  let url = ''
+  return {
+    name: 'acadimia-sync-url',
+    configResolved(config) {
+      address = String(config.env.VITE_CONVEX_URL ?? '')
+      const { version } = JSON.parse(readFileSync(new URL('./node_modules/convex/package.json', import.meta.url), 'utf8')) as { version: string }
+      const match = /^(https?):\/\/(.+)$/.exec(address)
+      if (match) url = `${match[1] === 'https' ? 'wss' : 'ws'}://${match[2]}/api/${version}/sync`
+    },
+    transformIndexHtml(html) {
+      const preconnect = address === '' ? [] : [{ tag: 'link', attrs: { rel: 'preconnect', href: address, crossorigin: true }, injectTo: 'head' as const }]
+      return { html: html.replace('%ACADIMIA_SYNC_URL%', url), tags: preconnect }
+    },
+  }
+}
+
+function paintFromHtml(): Plugin {
+  let shell: string | undefined
+  return {
+    name: 'acadimia-paint-from-html',
+    apply: 'build',
+    async buildStart() {
+      const server = await createServer({
+        configFile: false,
+        root: fileURLToPath(new URL('.', import.meta.url)),
+        logLevel: 'silent',
+        appType: 'custom',
+        server: { middlewareMode: true, hmr: false, ws: false },
+        plugins: [preact()],
+      })
+      try {
+        const module = (await server.ssrLoadModule('/src/shell.tsx')) as { renderShell: () => string }
+        shell = module.renderShell()
+      } finally {
+        await server.close()
+      }
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle, path }) {
+        if (bundle === undefined) return html
+        html = html.replace(/<link rel="stylesheet"(?: crossorigin)? href="\/(assets\/[^"]+\.css)">/g, (tag, fileName: string) => {
+          const asset = bundle[fileName]
+          if (asset?.type !== 'asset') return tag
+          delete bundle[fileName]
+          return `<style>${String(asset.source)}</style>`
+        })
+        if (path === '/index.html' && shell !== undefined) html = html.replace('<div id="root" data-shell></div>', `<div id="root" data-shell>${shell}</div>`)
+        return html
+      },
+    },
+  }
+}
+
 export default defineConfig({
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         sobre: fileURLToPath(new URL('./sobre/index.html', import.meta.url)),
+      },
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /node_modules[\\/](preact[\\/]|convex[\\/]|@convex-dev[\\/]auth[\\/]dist[\\/](react|browser)[\\/])/ }],
+        },
       },
     },
   },
@@ -40,7 +102,9 @@ export default defineConfig({
   },
   plugins: [
     versionFile(),
-    react(),
+    paintFromHtml(),
+    syncUrl(),
+    preact(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',

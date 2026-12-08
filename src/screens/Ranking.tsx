@@ -1,15 +1,17 @@
 import { useQuery } from 'convex/react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, todayKey, weekRange } from '../lib/date'
 import { dayStandings, exercisesDone, initials, podiumHeight, rank, shareOfLeader, type Day, type Standing } from '../lib/score'
-import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Heading, Icon, TabScreen } from '../lib/ui'
-import ShareSheet, { ShareButton } from './ShareSheet'
+import { lazyScreen } from '../lib/lazy'
+import { ShareButton } from './ShareButton'
+import { RankingFootnote, type Period } from './RankingFootnote'
 import { RankingListSkeleton } from './Skeletons'
 
-type Period = 'today' | 'week' | 'all'
+const ShareSheet = lazyScreen(() => import('./ShareSheet'))
+
 const PERIODS: { id: Period; label: string }[] = [
   { id: 'today', label: 'Hoje' },
   { id: 'week', label: 'Semana' },
@@ -18,7 +20,7 @@ const PERIODS: { id: Period; label: string }[] = [
 
 export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'groups'> }) {
   const [period, setPeriod] = useState<Period>('today')
-  const [sharing, setSharing] = useState<ShareSummary | null>(null)
+  const [sharing, setSharing] = useState<Day | null>(null)
   const range = period === 'week' ? weekRange() : {}
   const totals = useQuery(api.ranking.totals, period === 'today' ? 'skip' : { groupId, ...range })
 
@@ -37,18 +39,20 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
   return (
     <TabScreen current="ranking" isAdmin={day.isAdmin}>
       <Heading eyebrow={`${day.group.name} · ${count(day.members.length, 'pessoa', 'pessoas')}`} title="Ranking">
-        <ShareButton label="Compartilhar ranking" onClick={() => setSharing(summarize(day, todayKey()))} className="shrink-0" />
+        <ShareButton label="Compartilhar ranking" onClick={() => setSharing(day)} className="shrink-0" />
       </Heading>
 
       {sharing !== null && (
+        <Suspense fallback={null}>
         <ShareSheet
-          summary={sharing}
+          day={sharing}
           fileDate={todayKey()}
           groupId={groupId}
           hasWorkout={day.workout !== null}
           initialKind={period}
           onClose={() => setSharing(null)}
         />
+        </Suspense>
       )}
 
       <div role="group" aria-label="Período" className="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">
@@ -123,14 +127,5 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
 
       <RankingFootnote period={period} />
     </TabScreen>
-  )
-}
-
-export function RankingFootnote({ period }: { period: Period }) {
-  return (
-    <p className="mt-3.5 mb-0 text-xs leading-[1.45] text-muted">
-      Volume = carga × repetições, somando todas as séries de todos os exercícios
-      {period === 'today' ? ' do dia. O placar fecha às 23:59.' : period === 'week' ? ' de segunda a domingo.' : ' desde o começo do grupo.'}
-    </p>
   )
 }

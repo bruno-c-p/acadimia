@@ -1,5 +1,5 @@
 import type { Route } from '../lib/router'
-import { RankingFootnote } from './Ranking'
+import { RankingFootnote } from './RankingFootnote'
 import { Bone, Loading, TextBone } from '../lib/skeleton'
 import { Heading, Icon, SectionLabel, TabScreen } from '../lib/ui'
 

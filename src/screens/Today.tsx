@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shortDate } from '../lib/date'
 import { dayStandings, exerciseStandings, mySets, nameList, sameSet, type Day } from '../lib/score'
-import { summarize, type ShareSummary } from '../lib/shareCard'
 import { Heading, Icon, Notice, SectionLabel, TabScreen } from '../lib/ui'
-import ShareSheet, { ShareButton } from './ShareSheet'
+import { lazyScreen } from '../lib/lazy'
+import { ShareButton } from './ShareButton'
+
+const ShareSheet = lazyScreen(() => import('./ShareSheet'))
 
 export default function Today({
   day,
@@ -23,14 +25,14 @@ export default function Today({
   const done = day.exercises.filter((exercise) => mySets(day, exercise.exerciseId).length > 0).length
   const left = day.exercises.length - done
   const idle = standings.filter((member) => member.volume <= 0 && !member.isMe).map((member) => member.nickname)
-  const [sharing, setSharing] = useState<ShareSummary | null>(null)
+  const [sharing, setSharing] = useState<Day | null>(null)
   const solo = day.group.solo === true
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin} solo={solo}>
       <Heading eyebrow={`${shortDate(date)} · ${day.group.name}`} title="Treino do dia">
         <div className="flex shrink-0 gap-2">
-          <ShareButton label={day.workout !== null ? 'Compartilhar treino' : 'Compartilhar ranking'} onClick={() => setSharing(summarize(day, date))} />
+          <ShareButton label={day.workout !== null ? 'Compartilhar treino' : 'Compartilhar ranking'} onClick={() => setSharing(day)} />
           <a
             href="#/convidar"
             aria-label={solo ? 'Seus grupos' : requestCount === 0 ? 'Convidar amigos' : `Convidar amigos · ${requestCount === 1 ? '1 pedido' : `${requestCount} pedidos`} pra entrar`}
@@ -47,7 +49,9 @@ export default function Today({
       </Heading>
 
       {sharing !== null && (
-        <ShareSheet summary={sharing} fileDate={date} groupId={groupId} hasWorkout={day.workout !== null} onClose={() => setSharing(null)} />
+        <Suspense fallback={null}>
+          <ShareSheet day={sharing} fileDate={date} groupId={groupId} hasWorkout={day.workout !== null} onClose={() => setSharing(null)} />
+        </Suspense>
       )}
 
       {solo && day.exercises.length === 0 ? (

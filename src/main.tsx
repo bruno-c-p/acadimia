@@ -25,7 +25,10 @@ void updateSW
 
 keepDocumentPinned()
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!
+root.textContent = ''
+root.removeAttribute('data-shell')
+createRoot(root).render(
   <StrictMode>
     <ConvexAuthProvider
       client={convex}

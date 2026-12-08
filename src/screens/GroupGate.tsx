@@ -2,6 +2,7 @@ import { useMutation, useQuery } from 'convex/react'
 import { useState, type FormEvent } from 'react'
 import { TextBone } from '../lib/skeleton'
 import { api } from '../../convex/_generated/api'
+import { cleanInput } from '../lib/cleanInput'
 import { useAction } from '../lib/errors'
 import { selectGroup } from '../lib/group'
 import { recallNickname } from '../lib/nickname'
@@ -89,7 +90,7 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
             id="codigo"
             label="Código do grupo"
             value={code}
-            onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+            onChange={(event) => setCode(cleanInput(event, (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)))}
             autoComplete="off"
             autoCapitalize="characters"
             className="h-16 text-center font-display text-4xl font-bold tracking-[0.3em] uppercase"

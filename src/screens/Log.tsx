@@ -1,11 +1,12 @@
 import { useMutation } from 'convex/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, longDate, shortDate } from '../lib/date'
 import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
+import { cleanInput } from '../lib/cleanInput'
 import { canSaveRows, kgText, nextExercise, readRows, startRows, suggestedKg, type LastLoad } from '../lib/logging'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
@@ -84,8 +85,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
   const above = targetIndex > 0 ? board[targetIndex - 1] : undefined
   const othersHaveVolume = board.some((member) => member.userId !== target.userId && member.volume > 0)
 
-  function update(i: number, field: 'kg' | 'reps', value: string) {
-    const clean = value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6)
+  function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
+    const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
     const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto } : row))
     setRows(next)
     if (mine) saveDraft(exerciseId, next)
@@ -181,7 +182,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
                 aria-label={`Carga em kg da ${i + 1}ª série`}
                 placeholder="kg"
                 value={row.kg}
-                onChange={(event) => update(i, 'kg', event.target.value)}
+                onChange={(event) => update(i, 'kg', event)}
                 {...selectOnFocus}
                 className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${row.auto && set.reps === null ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
@@ -192,7 +193,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load }: P
                 aria-label={`Repetições da ${i + 1}ª série`}
                 placeholder="reps"
                 value={row.reps}
-                onChange={(event) => update(i, 'reps', event.target.value)}
+                onChange={(event) => update(i, 'reps', event)}
                 {...selectOnFocus}
                 className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none focus:border-lime ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />

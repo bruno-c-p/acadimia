@@ -1,16 +1,11 @@
-@import '@fontsource/inter/latin-400.css';
-@import '@fontsource/inter/latin-500.css';
-@import '@fontsource/inter/latin-600.css';
-@import '@fontsource/barlow-condensed/latin-600.css';
-@import '@fontsource/barlow-condensed/latin-700.css';
-@import '@fontsource/barlow-condensed/latin-800.css';
+@import '../src/fonts/landing.css';
 
 *{box-sizing:border-box}
 body{margin:0;background:#0f100d;-webkit-font-smoothing:antialiased}
 a{color:#c6f135;text-decoration:none}
 a:hover{color:#e4ff8a}
 .c{max-width:1280px;margin:0 auto;padding-left:clamp(20px,4.4vw,56px);padding-right:clamp(20px,4.4vw,56px)}
-.d{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:700;line-height:1;text-transform:uppercase}
+.d{font-family:'Barlow Condensed','Barlow Fallback R','Barlow Fallback',sans-serif;font-weight:700;line-height:1;text-transform:uppercase}
 .nav{display:flex;gap:32px}
 .fit{container-type:inline-size}
 .h1{font-size:max(58px,13.15cqw)}
@@ -19,7 +14,7 @@ a:hover{color:#e4ff8a}
 .dots{background-color:#12130f;background-image:radial-gradient(rgba(243,241,231,.1) 1px,transparent 1.5px);background-size:16px 16px}
 .board{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.5fr) auto;column-gap:clamp(12px,2vw,28px);row-gap:6px}
 .row{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center}
-.tl{display:flex;align-items:flex-end;justify-content:flex-end;gap:.07em;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-size:clamp(24px,3.3vw,46px);line-height:1;perspective:400px}
+.tl{display:flex;align-items:flex-end;justify-content:flex-end;gap:.07em;font-family:'Barlow Condensed','Barlow Fallback R','Barlow Fallback',sans-serif;font-size:clamp(24px,3.3vw,46px);line-height:1;perspective:400px}
 .tl b{display:flex;align-items:center;justify-content:center;width:.7em;height:1.2em;border-radius:.13em;font-weight:700;color:#f3f1e7;background:linear-gradient(#2c2f26 0 48.5%,#0f100d 48.5% 51.5%,#22251d 51.5%);animation:flip .55s both}
 .tl .p{width:.3em;background:none}
 .tl i{font-style:normal;font-weight:700;font-size:.42em;letter-spacing:.05em;margin-left:.3em;padding-bottom:.42em;text-transform:uppercase}

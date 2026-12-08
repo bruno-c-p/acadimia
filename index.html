@@ -8,8 +8,13 @@
     <meta name="theme-color" content="#0F100D" />
     <meta name="description" content="Disputa de treino entre amigos: quem move mais peso sobe no ranking." />
     <title>Acadimia</title>
+    <style>
+      #root[data-shell] * { font-family: system-ui, -apple-system, sans-serif !important; }
+      #root[data-shell] h1 { visibility: hidden; }
+      [data-no-shell] #root[data-shell] { visibility: hidden; }
+    </style>
     <script>
-      ;(function () {
+      var leaving = (function () {
         try {
           var url = new URL(location.href)
           if (url.searchParams.has('entrar')) {
@@ -24,13 +29,31 @@
             var key = localStorage.key(i) || ''
             if (key.indexOf('__convexAuthRefreshToken') === 0 || key.indexOf('acadimia.') === 0) return
           }
+          document.documentElement.style.display = 'none'
           location.replace('/sobre/')
+          return true
         } catch (e) {}
       })()
+      try {
+        var today = location.hash.length <= 2 && !/[?&]codigo=/.test(location.search)
+        var signedIn = false
+        for (var j = 0; j < localStorage.length; j++) {
+          if ((localStorage.key(j) || '').indexOf('__convexAuthRefreshToken') === 0) signedIn = true
+        }
+        if (!today || !signedIn) document.documentElement.setAttribute('data-no-shell', '')
+      } catch (e) {
+        document.documentElement.setAttribute('data-no-shell', '')
+      }
+      var syncUrl = '%ACADIMIA_SYNC_URL%'
+      if (!leaving && syncUrl) {
+        try {
+          window.__acadimiaSocket = new WebSocket(syncUrl)
+        } catch (e) {}
+      }
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" data-shell></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
