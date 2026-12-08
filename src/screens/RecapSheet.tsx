@@ -33,6 +33,7 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
         const url = URL.createObjectURL(blob)
         shown.current = url
         setImage({ blob, url, key })
+        setFailed(false)
       })
       .catch(() => !cancelled && setFailed(true))
     return () => {

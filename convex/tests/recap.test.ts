@@ -36,7 +36,7 @@ async function group() {
       if (sets.dani) await friend.mutation(api.sets.save, { exerciseId, sets: sets.dani });
     }
   }
-  return { admin, friend, stranger, groupId, day };
+  return { t, admin, friend, stranger, groupId, day };
 }
 
 test("the year recap adds up my volume, favorite exercise, heaviest lift, records and who trained most", async () => {
@@ -77,8 +77,12 @@ test("the year recap adds up my volume, favorite exercise, heaviest lift, record
 });
 
 test("a month without workouts comes back empty and drafts don't count", async () => {
-  const { admin, groupId, day } = await group();
-  await day("2026-10-10", { Supino: {} }, false);
+  const { t, admin, groupId, day } = await group();
+  await day("2026-10-10", { Supino: { nina: [{ kg: 50, reps: 10 }] } });
+  expect((await admin.query(api.recap.get, { groupId, from: "2026-10-01", to: "2026-10-31" }))?.volume).toBe(500);
+  await t.run(async (ctx) => {
+    for (const workout of await ctx.db.query("workouts").collect()) await ctx.db.patch("workouts", workout._id, { status: "draft" });
+  });
   const empty = await admin.query(api.recap.get, { groupId, from: "2026-10-01", to: "2026-10-31" });
   expect(empty).toMatchObject({ volume: 0, days: 0, volumePosition: null, favorite: null, heaviest: null, records: 0, bestDay: null, groupVolume: 0 });
 });
