@@ -4,7 +4,7 @@ import type { FocusEvent, SyntheticEvent } from 'react'
 // iOS Safari places it late, after the keyboard opens, and later still when it was already open.
 const GRACE_MS = 1000
 
-const justFocused = new Map<HTMLInputElement, { at: number; value: string }>()
+const justFocused = new WeakMap<HTMLInputElement, { at: number; value: string }>()
 
 function selectAll(input: HTMLInputElement) {
   if (document.activeElement !== input) return
