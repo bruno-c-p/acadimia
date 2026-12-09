@@ -1,6 +1,10 @@
 import type { FocusEvent, SyntheticEvent } from 'react'
 
-const justFocused = new WeakSet<HTMLInputElement>()
+// How long after the tap that focused a field the browser may still move the caret.
+// iOS Safari places it late, after the keyboard opens, and later still when it was already open.
+const GRACE_MS = 1000
+
+const justFocused = new Map<HTMLInputElement, { at: number; value: string }>()
 
 function selectAll(input: HTMLInputElement) {
   if (document.activeElement !== input) return
@@ -11,25 +15,46 @@ function selectAll(input: HTMLInputElement) {
   }
 }
 
+function settling(input: HTMLInputElement): boolean {
+  const focus = justFocused.get(input)
+  if (focus === undefined) return false
+  if (performance.now() - focus.at <= GRACE_MS && input.value === focus.value) return true
+  justFocused.delete(input)
+  return false
+}
+
 function keepSelection(event: SyntheticEvent<HTMLInputElement>) {
   const input = event.currentTarget
-  if (!justFocused.has(input)) return
+  if (!settling(input)) return
   event.preventDefault()
   selectAll(input)
+}
+
+// The browser collapsing the selection to a caret right after focus undoes the select all, so redo it.
+function onSelectionChange() {
+  const input = document.activeElement
+  if (!(input instanceof HTMLInputElement) || !settling(input)) return
+  if (input.value !== '' && input.selectionStart === input.selectionEnd) selectAll(input)
+}
+
+if (typeof document !== 'undefined') document.addEventListener('selectionchange', onSelectionChange)
+
+function release(event: SyntheticEvent<HTMLInputElement>) {
+  justFocused.delete(event.currentTarget)
 }
 
 export const selectOnFocus = {
   onFocus(event: FocusEvent<HTMLInputElement>) {
     const input = event.currentTarget
-    justFocused.add(input)
+    justFocused.set(input, { at: performance.now(), value: input.value })
     selectAll(input)
     requestAnimationFrame(() => selectAll(input))
     setTimeout(() => selectAll(input), 50)
-    setTimeout(() => justFocused.delete(input), 600)
   },
   onPointerUp: keepSelection,
   onMouseUp: keepSelection,
-  onBlur(event: FocusEvent<HTMLInputElement>) {
-    justFocused.delete(event.currentTarget)
-  },
+  onClick: keepSelection,
+  onTouchEnd: keepSelection,
+  onKeyDown: release,
+  onBlur: release,
 }
