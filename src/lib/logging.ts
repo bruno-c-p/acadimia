@@ -1,29 +1,51 @@
 import { cleanVolume } from '../../convex/volume'
+import { formatKg } from './date'
 import type { DraftRow } from './drafts'
-import { mySets, type Day } from './score'
 
-export type LastLoad = { date: string; kg: (number | null)[] }
+export type LastLoad = { date: string; kg: (number | null)[]; reps?: (number | null)[] }
+
+export type LastSet = { kg: number; reps: number | null }
+
+export function suggestedSet(last: LastLoad | undefined, i: number): LastSet | null {
+  if (last === undefined) return null
+  const at = (index: number): LastSet | null => {
+    const kg = last.kg[index]
+    return kg == null ? null : { kg, reps: last.reps?.[index] ?? null }
+  }
+  for (let index = Math.min(i, last.kg.length - 1); index >= 0; index--) {
+    const set = at(index)
+    if (set !== null) return set
+  }
+  const first = last.kg.findIndex((kg) => kg != null)
+  return first === -1 ? null : at(first)
+}
 
 export function suggestedKg(last: LastLoad | undefined, i: number): number | null {
-  if (last === undefined) return null
-  for (let at = Math.min(i, last.kg.length - 1); at >= 0; at--) {
-    const kg = last.kg[at]
-    if (kg != null) return kg
-  }
-  return last.kg.find((kg) => kg != null) ?? null
+  return suggestedSet(last, i)?.kg ?? null
+}
+
+export function suggestedRow(last: LastLoad | undefined, i: number): DraftRow | null {
+  const set = suggestedSet(last, i)
+  if (set === null) return null
+  return set.reps === null ? { kg: kgText(set.kg), reps: '', auto: true } : { kg: kgText(set.kg), reps: String(set.reps), auto: true, autoReps: true }
+}
+
+export function untouched(row: DraftRow): boolean {
+  return (row.auto === true || row.kg.trim() === '') && (row.autoReps === true || row.reps.trim() === '')
+}
+
+export function lastSetsText(last: LastLoad): string {
+  return last.kg
+    .flatMap((kg, i) => {
+      if (kg == null) return []
+      const reps = last.reps?.[i]
+      return [reps == null ? `${formatKg(kg)} kg` : `${formatKg(kg)} kg × ${reps}`]
+    })
+    .join(' · ')
 }
 
 export function kgText(kg: number): string {
   return String(kg).replace('.', ',')
-}
-
-export function nextExercise(day: Day, exerciseId: string) {
-  const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
-  for (let step = 1; step < day.exercises.length; step++) {
-    const candidate = day.exercises[(index + step) % day.exercises.length]
-    if (mySets(day, candidate.exerciseId).length === 0) return candidate
-  }
-  return undefined
 }
 
 export type ReadRows = {
@@ -41,10 +63,7 @@ export function toNumber(text: string): number | null {
 }
 
 export function readRows(rows: DraftRow[]): ReadRows {
-  const parsed = rows.map((row) => {
-    const reps = toNumber(row.reps)
-    return { kg: row.auto && reps === null ? null : toNumber(row.kg), reps }
-  })
+  const parsed = rows.map((row) => (untouched(row) ? { kg: null, reps: null } : { kg: toNumber(row.kg), reps: toNumber(row.reps) }))
   const sets = parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null))
   const complete = sets.filter((set) => set !== null).length
   const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
@@ -67,7 +86,6 @@ export function startRows(
     if (kept !== undefined) return kept
     const set = saved.find((item) => item.setIndex === i)
     if (set !== undefined) return { kg: kgText(set.kg), reps: String(set.reps) }
-    const suggestion = suggestedKg(lastLoad, i)
-    return suggestion === null ? { kg: '', reps: '' } : { kg: kgText(suggestion), reps: '', auto: true }
+    return suggestedRow(lastLoad, i) ?? { kg: '', reps: '' }
   })
 }
