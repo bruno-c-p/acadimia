@@ -5,8 +5,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
 import { suggestNames } from '../lib/exerciseNames'
 import { useAction } from '../lib/errors'
-import { TextBone } from '../lib/skeleton'
-import { AdminListSkeleton } from './Skeletons'
+import { Bone, TextBone } from '../lib/skeleton'
+import { AdminListSkeleton, CopyListSkeleton, DAY_PENDING } from './Skeletons'
 import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
@@ -46,7 +46,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
 
   return (
     <TabScreen current="admin" isAdmin solo={solo}>
-      <Heading eyebrow={solo ? 'Treino solo' : 'Só o admin vê esta aba'} title="Montar treino" />
+      <Heading eyebrow={day === undefined ? <TextBone>Só o admin vê esta aba</TextBone> : solo ? 'Treino solo' : 'Só o admin vê esta aba'} title="Montar treino" />
 
       <div role="group" aria-label="Dia do treino" className="mt-4 grid grid-cols-5 gap-1.5">
         {days.map((item) => (
@@ -55,7 +55,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
             type="button"
             aria-pressed={date === item.key}
             onClick={() => { setDate(item.key); setError(null); setEditing(null); setCopying(false) }}
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : withWorkout.has(item.key) ? 'bg-surface text-muted' : 'border border-dashed border-line-strong text-muted'}`}
+            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-muted' : 'border border-dashed border-line-strong text-muted'}`}
           >
             <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
             <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
@@ -146,7 +146,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
             </button>
           </div>
           {recent === undefined ? (
-            <p className="m-0 text-sm text-muted">Carregando…</p>
+            <CopyListSkeleton />
           ) : recent.length === 0 ? (
             <p className="m-0 text-sm text-muted">Nenhum treino antes deste dia pra copiar.</p>
           ) : (
@@ -207,7 +207,9 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
 
       <div className="mt-4 flex flex-col gap-2">
         {error !== null && <ErrorNote>{error}</ErrorNote>}
-        {solo ? (
+        {day === undefined ? (
+          <Bone className="h-14 rounded-2xl" />
+        ) : solo ? (
           exercises.length > 0 && (
             <a href="#/" className="flex h-14 items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
               {date === days[0].key ? 'Bora treinar' : 'Pronto'}

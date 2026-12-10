@@ -6,7 +6,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shortDate } from '../lib/date'
 import { chartPoints } from '../lib/history'
 import { dayHref } from '../lib/router'
-import { Loading } from '../lib/skeleton'
+import { ExerciseSkeleton } from './Skeletons'
 import { BackLink, Eyebrow, ErrorNote, Icon, Notice, Screen, SectionLabel } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
 
@@ -36,7 +36,7 @@ export default function Exercise({ groupId, name, today }: { groupId: Id<'groups
       <h1 className="m-0 mt-1 font-display text-[40px] leading-none font-bold uppercase">{data?.name ?? name}</h1>
 
       {data === undefined ? (
-        <Loading className="m-auto text-sm text-muted">Carregando o histórico…</Loading>
+        <ExerciseSkeleton />
       ) : data === null ? (
         <ErrorNote>Você não está mais neste grupo.</ErrorNote>
       ) : data.points.length === 0 ? (
