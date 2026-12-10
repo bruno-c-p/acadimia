@@ -9,7 +9,7 @@ import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
-import { PastDayScreenSkeleton, ScreenSkeleton } from './Skeletons'
+import { LogSkeleton, PastDayScreenSkeleton, ScreenSkeleton } from './Skeletons'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 
@@ -184,6 +184,7 @@ function OtherDay({ route, groupId, today, connected, current }: { route: DayRou
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
   const pending = usePendingSets()
   if (fresh === undefined) {
+    if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
     return <PastDayScreenSkeleton group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
   }
   if (fresh === null) {

@@ -17,8 +17,11 @@ export function ScreenSkeleton({ route }: { route: Route }) {
     )
   }
   if (route.name === 'day') return <PastDayScreenSkeleton />
-  if (route.name === 'log' || route.name === 'fix') return <LogSkeleton />
-  if (route.name === 'invite' || route.name === 'import' || route.name === 'groups') return <PageSkeleton />
+  if (route.name === 'log') return <LogSkeleton />
+  if (route.name === 'fix') return <LogSkeleton href={`#/dia/${route.date}`} />
+  if (route.name === 'invite') return <PageSkeleton href="#/" eyebrow={<TextBone>Grupo da academia</TextBone>} title={<TextBone>Chame a galera</TextBone>} />
+  if (route.name === 'import') return <PageSkeleton href="#/perfil" eyebrow="Treino solo" title="Importar do Hevy" />
+  if (route.name === 'groups') return <PageSkeleton href="#/convidar" eyebrow="Mais um grupo" title="Entrar no grupo" />
   if (route.name === 'ranking') {
     return (
       <TabScreen current="ranking" isAdmin={false}>
@@ -79,15 +82,13 @@ function BackRow({ eyebrow, href = '#/' }: { eyebrow: ReactNode; href?: string }
   )
 }
 
-function PageSkeleton() {
+function PageSkeleton({ href, eyebrow, title }: { href: string; eyebrow: ReactNode; title: ReactNode }) {
   return (
     <Screen>
       <Loading>
-        <BackRow eyebrow={<TextBone>Grupo da academia</TextBone>} />
+        <BackRow eyebrow={eyebrow} href={href} />
         <div className="mt-1 flex flex-col gap-1.5">
-          <Title>
-            <TextBone>Chame a galera</TextBone>
-          </Title>
+          <Title>{title}</Title>
           <TextBone className="text-[15px] leading-[1.45]">Mande o código ou o link pra galera.</TextBone>
         </div>
         <Bone className="mt-6 h-[180px] rounded-[20px]" />
@@ -96,11 +97,11 @@ function PageSkeleton() {
   )
 }
 
-function LogSkeleton() {
+export function LogSkeleton({ href = '#/' }: { href?: string }) {
   return (
     <Screen>
       <Loading>
-        <BackRow eyebrow={<TextBone>Exercício 1 de 6</TextBone>} />
+        <BackRow eyebrow={<TextBone>Exercício 1 de 6</TextBone>} href={href} />
         <div className="mt-1 flex flex-col gap-1">
           <TextBone className="font-display text-[40px] leading-none font-bold uppercase">Supino reto</TextBone>
           <TextBone className="text-sm">Volume = carga × reps, somando as séries.</TextBone>
