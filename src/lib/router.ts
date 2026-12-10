@@ -67,6 +67,7 @@ export function navKind(from: Route, to: Route): Nav | null {
 let current = typeof window === 'undefined' ? '' : window.location.hash
 const listeners = new Set<() => void>()
 const scrolls = new Map<string, number>()
+const trail: string[] = [current]
 let running: ViewTransition | null = null
 
 function scroller() {
@@ -85,7 +86,12 @@ function placeScroll(hash: string, kind: Nav | null) {
 function onHashChange() {
   const next = window.location.hash
   if (next === current) return
-  const kind = navKind(parse(current), parse(next))
+  const from = parse(current)
+  const to = parse(next)
+  const back = trail.length > 1 && trail[trail.length - 2] === next
+  if (back) trail.pop()
+  else if (trail.push(next) > 50) trail.shift()
+  const kind = back && navKind(from, to) === 'push' && depth(from) === depth(to) ? 'pop' : navKind(from, to)
   const root = scroller()
   if (root !== null) scrolls.set(current, root.scrollTop)
   if (kind === null || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
@@ -103,11 +109,14 @@ function onHashChange() {
     placeScroll(next, kind)
   })
   running = transition
-  transition.finished.finally(() => {
-    if (running !== transition) return
-    running = null
-    delete html.dataset.nav
-  })
+  transition.ready.catch(() => {})
+  transition.finished
+    .catch(() => {})
+    .finally(() => {
+      if (running !== transition) return
+      running = null
+      delete html.dataset.nav
+    })
 }
 
 if (typeof window !== 'undefined') window.addEventListener('hashchange', onHashChange)

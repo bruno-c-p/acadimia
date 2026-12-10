@@ -9,8 +9,7 @@ export default function RecordToast() {
   const leaving = live === null && shown !== null
   useEffect(() => {
     if (!leaving) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const timer = setTimeout(() => setShown(null), reduce ? 0 : 400)
+    const timer = setTimeout(() => setShown(null), 400)
     return () => clearTimeout(timer)
   }, [leaving])
   const celebration = live ?? shown
