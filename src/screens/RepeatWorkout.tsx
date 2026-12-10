@@ -6,6 +6,7 @@ import { upcomingDays } from '../lib/date'
 import { useAction } from '../lib/errors'
 import { navigate } from '../lib/router'
 import { ErrorNote, Icon } from '../lib/ui'
+import { DAY_PENDING } from './Skeletons'
 
 /**
  * Admin (or someone training alone): copies the exercises of a past day into
@@ -52,7 +53,7 @@ export default function RepeatWorkout({ groupId, fromDate }: { groupId: Id<'grou
                 navigate(`#/montar/${item.key}`)
               })
             }
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${withWorkout.has(item.key) ? 'bg-surface text-chalk' : 'border border-dashed border-line-strong text-chalk'}`}
+            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-chalk' : 'border border-dashed border-line-strong text-chalk'}`}
           >
             <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
             <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>

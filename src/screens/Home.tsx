@@ -2,15 +2,14 @@ import { useQuery } from 'convex/react'
 import { Suspense, useEffect, useMemo } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { todayKey } from '../lib/date'
+import { longDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
 import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
-import { Loading } from '../lib/skeleton'
-import { ScreenSkeleton } from './Skeletons'
+import { LogSkeleton, PastDayScreenSkeleton, ScreenSkeleton } from './Skeletons'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 
@@ -81,7 +80,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   const waitingCount = day.exercises.filter((exercise) => pending[exercise.exerciseId] !== undefined).length
 
   if (route.name === 'day' || route.name === 'fix') {
-    return route.date === date ? <DayRoute route={route} day={day} today={date} groupId={groupId} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} />
+    return route.date === date ? <DayRoute route={route} day={day} today={date} groupId={groupId} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} current={day} />
   }
   if (route.name === 'log') {
     return (
@@ -181,16 +180,12 @@ function DayScreen({ route, day, today, groupId }: { route: DayRouteName; day: D
   )
 }
 
-function OtherDay({ route, groupId, today, connected }: { route: DayRouteName; groupId: Id<'groups'>; today: string; connected: boolean }) {
+function OtherDay({ route, groupId, today, connected, current }: { route: DayRouteName; groupId: Id<'groups'>; today: string; connected: boolean; current: Day }) {
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
   const pending = usePendingSets()
   if (fresh === undefined) {
-    return (
-      <Screen>
-        <BackLink href="#/perfil" label="Voltar para o perfil" />
-        <Loading className="m-auto text-sm text-muted">Carregando o dia…</Loading>
-      </Screen>
-    )
+    if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
+    return <PastDayScreenSkeleton group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
   }
   if (fresh === null) {
     return (
