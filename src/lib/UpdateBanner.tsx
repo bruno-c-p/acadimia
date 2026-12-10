@@ -7,7 +7,7 @@ export default function UpdateBanner() {
   if (!available) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div id="update-banner" className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
       <div
         role="status"
         className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-line-strong bg-surface-2 py-2.5 pr-2.5 pl-4 shadow-lg shadow-black/40"

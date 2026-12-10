@@ -15,7 +15,7 @@ export type Route =
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-function parse(hash: string): Route {
+export function parse(hash: string): Route {
   const [, first, second, third, fourth, fifth] = hash.replace(/^#/, '').split('/')
   if (first === 'dia' && second && DATE.test(second)) {
     if (third === 'registrar' && fourth) return { name: 'fix', date: second, exerciseId: fourth, userId: fifth || undefined }
@@ -39,13 +39,88 @@ function parse(hash: string): Route {
   return { name: 'today' }
 }
 
+type Nav = 'push' | 'pop'
+
+function depth(route: Route): number {
+  switch (route.name) {
+    case 'today':
+    case 'ranking':
+    case 'admin':
+    case 'profile':
+      return 0
+    case 'fix':
+      return 2
+    default:
+      return 1
+  }
+}
+
+export function navKind(from: Route, to: Route): Nav | null {
+  const a = depth(from)
+  const b = depth(to)
+  if (b > a) return 'push'
+  if (b < a) return 'pop'
+  if (a === 0 || JSON.stringify(from) === JSON.stringify(to)) return null
+  return 'push'
+}
+
+let current = typeof window === 'undefined' ? '' : window.location.hash
+const listeners = new Set<() => void>()
+const scrolls = new Map<string, number>()
+let running: ViewTransition | null = null
+
+function scroller() {
+  return document.getElementById('root')
+}
+
+function commit(hash: string) {
+  current = hash
+  listeners.forEach((listener) => listener())
+}
+
+function placeScroll(hash: string, kind: Nav | null) {
+  scroller()?.scrollTo(0, kind === 'push' ? 0 : (scrolls.get(hash) ?? 0))
+}
+
+function onHashChange() {
+  const next = window.location.hash
+  if (next === current) return
+  const kind = navKind(parse(current), parse(next))
+  const root = scroller()
+  if (root !== null) scrolls.set(current, root.scrollTop)
+  if (kind === null || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
+    running?.skipTransition()
+    commit(next)
+    requestAnimationFrame(() => placeScroll(next, kind))
+    return
+  }
+  running?.skipTransition()
+  const html = document.documentElement
+  html.dataset.nav = kind
+  const transition = document.startViewTransition(async () => {
+    commit(next)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    placeScroll(next, kind)
+  })
+  running = transition
+  transition.finished.finally(() => {
+    if (running !== transition) return
+    running = null
+    delete html.dataset.nav
+  })
+}
+
+if (typeof window !== 'undefined') window.addEventListener('hashchange', onHashChange)
+
 function subscribe(onChange: () => void) {
-  window.addEventListener('hashchange', onChange)
-  return () => window.removeEventListener('hashchange', onChange)
+  listeners.add(onChange)
+  return () => {
+    listeners.delete(onChange)
+  }
 }
 
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash)
+  const hash = useSyncExternalStore(subscribe, () => current)
   return parse(hash)
 }
 
