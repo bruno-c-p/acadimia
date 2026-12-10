@@ -60,7 +60,7 @@ export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes
   return (
     <button
       {...props}
-      className={`flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
+      className={`press flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
     />
   )
 }
@@ -69,7 +69,7 @@ export function TextButton({ className = '', ...props }: ButtonHTMLAttributes<HT
   return (
     <button
       {...props}
-      className={`flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
+      className={`press flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
     />
   )
 }
@@ -130,7 +130,7 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
           key={tab.id}
           href={tab.href}
           aria-current={tab.id === current ? 'page' : undefined}
-          className={`flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
+          className={`press flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
         >
           <Icon d={TAB_ICONS[tab.id]} size={22} />
           {tab.label}
@@ -151,7 +151,7 @@ export function TabScreen({ current, isAdmin, solo = false, children }: { curren
 
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <a href={href} aria-label={label} className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
+    <a href={href} aria-label={label} className="press -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
       <Icon d="M15 5l-7 7 7 7" size={24} />
     </a>
   )

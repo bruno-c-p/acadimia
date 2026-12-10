@@ -1,12 +1,26 @@
+import { useEffect, useState } from 'react'
 import { formatKg } from './date'
-import { dismissCelebration, useCelebration } from './history'
+import { dismissCelebration, useCelebration, type Celebration } from './history'
 
 export default function RecordToast() {
-  const celebration = useCelebration()
+  const live = useCelebration()
+  const [shown, setShown] = useState<Celebration | null>(live)
+  if (live !== null && live !== shown) setShown(live)
+  const leaving = live === null && shown !== null
+  useEffect(() => {
+    if (!leaving) return
+    const timer = setTimeout(() => setShown(null), 400)
+    return () => clearTimeout(timer)
+  }, [leaving])
+  const celebration = live ?? shown
   if (celebration === null) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div
+      id="record-toast"
+      data-leaving={leaving ? '' : undefined}
+      className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+    >
       <button
         type="button"
         role="status"
