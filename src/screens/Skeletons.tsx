@@ -1,39 +1,50 @@
-import type { ReactNode } from 'react'
-import type { Route } from '../lib/router'
-import { Bone, Loading, PULSE, TextBone } from '../lib/skeleton'
-import { BackLink, Header, ROW, ROW_LINE, ROW_RANK, Screen, SectionTitle, TabScreen } from '../lib/ui'
+import { count } from '../lib/date'
+import { dayHref, type Route } from '../lib/router'
+import { guessShape, type Shape } from '../lib/shape'
+import { Bone, HeroBone, IconBone, Loading, PULSE, TextBone } from '../lib/skeleton'
+import { BackLink, Header, PrimaryButton, ROW, ROW_LINE, ROW_NAME, ROW_RANK, SECONDARY_TALL, Screen, SectionTitle, TabScreen } from '../lib/ui'
 
-const EXERCISES = ['Supino reto', 'Agachamento livre', 'Remada curvada', 'Desenvolvimento']
+const EXERCISES = ['Supino reto', 'Agachamento livre', 'Remada curvada', 'Desenvolvimento', 'Rosca direta', 'Leg press']
+const PEOPLE = ['Fulano', 'Ciclana', 'Beltrano', 'Maria', 'João']
 
-export function ScreenSkeleton({ route }: { route: Route }) {
+export type SkeletonHints = {
+  date?: string
+  people?: number
+  rows?: number
+  exercise?: { name: string; sets: number; index: number; total: number }
+}
+
+/** Esqueleto de toda tela que não é a de hoje: fica num pedaço à parte, fora do primeiro carregamento. */
+export function RouteSkeleton({ route, date, people, rows, exercise }: { route: Exclude<Route, { name: 'today' }> } & SkeletonHints) {
+  const shape = guessShape()
   if (route.name === 'exercise') {
     return (
-      <Screen>
+      <Screen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
         <Header back={<BackLink href="#/perfil" label="Voltar" anywhere />} title={route.exercise} />
         <ExerciseSkeleton />
       </Screen>
     )
   }
-  if (route.name === 'day') return <PastDayScreenSkeleton />
-  if (route.name === 'log') return <LogSkeleton />
-  if (route.name === 'fix') return <LogSkeleton href={`#/dia/${route.date}`} />
-  if (route.name === 'invite') return <PageSkeleton href="#/" title={<TextBone>Grupo da academia</TextBone>} />
-  if (route.name === 'import') return <PageSkeleton href="#/perfil" title="Importar do Hevy" />
-  if (route.name === 'groups') return <PageSkeleton href="#/convidar" title="Entrar no grupo" />
+  if (route.name === 'day') return <PastDayScreenSkeleton shape={shape} date={date} people={people ?? (shape.isAdmin ? shape.people : 0)} rows={rows ?? shape.exercises} />
+  if (route.name === 'log') return <LogSkeleton shape={shape} exercise={exercise} people={people ?? 0} />
+  if (route.name === 'fix') return <LogSkeleton shape={shape} href={dayHref(route.date, route.userId)} past />
+  if (route.name === 'invite') return <InviteSkeleton shape={shape} />
+  if (route.name === 'import') return <ImportSkeleton shape={shape} />
+  if (route.name === 'groups') return <JoinSkeleton />
   if (route.name === 'ranking') {
     return (
-      <TabScreen current="ranking" isAdmin={false}>
+      <TabScreen current="ranking" isAdmin={shape.isAdmin}>
         <Header title="Ranking">
           <IconBone />
         </Header>
         <PeriodTabs />
-        <RankingListSkeleton rows={6} />
+        <RankingListSkeleton rows={shape.people} podium={shape.people >= 3} />
       </TabScreen>
     )
   }
   if (route.name === 'profile') {
     return (
-      <TabScreen current="profile" isAdmin={false}>
+      <TabScreen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
         <Header title={<TextBone>Apelido</TextBone>}>
           <IconBone />
         </Header>
@@ -43,63 +54,123 @@ export function ScreenSkeleton({ route }: { route: Route }) {
   }
   if (route.name === 'admin') {
     return (
-      <TabScreen current="admin" isAdmin>
+      <TabScreen current="admin" isAdmin solo={shape.solo}>
         <Header title="Montar" />
         <div className="mt-4 grid grid-cols-5 gap-1">
           {[0, 1, 2, 3, 4].map((at) => (
             <Bone key={at} className="h-14 rounded-md" />
           ))}
         </div>
-        <AdminListSkeleton />
+        <AdminListSkeleton rows={shape.exercises} />
       </TabScreen>
     )
   }
-  return <TodaySkeleton />
+  return null
 }
 
-// O lugar de um botão de ícone no topo.
-function IconBone() {
+function InviteSkeleton({ shape }: { shape: Shape }) {
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator
+  const title = shape.solo ? 'Grupos' : (shape.group ?? <TextBone>Grupo da academia</TextBone>)
   return (
-    <span className="flex h-11 w-11 items-center justify-center">
-      <Bone className="h-6 w-6 rounded-full" />
-    </span>
-  )
-}
-
-// O bloco de destaque sem cor, com o mesmo tamanho do de verdade.
-function HeroBone({ lead, title, caption }: { lead?: string; title: string; caption?: string }) {
-  return (
-    <div aria-hidden="true" className={`mt-4 flex items-center gap-4 rounded-lg bg-surface p-4 ${PULSE}`}>
-      {lead !== undefined && <span className="invisible display-xl">{lead}</span>}
-      <div className="invisible flex min-w-0 flex-col">
-        <span className="display-lg">{title}</span>
-        {caption !== undefined && <span className="text-sm">{caption}</span>}
-      </div>
-    </div>
-  )
-}
-
-function PageSkeleton({ href, title }: { href: string; title: ReactNode }) {
-  return (
-    <Screen>
+    <Screen current="today" isAdmin={shape.isAdmin} solo={shape.solo}>
       <Loading>
-        <Header back={<BackLink href={href} label="Voltar" />} title={title} />
-        <Bone className="mt-4 h-14 rounded-md" />
-        <Bone className="mt-4 h-14 rounded-md" />
+        <Header back={<BackLink href="#/" label="Voltar para o treino do dia" />} title={title} />
+        {!shape.solo && (
+          <>
+            <div aria-hidden="true" className={`mt-4 flex flex-col items-center gap-3 rounded-lg bg-surface p-4 ${PULSE}`}>
+              <span className="invisible display-xl">ABC123</span>
+              <span className="h-11 w-full" />
+            </div>
+            {canShare && <Bone className="mt-2 h-11 rounded-md" />}
+            <SectionTitle>{shape.group !== null ? count(shape.people, 'pessoa', 'pessoas') : <TextBone>6 pessoas</TextBone>}</SectionTitle>
+            <ul>
+              {Array.from({ length: shape.people }, (_, at) => (
+                <li key={at} className={ROW}>
+                  <TextBone className="text-base font-semibold">{PEOPLE[at % PEOPLE.length]}</TextBone>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <SectionTitle>Seus grupos</SectionTitle>
+        <ul>
+          <li className={ROW}>
+            <TextBone className="text-base font-semibold">Grupo da academia</TextBone>
+          </li>
+        </ul>
       </Loading>
     </Screen>
   )
 }
 
-export function LogSkeleton({ href = '#/' }: { href?: string }) {
+/** Importar não espera dado nenhum: o esqueleto é a própria tela sem o botão, enquanto o pedaço dela chega. */
+function ImportSkeleton({ shape }: { shape: Shape }) {
+  return (
+    <Screen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
+      <Loading className="flex flex-1 flex-col">
+        <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Importar do Hevy" />
+        <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts</p>
+        <div className="mt-auto pt-8">
+          <Bone className="h-14 rounded-md" />
+        </div>
+      </Loading>
+    </Screen>
+  )
+}
+
+/** Entrar em mais um grupo: a tela é quase toda fixa, então o esqueleto é ela mesma sem os campos. */
+function JoinSkeleton() {
   return (
     <Screen>
-      <Loading>
-        <Header back={<BackLink href={href} label="Voltar" />} title={<TextBone>Supino reto</TextBone>} />
+      <Loading className="flex flex-1 flex-col">
+        <Header back={<BackLink href="#/convidar" label="Voltar para o grupo" />} title="Entrar no grupo" />
+        <div className="mt-4 flex flex-1 flex-col gap-4">
+          {['Código do grupo', 'Seu apelido'].map((label, at) => (
+            <div key={label} className="flex flex-col gap-1">
+              <span className="text-sm text-muted">{label}</span>
+              <Bone className="h-14 rounded-md" />
+              {at === 0 && <span className="text-sm">&nbsp;</span>}
+            </div>
+          ))}
+          <div className="mt-auto flex flex-col gap-2 pt-8">
+            <PrimaryButton type="button" disabled>
+              Pedir pra entrar
+            </PrimaryButton>
+            <span className="h-11" />
+            <span className="h-11" />
+          </div>
+        </div>
+      </Loading>
+    </Screen>
+  )
+}
+
+/**
+ * Tela de registrar séries enquanto carrega. Com o exercício já conhecido (vindo do treino do dia),
+ * mostra o nome e o número de séries de verdade, e só o que depende do servidor pulsa.
+ */
+export function LogSkeleton({
+  shape,
+  href = '#/',
+  exercise,
+  people = 0,
+  past = false,
+}: {
+  shape: Shape
+  href?: string
+  exercise?: { name: string; sets: number; index: number; total: number }
+  people?: number
+  past?: boolean
+}) {
+  const sets = exercise?.sets ?? 4
+  return (
+    <Screen current={past ? 'profile' : 'today'} isAdmin={shape.isAdmin} solo={shape.solo}>
+      <Loading className="flex flex-1 flex-col">
+        <Header back={<BackLink href={href} label="Voltar" />} title={exercise?.name ?? <TextBone>Supino reto</TextBone>} />
         <p className="flex text-sm">
-          <TextBone>Recorde 80 kg × 10</TextBone>
+          <TextBone className="font-semibold">Recorde 80 kg × 10</TextBone>
         </p>
-        <div className="mt-4 flex flex-col gap-2">
+        <div className="mt-4 flex flex-col gap-2 pb-6">
           <div aria-hidden="true" className="flex items-center gap-2 text-sm text-muted">
             <span className="w-6 shrink-0" />
             <span className="flex-1 text-center">kg</span>
@@ -107,15 +178,47 @@ export function LogSkeleton({ href = '#/' }: { href?: string }) {
             <span className="flex-1 text-center">reps</span>
             <span className="w-1/5 shrink-0 text-right">volume</span>
           </div>
-          {[0, 1, 2, 3].map((at) => (
+          {Array.from({ length: sets }, (_, at) => (
             <div key={at} className="flex items-center gap-2">
               <span className="w-6 shrink-0 display-sm text-muted">{at + 1}</span>
               <Bone className="h-14 flex-1 rounded-md" />
-              <span className="w-4 shrink-0" />
+              <span aria-hidden="true" className="w-4 shrink-0 text-center text-base text-muted">×</span>
               <Bone className="h-14 flex-1 rounded-md" />
-              <span className="w-1/5 shrink-0" />
+              <span className="w-1/5 shrink-0 text-right display-sm text-muted">–</span>
             </div>
           ))}
+          {shape.solo ? (
+            <div className={`mt-2 border-t ${ROW}`}>
+              <span className={ROW_NAME}>Total</span>
+              <TextBone className="display-sm">1.234 kg</TextBone>
+            </div>
+          ) : (
+            <>
+              <SectionTitle>Placar</SectionTitle>
+              <ol>
+                {Array.from({ length: Math.max(1, Math.min(people, 2)) }, (_, at) => (
+                  <li key={at} className={ROW}>
+                    <span className={ROW_RANK}>
+                      <TextBone>{at + 1}º</TextBone>
+                    </span>
+                    <span className={ROW_NAME}>
+                      <TextBone>{PEOPLE[at]}</TextBone>
+                    </span>
+                    <TextBone className="display-sm">1.234 kg</TextBone>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </div>
+        {/* A barra de salvar já no lugar, como abre de verdade: os dois botões ainda sem poder apertar. */}
+        <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex gap-2 border-t border-surface bg-ink px-4 pt-3 pb-safe">
+          <button type="button" disabled className={SECONDARY_TALL}>
+            Salvar
+          </button>
+          <PrimaryButton type="button" grow disabled>
+            Salvar e voltar
+          </PrimaryButton>
         </div>
       </Loading>
     </Screen>
@@ -151,9 +254,9 @@ export function ExerciseSkeleton() {
 }
 
 /** Tela de corrigir séries de outro dia enquanto o dia carrega. */
-export function PastDayScreenSkeleton({ date, people = 0 }: { date?: string; people?: number }) {
+export function PastDayScreenSkeleton({ shape, date, people = 0, rows = 4 }: { shape: Shape; date?: string; people?: number; rows?: number }) {
   return (
-    <Screen>
+    <Screen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
       <Loading>
         <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Corrigir séries" />
         <div className="mt-2 flex h-11 items-center justify-center rounded-md bg-surface">
@@ -167,13 +270,17 @@ export function PastDayScreenSkeleton({ date, people = 0 }: { date?: string; peo
           </div>
         )}
         <ul className="mt-2">
-          {EXERCISES.map((name) => (
-            <li key={name} className={`py-1 ${ROW}`}>
+          {Array.from({ length: rows }, (_, at) => EXERCISES[at % EXERCISES.length]).map((name, at) => (
+            <li key={at} className={`py-1 ${ROW}`}>
               <TextBone className="text-base font-semibold">{name}</TextBone>
               <span className="flex-1" />
               <TextBone className="display-sm">2.000 kg</TextBone>
             </li>
           ))}
+          <li className={`${ROW} border-b-0`}>
+            <span className={`text-muted ${ROW_NAME}`}>Total</span>
+            <TextBone className="display-sm">11.897 kg</TextBone>
+          </li>
         </ul>
       </Loading>
     </Screen>
@@ -209,30 +316,6 @@ function PeriodTabs() {
   )
 }
 
-function TodaySkeleton() {
-  return (
-    <TabScreen current="today" isAdmin={false}>
-      <Loading>
-        <Header title={<TextBone>Grupo da academia</TextBone>}>
-          <IconBone />
-          <IconBone />
-        </Header>
-        <HeroBone lead="1º" title="1.234 kg" caption="Fulano lidera com 2.345 kg" />
-        <ul className="mt-2">
-          {EXERCISES.map((name) => (
-            <li key={name} className={`py-1 ${ROW}`}>
-              <span className={`text-muted ${ROW_RANK}`}>–</span>
-              <TextBone className="text-base font-semibold">{name}</TextBone>
-              <span className="flex-1" />
-              <TextBone className="text-sm">4 séries</TextBone>
-            </li>
-          ))}
-        </ul>
-      </Loading>
-    </TabScreen>
-  )
-}
-
 export function RankingListSkeleton({ rows, podium = false }: { rows: number; podium?: boolean }) {
   // Alturas em px de um pódio típico (2º, 1º e 3º), na faixa de 56 a 140 que o pódio de verdade usa.
   const heights = [96, 140, 72]
@@ -255,8 +338,8 @@ export function RankingListSkeleton({ rows, podium = false }: { rows: number; po
             <span className={ROW_RANK}>
               <TextBone>{at + 1}º</TextBone>
             </span>
-            <span className="flex-1 text-base font-semibold">
-              <TextBone>{['Fulano', 'Ciclana', 'Beltrano', 'Maria', 'João'][at % 5]}</TextBone>
+            <span className={ROW_NAME}>
+              <TextBone>{PEOPLE[at % PEOPLE.length]}</TextBone>
             </span>
             <TextBone className="display-sm">1.234 kg</TextBone>
           </li>
@@ -293,12 +376,12 @@ export function ProfileNumbersSkeleton() {
   )
 }
 
-export function AdminListSkeleton() {
+export function AdminListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <Loading>
       <ul className="mt-2">
-        {EXERCISES.slice(0, 3).map((name) => (
-          <li key={name} className={`flex flex-col justify-center ${ROW_LINE}`}>
+        {Array.from({ length: rows }, (_, at) => EXERCISES[at % EXERCISES.length]).map((name, at) => (
+          <li key={at} className={`flex flex-col justify-center ${ROW_LINE}`}>
             <TextBone className="text-base font-semibold">{name}</TextBone>
             <TextBone className="text-sm">3 séries</TextBone>
           </li>

@@ -70,8 +70,10 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
             autoComplete="off"
             autoCapitalize="characters"
             note={
+              // Linha reservada desde o começo: aparecendo só no 6º caractere, ela empurrava o
+              // campo de apelido pra baixo enquanto a pessoa digitava.
               code.length < 6
-                ? undefined
+                ? '\u00a0'
                 : found === undefined
                   ? <TextBone>Academia · 3 pessoas</TextBone>
                   : found === null

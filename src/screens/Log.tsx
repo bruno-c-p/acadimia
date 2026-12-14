@@ -64,10 +64,12 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   }, [])
 
   const backLink = <BackLink href={backHref} label={past === undefined ? 'Voltar para o treino do dia' : 'Voltar para o dia'} />
+  const solo = day.group.solo === true
+  const rail = { current: past === undefined ? ('today' as const) : ('profile' as const), isAdmin: day.isAdmin, solo }
 
   if (exercise === undefined || target === undefined) {
     return (
-      <Screen>
+      <Screen {...rail}>
         <Header back={backLink} />
         <ErrorNote>
           {exercise === undefined
@@ -87,7 +89,6 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   const volumes = sumVolumes(day.entries.filter((entry) => entry.exerciseId === exerciseId && entry.userId !== target.userId))
   volumes.set(target.userId, total)
-  const solo = day.group.solo === true
   const board = rank(day.members, volumes).filter((member) => member.volume > 0 || member.userId === target.userId)
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
@@ -119,7 +120,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   }
 
   return (
-    <Screen>
+    <Screen {...rail}>
       <Header back={backLink} title={exercise.name} />
 
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">

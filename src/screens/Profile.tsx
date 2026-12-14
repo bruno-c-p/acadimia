@@ -12,9 +12,10 @@ import { profileStats } from '../lib/profile'
 import { recapPeriods } from '../lib/recap'
 import { shareOfLeader, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
+import { intentHandlers, loadRecapSheet } from './loaders'
 import { CHEVRON, Empty, ErrorNote, Field, Header, Hero, Icon, IconButton, ROW, ROW_NAME, ROW_RANK, ROW_VALUE, SECONDARY, STRONG, SecondaryButton, SectionTitle, Stats, TabScreen, TextButton } from '../lib/ui'
 
-const RecapSheet = lazyScreen(() => import('./RecapSheet'))
+const RecapSheet = lazyScreen(loadRecapSheet)
 
 type Props = {
   day: Day
@@ -88,7 +89,7 @@ function RecapButton({ onClick }: { onClick: () => void }) {
     return period.kind === 'year' ? period.label : `de ${period.label.toLowerCase()}`
   })
   return (
-    <SecondaryButton onClick={onClick} className="mt-4 w-full">
+    <SecondaryButton onClick={onClick} {...intentHandlers(loadRecapSheet)} className="mt-4 w-full">
       Retrospectiva {label}
     </SecondaryButton>
   )

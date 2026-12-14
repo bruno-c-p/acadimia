@@ -9,28 +9,22 @@ import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Header, Screen, TextButton } from '../lib/ui'
-import { LogSkeleton, PastDayScreenSkeleton, ScreenSkeleton } from './Skeletons'
+import { loadAdmin, loadExercise, loadImport, loadInvite, loadLog, loadPastDay, loadProfile, loadRanking, loadSkeletons } from './loaders'
+import { ScreenSkeleton } from './ScreenSkeleton'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 
-const loadLog = () => import('./Log')
-const loadRanking = () => import('./Ranking')
-const loadProfile = () => import('./Profile')
-const loadPastDay = () => import('./PastDay')
-const loadAdmin = () => import('./Admin')
-const loadInvite = () => import('./Invite')
 const Log = lazyScreen(loadLog)
 const Ranking = lazyScreen(loadRanking)
 const Profile = lazyScreen(loadProfile)
 const PastDay = lazyScreen(loadPastDay)
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
-const Import = lazyScreen(() => import('./Import'))
-const loadExercise = () => import('./Exercise')
+const Import = lazyScreen(loadImport)
 const Exercise = lazyScreen(loadExercise)
 
-// Aviso curto acima do treino: sem sinal, série esperando pra subir.
-const NOTICE = 'mx-auto w-full max-w-md px-4 pt-3 text-center text-sm font-semibold text-muted'
+// Aviso curto por cima do treino: sem sinal, série esperando pra subir.
+const NOTICE = 'max-w-full self-center rounded-md bg-surface px-3 py-2 text-center text-sm font-semibold text-chalk'
 
 type Props = {
   groupId: Id<'groups'>
@@ -62,7 +56,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
-    preloadWhenIdle(loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite, loadExercise)
+    preloadWhenIdle(loadSkeletons, loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite, loadExercise)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -86,8 +80,20 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     return route.date === date ? <DayRoute route={route} day={day} today={date} groupId={groupId} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} current={day} />
   }
   if (route.name === 'log') {
+    const index = day.exercises.findIndex((exercise) => exercise.exerciseId === route.exerciseId)
+    const exercise = day.exercises[index]
+    const skeleton = (
+      <ScreenSkeleton
+        route={route}
+        exercise={exercise && { name: exercise.name, sets: exercise.sets, index, total: day.exercises.length }}
+        people={day.group.solo === true ? 0 : day.members.length}
+      />
+    )
+    // A última vez e o recorde mudam o texto do topo e empurravam a tela pra baixo quando chegavam
+    // depois. Com conexão, espera os dois (já vêm pré-carregados desde a abertura do app).
+    if (connected && exercise !== undefined && (lastLoads === undefined || records === undefined)) return skeleton
     return (
-      <Suspense fallback={<ScreenSkeleton route={route} />}>
+      <Suspense fallback={skeleton}>
         <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)}
           record={records?.find((record) => record.exerciseId === route.exerciseId)}
         />
@@ -97,7 +103,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'exercise') {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Exercise groupId={groupId} name={route.exercise} today={date} />
+        <Exercise groupId={groupId} name={route.exercise} today={date} isAdmin={day.isAdmin} solo={day.group.solo === true} />
       </Suspense>
     )
   }
@@ -118,14 +124,14 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'admin' && day.isAdmin) {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Admin key={route.date ?? ''} groupId={groupId} initialDate={route.date} />
+        <Admin key={route.date ?? ''} groupId={groupId} initialDate={route.date} todayCount={day.exercises.length} />
       </Suspense>
     )
   }
   if (route.name === 'import' && day.group.solo === true) {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Import groupId={groupId} />
+        <Import groupId={groupId} isAdmin={day.isAdmin} />
       </Suspense>
     )
   }
@@ -136,17 +142,24 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
       </Suspense>
     )
   }
+  const notices = fresh === undefined || waitingCount > 0 || rejected !== null
   return (
     <>
-      {fresh === undefined && <p role="status" className={NOTICE}>{online ? 'Conectando…' : 'Sem sinal. Este é o último placar que chegou.'}</p>}
-      {waitingCount > 0 && (
-        <p role="status" className={NOTICE}>
-          {waitingCount === 1 ? '1 exercício espera o sinal pra subir.' : `${waitingCount} exercícios esperam o sinal pra subir.`}
-        </p>
-      )}
-      {rejected !== null && (
-        <div className="mx-auto w-full max-w-md px-4 pt-3">
-          <ErrorNote>Uma série não foi aceita: {messageFor(rejected)}</ErrorNote>
+      {/* Avisos por cima da tela, não no fluxo: entrando e saindo (conectou, subiu a série) eles
+          empurravam o treino do dia inteiro pra baixo e pra cima. */}
+      {notices && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex w-full max-w-md flex-col gap-1 px-3 pt-safe-toast">
+          {fresh === undefined && <p role="status" className={NOTICE}>{online ? 'Conectando…' : 'Sem sinal. Este é o último placar que chegou.'}</p>}
+          {waitingCount > 0 && (
+            <p role="status" className={NOTICE}>
+              {waitingCount === 1 ? '1 exercício espera o sinal pra subir.' : `${waitingCount} exercícios esperam o sinal pra subir.`}
+            </p>
+          )}
+          {rejected !== null && (
+            <div className={NOTICE}>
+              <ErrorNote>Uma série não foi aceita: {messageFor(rejected)}</ErrorNote>
+            </div>
+          )}
         </div>
       )}
       <Today day={day} date={date} groupId={groupId} requestCount={requests?.length ?? 0} />
@@ -182,8 +195,14 @@ function OtherDay({ route, groupId, today, connected, current }: { route: DayRou
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
   const pending = usePendingSets()
   if (fresh === undefined) {
-    if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
-    return <PastDayScreenSkeleton date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
+    return (
+      <ScreenSkeleton
+        route={route}
+        date={longDate(route.date)}
+        people={current.isAdmin ? current.members.length : 0}
+        rows={current.exercises.length > 0 ? current.exercises.length : 4}
+      />
+    )
   }
   if (fresh === null) {
     return (

@@ -13,7 +13,7 @@ import { scrollAppToTop } from '../lib/viewport'
 const WIDTH = 320
 const HEIGHT = 140
 
-export default function Exercise({ groupId, name, today }: { groupId: Id<'groups'>; name: string; today: string }) {
+export default function Exercise({ groupId, name, today, isAdmin, solo }: { groupId: Id<'groups'>; name: string; today: string; isAdmin: boolean; solo: boolean }) {
   const data = useQuery(api.history.exercise, { groupId, name, today })
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function Exercise({ groupId, name, today }: { groupId: Id<'groups
   }, [])
 
   return (
-    <Screen>
+    <Screen current="profile" isAdmin={isAdmin} solo={solo}>
       <Header back={<BackLink href="#/perfil" label="Voltar" anywhere />} title={data?.name ?? name} />
 
       {data === undefined ? (

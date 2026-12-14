@@ -1,8 +1,16 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { back } from './router'
 
-export function Screen({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-safe pb-safe">{children}</div>
+type Tab = 'today' | 'ranking' | 'admin' | 'profile'
+
+// Tela empilhada (tem voltar no topo). Com `current`, no notebook a coluna de abas continua à esquerda, com essa aba marcada.
+export function Screen({ current, isAdmin = false, solo = false, children }: { current?: Tab; isAdmin?: boolean; solo?: boolean; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-safe pb-safe">
+      {children}
+      {current !== undefined && <TabBar current={current} isAdmin={isAdmin} solo={solo} railOnly />}
+    </div>
+  )
 }
 
 export function Icon({ d, size = 20, label, strokeWidth = 2, className, children }: { d?: string; size?: number; label?: string; strokeWidth?: number; className?: string; children?: ReactNode }) {
@@ -98,7 +106,7 @@ export const ROW = `flex items-center gap-3 ${ROW_LINE}`
 // Dentro da linha: a coluna da posição, o nome e o valor.
 export const ROW_RANK = 'w-6 shrink-0 display-sm'
 export const ROW_NAME = 'min-w-0 flex-1 text-base font-semibold'
-export const ROW_VALUE = 'display-sm whitespace-nowrap'
+export const ROW_VALUE = 'display-sm whitespace-nowrap tabular-nums'
 
 // O bloco de lima: o ponto focal da tela. Só um por tela.
 export function Hero({ lead, title, caption, quiet = false, className = '' }: { lead?: ReactNode; title: ReactNode; caption?: ReactNode; quiet?: boolean; className?: string }) {
@@ -106,7 +114,7 @@ export function Hero({ lead, title, caption, quiet = false, className = '' }: { 
     <div className={`flex items-center gap-4 rounded-lg p-4 ${quiet ? 'bg-surface text-chalk' : 'bg-lime text-ink'} ${className}`}>
       {lead !== undefined && <span className="display-xl">{lead}</span>}
       <div className="flex min-w-0 flex-col">
-        <span className="display-lg">{title}</span>
+        <span className="display-lg tabular-nums">{title}</span>
         {caption !== undefined && <span className="text-sm">{caption}</span>}
       </div>
     </div>
@@ -118,7 +126,6 @@ const DISABLED = 'disabled:cursor-not-allowed disabled:border-surface disabled:b
 const PRIMARY_BASE = `press flex h-14 items-center justify-center gap-2 rounded-md border-2 border-lime bg-lime px-4 display-sm text-ink uppercase ${DISABLED}`
 export const PRIMARY = `${PRIMARY_BASE} w-full`
 
-// grow: divide a linha com outro botão em vez de ocupar a largura toda.
 // Números lado a lado (treinos, seguidos, em 1º): o número em cima, o nome dele embaixo.
 export function Stats({ items }: { items: { value: string; label: string }[] }) {
   return (
@@ -133,6 +140,7 @@ export function Stats({ items }: { items: { value: string; label: string }[] }) 
   )
 }
 
+// grow: divide a linha com outro botão em vez de ocupar a largura toda.
 export function PrimaryButton({ grow = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { grow?: boolean }) {
   return <button {...props} className={grow ? `${PRIMARY_BASE} min-w-0 flex-1` : PRIMARY} />
 }
@@ -244,10 +252,12 @@ const TAB_ICONS = {
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
 }
 
-type Tab = 'today' | 'ranking' | 'admin' | 'profile'
-
 // No celular é a barra de baixo. Do notebook pra cima vira a coluna da esquerda.
-function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; solo: boolean }) {
+const BAR = 'sticky bottom-0 -mx-4 mt-auto grid auto-cols-fr grid-flow-col border-t border-surface bg-ink px-2 pt-1 pb-safe-nav lg:mx-0 lg:border-t-0'
+const RAIL = 'tab-rail lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-3xs lg:flex-col lg:gap-1 lg:border-r lg:border-surface lg:bg-ink lg:px-4 lg:pt-6'
+
+// railOnly: tela empilhada, que no celular não tem barra de abas e no notebook mantém a coluna.
+function TabBar({ current, isAdmin, solo, railOnly = false }: { current: Tab; isAdmin: boolean; solo: boolean; railOnly?: boolean }) {
   const tabs = [
     { id: 'today' as const, href: '#/', label: 'Hoje' },
     ...(solo ? [] : [{ id: 'ranking' as const, href: '#/ranking', label: 'Ranking' }]),
@@ -255,10 +265,7 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
     { id: 'profile' as const, href: '#/perfil', label: 'Perfil' },
   ]
   return (
-    <nav
-      aria-label="Principal"
-      className="sticky bottom-0 -mx-4 mt-auto grid auto-cols-fr grid-flow-col border-t border-surface bg-ink px-2 pt-1 pb-safe-nav lg:fixed lg:inset-y-0 lg:left-0 lg:mx-0 lg:flex lg:w-3xs lg:flex-col lg:gap-1 lg:border-t-0 lg:border-r lg:px-4 lg:pt-6"
-    >
+    <nav aria-label="Principal" className={railOnly ? `hidden ${RAIL}` : `${BAR} ${RAIL}`}>
       <span aria-hidden="true" className="hidden px-3 pb-6 display-md uppercase lg:block">
         Acadimia
       </span>
@@ -266,7 +273,7 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
         <a
           key={tab.id}
           href={tab.href}
-          aria-current={tab.id === current ? 'page' : undefined}
+          aria-current={tab.id !== current ? undefined : railOnly ? 'true' : 'page'}
           className={`press flex h-14 flex-col items-center justify-center text-sm font-semibold lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-md lg:px-3 lg:text-base ${tab.id === current ? 'text-chalk lg:bg-surface' : 'text-muted'}`}
         >
           <Icon d={TAB_ICONS[tab.id]} size={24} />

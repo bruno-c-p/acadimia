@@ -15,7 +15,7 @@ type Step =
   | { name: 'importing'; data: HevyImport; done: number }
   | { name: 'done'; imported: number; skipped: number }
 
-export default function Import({ groupId }: { groupId: Id<'groups'> }) {
+export default function Import({ groupId, isAdmin }: { groupId: Id<'groups'>; isAdmin: boolean }) {
   const importWorkouts = useMutation(api.imports.workouts)
   const [step, setStep] = useState<Step>({ name: 'pick' })
   const [error, setError] = useState<string | null>(null)
@@ -53,7 +53,7 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
   }
 
   return (
-    <Screen>
+    <Screen current="profile" isAdmin={isAdmin} solo>
       <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Importar do Hevy" />
       {step.name === 'pick' && <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts</p>}
 

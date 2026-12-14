@@ -1,4 +1,5 @@
 @import './fonts/app.css';
+@import './fonts/fallback.css';
 @import 'tailwindcss';
 
 /*
@@ -49,8 +50,8 @@
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
 
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Barlow Condensed', 'Inter', sans-serif;
+  --font-sans: 'Inter', 'Inter Fallback R', 'Inter Fallback', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow Fallback R', 'Barlow Fallback', 'Inter', sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -268,6 +269,12 @@ input::placeholder {
 }
 .toast-top[data-leaving] * {
   pointer-events: none;
+}
+/* No notebook a coluna de abas fica parada enquanto a tela desliza por baixo. */
+@media (min-width: 64rem) {
+  .tab-rail {
+    view-transition-name: tab-rail;
+  }
 }
 #record-toast {
   view-transition-name: record-toast;

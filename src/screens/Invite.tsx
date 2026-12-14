@@ -55,7 +55,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   }
 
   return (
-    <Screen>
+    <Screen current="today" isAdmin={day.isAdmin} solo={solo}>
       <Header back={justCreated ? undefined : <BackLink href="#/" label="Voltar para o treino do dia" />} title={solo ? 'Grupos' : day.group.name} />
 
       {!solo && (
