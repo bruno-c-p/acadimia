@@ -140,7 +140,11 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
         </span>
         {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
           <span className="text-sm text-lime">
-            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{hasAuto && ' Digite as reps de hoje pra contar.'}
+            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{' '}
+            {/* Some sem sair do lugar: tirar a frase encurtava o parágrafo e a tela subia no meio da digitação. */}
+            <span aria-hidden={!hasAuto} className={`transition-opacity duration-200 ${hasAuto ? '' : 'opacity-0'}`}>
+              Digite as reps de hoje pra contar.
+            </span>
           </span>
         )}
         {mine && (
@@ -154,7 +158,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       <div className="mt-3.5 flex flex-col gap-1.5 rounded-[20px] bg-surface px-[18px] py-3.5">
         <Eyebrow>{mine ? 'Seu volume até agora' : `Volume de ${target.nickname}`}</Eyebrow>
         <div className="flex items-baseline gap-2">
-          <span className="font-display text-[64px] leading-[0.9] font-bold">{formatKg(total)}</span>
+          <span className="font-display text-[64px] leading-[0.9] font-bold tabular-nums">{formatKg(total)}</span>
           <span className="font-display text-2xl font-semibold text-muted uppercase">kg</span>
         </div>
         <span className={`text-sm font-semibold ${above === undefined ? 'text-lime' : 'text-warn'}`}>
@@ -214,7 +218,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
                 {...selectOnFocus}
                 className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />
-              <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
+              <span className={`flex-1 text-right font-display text-[22px] font-bold tabular-nums ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
                 {done ? formatKg(set.kg! * set.reps!) : blank ? '–' : 'falta'}
               </span>
             </div>
@@ -234,14 +238,16 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
           <li key={member.userId} className={`flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${member.userId === target.userId ? 'bg-lime text-ink' : 'bg-surface'}`}>
             <span className="w-7 font-display text-lg font-bold">{member.position ?? at + 1}º</span>
             <span className="flex-1 text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
-            <span className="font-display text-xl font-bold">{formatKg(member.volume)} kg</span>
+            <span className="font-display text-xl font-bold tabular-nums">{formatKg(member.volume)} kg</span>
           </li>
         ))}
       </ol>
       </>
       )}
 
-      <div className="mt-auto flex flex-col gap-2 pt-6">
+      <div className="mt-auto flex flex-col gap-2 pt-2">
+        {/* Espaço fixo de duas linhas pros avisos: aparecendo e sumindo a cada tecla, eles empurravam o botão de salvar. */}
+        <div className="flex min-h-10 flex-col justify-end gap-1">
         {half > 0 ? (
           <span role="status" className="text-center text-[13px] font-semibold text-warn">
             {half === 1
@@ -259,6 +265,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
             Salvo.
           </span>
         )}
+        </div>
         <PrimaryButton type="button" disabled={!canSave || sending} onClick={() => save(false)}>
           {sending ? 'Salvando…' : deleting ? 'Apagar séries' : 'Salvar e voltar pra lista'}
         </PrimaryButton>

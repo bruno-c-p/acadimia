@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { api } from '../../convex/_generated/api'
+import { prefetch } from '../lib/convex'
 import { formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
 import { cleanVolume } from '../../convex/volume'
@@ -14,6 +17,12 @@ export default function PastDay({ day, date, today, userId, groupId }: { day: Da
   const total = target === undefined ? 0 : (sumVolumes(day.entries).get(target.userId) ?? 0)
   const editable = day.workout?.status === 'published' && target !== undefined
   const people = [...day.members].sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.nickname.localeCompare(b.nickname))
+  // Dia anterior e próximo já assinados: as setas trocam de dia sem passar pelo skeleton.
+  useEffect(() => {
+    const around = [shiftDay(date, -1), shiftDay(date, 1)].filter((key) => key <= today)
+    const stops = around.map((key) => prefetch(api.workouts.forDate, { groupId, date: key }))
+    return () => stops.forEach((stop) => stop())
+  }, [groupId, date, today])
 
   return (
     <Screen>

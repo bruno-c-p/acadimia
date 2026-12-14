@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from 'convex/react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
 import { suggestNames } from '../lib/exerciseNames'
+import { prefetch } from '../lib/convex'
 import { useAction } from '../lib/errors'
 import { Bone, TextBone } from '../lib/skeleton'
 import { AdminListSkeleton, CopyListSkeleton, DAY_PENDING } from './Skeletons'
@@ -11,7 +12,7 @@ import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from
 
 const SET_CHOICES = [2, 3, 4, 5]
 
-export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>; initialDate?: string }) {
+export default function Admin({ groupId, initialDate, todayCount }: { groupId: Id<'groups'>; initialDate?: string; todayCount?: number }) {
   const days = upcomingDays(5)
   const [date, setDate] = useState(initialDate !== undefined && days.some((item) => item.key === initialDate) ? initialDate : days[0].key)
   const day = useQuery(api.workouts.forDate, { groupId, date })
@@ -27,6 +28,15 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
   const recent = useQuery(api.workouts.recent, copying ? { groupId, before: date } : 'skip')
   const publish = useMutation(api.workouts.publish)
   const usedNames = useQuery(api.workouts.exerciseNames, { groupId }) ?? []
+  // Os 5 dias já ficam assinados: trocar de dia mostra a lista na hora, sem passar pelo
+  // skeleton de 3 linhas que depois crescia ou encolhia até o tamanho certo.
+  const dayKeys = days.map((item) => item.key).join()
+  useEffect(() => {
+    const stops = dayKeys.split(',').map((key) => prefetch(api.workouts.forDate, { groupId, date: key }))
+    return () => stops.forEach((stop) => stop())
+  }, [groupId, dayKeys])
+  // Idem pra lista de "copiar de outro dia", que abria com 3 linhas de skeleton e mudava de tamanho.
+  useEffect(() => prefetch(api.workouts.recent, { groupId, before: date }), [groupId, date])
   const [name, setName] = useState('')
   const [sets, setSets] = useState(3)
   const { busy, error, setError, run } = useAction()
@@ -77,7 +87,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
       </div>
 
       {day === undefined ? (
-        <AdminListSkeleton />
+        <AdminListSkeleton rows={date === days[0].key && todayCount ? todayCount : 3} />
       ) : exercises.length === 0 ? (
         <p className="m-0 rounded-[14px] bg-surface px-4 py-3.5 text-sm text-muted">Nenhum exercício neste dia ainda. Adicione o primeiro abaixo.</p>
       ) : (

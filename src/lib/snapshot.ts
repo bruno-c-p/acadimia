@@ -15,6 +15,14 @@ export function loadSnapshot(date: string): Snapshot | null {
   return snapshot?.date === date ? snapshot : null
 }
 
+/**
+ * O último dia salvo, de qualquer data. Os skeletons usam pra acertar o formato da tela
+ * (abas de admin, quantas pessoas, quantos exercícios) antes do servidor responder.
+ */
+export function lastDay(): Day | null {
+  return readJSON<Snapshot | null>(KEY, null)?.day ?? null
+}
+
 export function snapshotGroupId(): string | null {
   return readJSON<Snapshot | null>(KEY, null)?.groupId ?? null
 }

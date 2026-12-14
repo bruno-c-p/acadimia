@@ -95,8 +95,10 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
             autoCapitalize="characters"
             className="h-16 text-center font-display text-4xl font-bold tracking-[0.3em] uppercase"
             hint={
+              // Linha reservada desde o começo: aparecendo só no 6º caractere, ela empurrava o
+              // campo de apelido pra baixo enquanto a pessoa digitava.
               code.length < 6
-                ? undefined
+                ? '\u00a0'
                 : found === undefined
                   ? <TextBone>Grupo "Academia" · 3 pessoas já estão dentro</TextBone>
                   : found === null
