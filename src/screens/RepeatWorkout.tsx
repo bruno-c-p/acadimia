@@ -5,7 +5,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { upcomingDays } from '../lib/date'
 import { useAction } from '../lib/errors'
 import { navigate } from '../lib/router'
-import { ErrorNote, Icon } from '../lib/ui'
+import { DAY, ErrorNote, Icon, ROW_ACTION, SecondaryButton } from '../lib/ui'
 import { DAY_PENDING } from './Skeletons'
 
 /**
@@ -22,26 +22,22 @@ export default function RepeatWorkout({ groupId, fromDate }: { groupId: Id<'grou
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
-      >
-        <Icon d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" size={18} />
+      <SecondaryButton onClick={() => setOpen(true)} className="mt-6 w-full">
+        <Icon d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" />
         Repetir este treino
-      </button>
+      </SecondaryButton>
     )
   }
 
   return (
-    <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5">
+    <div className="mt-6 flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Repetir em qual dia?</span>
-        <button type="button" onClick={() => setOpen(false)} className="h-9 px-2 text-[13px] font-semibold text-muted">
+        <h2 className="display-sm text-muted uppercase">Repetir em</h2>
+        <button type="button" onClick={() => setOpen(false)} className={`-mr-3 ${ROW_ACTION}`}>
           Fechar
         </button>
       </div>
-      <div role="group" aria-label="Dia pra repetir o treino" className="grid grid-cols-5 gap-1.5">
+      <div role="group" aria-label="Dia pra repetir o treino" className="grid auto-cols-fr grid-flow-col gap-1">
         {days.map((item) => (
           <button
             key={item.key}
@@ -53,16 +49,13 @@ export default function RepeatWorkout({ groupId, fromDate }: { groupId: Id<'grou
                 navigate(`#/montar/${item.key}`)
               })
             }
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-chalk' : 'border border-dashed border-line-strong text-chalk'}`}
+            className={`${DAY} ${planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-chalk' : 'text-muted'}`}
           >
-            <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
-            <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
+            <span className="text-sm">{item.weekday}</span>
+            <span className="display-sm">{item.day}</span>
           </button>
         ))}
       </div>
-      <span className="text-xs text-muted">
-        Só os exercícios e o número de séries são copiados. Se o dia já tiver treino, eles entram depois dos que já estão lá.
-      </span>
       {error !== null && <ErrorNote>{error}</ErrorNote>}
     </div>
   )

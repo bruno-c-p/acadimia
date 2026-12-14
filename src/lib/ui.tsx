@@ -1,12 +1,8 @@
-import { Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { back } from './router'
 
 export function Screen({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
-      {children}
-    </div>
-  )
+  return <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-safe pb-safe">{children}</div>
 }
 
 export function Icon({ d, size = 20, label, strokeWidth = 2, className, children }: { d?: string; size?: number; label?: string; strokeWidth?: number; className?: string; children?: ReactNode }) {
@@ -29,94 +25,215 @@ export function Icon({ d, size = 20, label, strokeWidth = 2, className, children
   )
 }
 
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</span>
-}
+export const CHEVRON = 'M9 5l7 7-7 7'
+export const CHECK = 'M5 12.5l4.5 4.5L19 7.5'
 
-export function Title({ className = 'text-[44px]', children }: { className?: string; children: ReactNode }) {
-  return <h1 className={`m-0 font-display leading-none font-bold uppercase ${className}`}>{children}</h1>
-}
-
-// Trechos separados por " · " que só quebram linha entre um trecho e outro, nunca no meio ("2.328 kg" não vira "2.328 / kg").
-export function Parts({ items }: { items: ReactNode[] }) {
+// Topo de toda tela: voltar (quando tem), o título e as ações, numa linha só.
+export function Header({ title, back: backLink, children }: { title?: ReactNode; back?: ReactNode; children?: ReactNode }) {
   return (
-    <>
-      {items.map((item, i) => (
-        <Fragment key={i}>
-          {i > 0 && ' · '}
-          <span className="whitespace-nowrap">{item}</span>
-        </Fragment>
-      ))}
-    </>
+    <header className="flex min-h-11 items-center gap-1">
+      {backLink}
+      {title !== undefined && <h1 className="min-w-0 flex-1 display-md break-words uppercase">{title}</h1>}
+      {children !== undefined && <div className="-mr-3 flex shrink-0">{children}</div>}
+    </header>
   )
 }
 
-// fit: o título encolhe até caber numa linha ao lado dos botões em celulares estreitos (360px ou menos).
-export function Heading({ eyebrow, title, fit = false, children }: { eyebrow: ReactNode; title: ReactNode; fit?: boolean; children?: ReactNode }) {
-  const heading = (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <Title className={fit ? 'text-[min(44px,calc((100vw-150px)*0.194))]' : undefined}>{title}</Title>
-    </div>
-  )
-  if (children === undefined) return heading
+const BACK = 'press -ml-3 flex h-11 w-11 shrink-0 items-center justify-center text-chalk'
+const BACK_ICON = 'M15 5l-7 7 7 7'
+
+export function BackLink({ href, label, anywhere = false }: { href: string; label: string; anywhere?: boolean }) {
   return (
-    <div className="flex items-end justify-between gap-3">
-      {heading}
+    <a
+      href={href}
+      aria-label={label}
+      onClick={(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        back(href, anywhere)
+      }}
+      className={BACK}
+    >
+      <Icon d={BACK_ICON} size={24} />
+    </a>
+  )
+}
+
+// Voltar que não troca de endereço (um passo dentro da mesma tela).
+export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className={BACK}>
+      <Icon d={BACK_ICON} size={24} />
+    </button>
+  )
+}
+
+const ICON_BUTTON = 'press relative flex h-11 w-11 shrink-0 items-center justify-center'
+
+// quiet: ação de apoio dentro de uma linha (subir, descer, remover), que não disputa com o conteúdo.
+export function IconButton({ label, d, quiet = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; d: string; quiet?: boolean }) {
+  return (
+    <button type="button" {...props} aria-label={label} className={`${ICON_BUTTON} ${quiet ? 'text-muted disabled:text-surface' : 'text-chalk disabled:text-muted'}`}>
+      <Icon d={d} />
+    </button>
+  )
+}
+
+export function IconLink({ label, d, href, children }: { label: string; d: string; href: string; children?: ReactNode }) {
+  return (
+    <a href={href} aria-label={label} className={`${ICON_BUTTON} text-chalk`}>
+      <Icon d={d} />
       {children}
+    </a>
+  )
+}
+
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="mt-8 mb-1 display-sm text-muted uppercase">{children}</h2>
+}
+
+// Linha de lista: 56 de altura, fio embaixo. O que vai dentro é [posição ou estado] [nome] … [valor].
+export const ROW_LINE = 'min-h-14 border-b border-surface'
+export const ROW = `flex items-center gap-3 ${ROW_LINE}`
+// Dentro da linha: a coluna da posição, o nome e o valor.
+export const ROW_RANK = 'w-6 shrink-0 display-sm'
+export const ROW_NAME = 'min-w-0 flex-1 text-base font-semibold'
+export const ROW_VALUE = 'display-sm whitespace-nowrap'
+
+// O bloco de lima: o ponto focal da tela. Só um por tela.
+export function Hero({ lead, title, caption, quiet = false, className = '' }: { lead?: ReactNode; title: ReactNode; caption?: ReactNode; quiet?: boolean; className?: string }) {
+  return (
+    <div className={`flex items-center gap-4 rounded-lg p-4 ${quiet ? 'bg-surface text-chalk' : 'bg-lime text-ink'} ${className}`}>
+      {lead !== undefined && <span className="display-xl">{lead}</span>}
+      <div className="flex min-w-0 flex-col">
+        <span className="display-lg">{title}</span>
+        {caption !== undefined && <span className="text-sm">{caption}</span>}
+      </div>
     </div>
   )
 }
 
-export function Notice({ className = 'mt-5', children }: { className?: string; children: ReactNode }) {
-  return <p className={`rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted ${className}`}>{children}</p>
-}
+// Botão que ainda não dá pra apertar fica vazado (só o contorno), pra não parecer um campo.
+const DISABLED = 'disabled:cursor-not-allowed disabled:border-surface disabled:bg-transparent disabled:text-muted'
+const PRIMARY_BASE = `press flex h-14 items-center justify-center gap-2 rounded-md border-2 border-lime bg-lime px-4 display-sm text-ink uppercase ${DISABLED}`
+export const PRIMARY = `${PRIMARY_BASE} w-full`
 
-export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+// grow: divide a linha com outro botão em vez de ocupar a largura toda.
+// Números lado a lado (treinos, seguidos, em 1º): o número em cima, o nome dele embaixo.
+export function Stats({ items }: { items: { value: string; label: string }[] }) {
   return (
-    <button
-      {...props}
-      className={`press flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
-    />
+    <dl className="mt-4 grid auto-cols-fr grid-flow-col gap-2">
+      {items.map((item) => (
+        <div key={item.label} className="flex flex-col-reverse">
+          <dt className="text-sm text-muted">{item.label}</dt>
+          <dd className="display-md">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
-export function TextButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...props}
-      className={`press flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
-    />
-  )
+export function PrimaryButton({ grow = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { grow?: boolean }) {
+  return <button {...props} className={grow ? `${PRIMARY_BASE} min-w-0 flex-1` : PRIMARY} />
 }
 
+const SECONDARY_BASE = `press flex items-center justify-center gap-2 rounded-md border-2 border-surface bg-surface px-4 text-base font-semibold text-chalk ${DISABLED}`
+export const SECONDARY = `${SECONDARY_BASE} h-11`
+export const SECONDARY_TALL = `${SECONDARY_BASE} h-14`
+
+export function SecondaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" {...props} className={`${SECONDARY} ${className}`} />
+}
+
+// Ação forte que não é a principal da tela: giz preenchido.
+export const STRONG = `press flex h-11 items-center justify-center rounded-md border-2 border-chalk bg-chalk px-4 text-base font-semibold text-ink ${DISABLED}`
+
+const TEXT_BASE = 'press flex h-11 w-full items-center justify-center text-base font-semibold'
+export const TEXT_ACTION = `${TEXT_BASE} text-chalk disabled:text-muted`
+
+// quiet: a saída da tela (sair da conta, cancelar), que não deve chamar atenção.
+export function TextButton({ quiet = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { quiet?: boolean }) {
+  return <button {...props} className={quiet ? `${TEXT_BASE} text-muted` : TEXT_ACTION} />
+}
+
+// Um dia do seletor de dias: dia da semana em cima, número embaixo.
+export const DAY = 'press flex h-14 flex-col items-center justify-center rounded-md'
+
+// Ação pequena no fim de uma linha (recusar, cancelar pedido, fechar).
+export const ROW_ACTION = 'press flex h-11 shrink-0 items-center px-3 text-base font-semibold text-muted'
+
+const INPUT = 'h-14 w-full min-w-0 rounded-md border-2 border-surface bg-surface px-4 text-chalk outline-none focus:border-lime'
+
+// code: campo de código (6 letras), grande e centralizado.
 export function Field({
   label,
-  hint,
+  note,
   id,
-  className = '',
+  code = false,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; id: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; note?: ReactNode; id: string; code?: boolean }) {
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm text-muted">
         {label}
       </label>
-      <input
-        id={id}
-        {...props}
-        className={`h-14 rounded-2xl border border-line-strong bg-surface px-[18px] text-base text-chalk outline-none focus:border-2 focus:border-lime ${className}`}
-      />
-      {hint !== undefined && <span className="text-xs text-muted">{hint}</span>}
+      <input id={id} {...props} className={`${INPUT} ${code ? 'text-center display-md uppercase' : 'text-base'}`} />
+      {note !== undefined && <span className="text-sm text-muted">{note}</span>}
+    </div>
+  )
+}
+
+// Escolher um entre poucos: período do ranking, formato do card, número de séries.
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  onInk = true,
+}: {
+  label: string
+  options: { value: T; label: string; name?: string }[]
+  value: T
+  onChange: (value: T) => void
+  onInk?: boolean
+}) {
+  return (
+    <div role="group" aria-label={label} className={`grid auto-cols-fr grid-flow-col gap-1 rounded-md p-1 ${onInk ? 'bg-surface' : 'bg-ink'}`}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          aria-label={option.name}
+          onClick={() => onChange(option.value)}
+          className={`h-11 min-w-0 truncate rounded-sm text-base font-semibold ${option.value === value ? 'bg-chalk text-ink' : 'text-muted'}`}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   )
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="m-0 text-center text-[13px] font-semibold text-warn">
-      {children}
+    <p role="alert" className="flex items-start justify-center gap-2 text-sm font-semibold text-chalk">
+      <Icon size={20} className="shrink-0">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v5M12 16v.5" />
+      </Icon>
+      <span>{children}</span>
     </p>
+  )
+}
+
+// Tela sem nada pra listar: uma frase e, quando dá pra resolver dali, a ação.
+export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 py-8">
+      <p className="text-base text-muted">{children}</p>
+      {action}
+    </div>
   )
 }
 
@@ -129,6 +246,7 @@ const TAB_ICONS = {
 
 type Tab = 'today' | 'ranking' | 'admin' | 'profile'
 
+// No celular é a barra de baixo. Do notebook pra cima vira a coluna da esquerda.
 function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; solo: boolean }) {
   const tabs = [
     { id: 'today' as const, href: '#/', label: 'Hoje' },
@@ -139,16 +257,19 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
   return (
     <nav
       aria-label="Principal"
-      className="sticky bottom-0 -mx-5 mt-auto grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+      className="sticky bottom-0 -mx-4 mt-auto grid auto-cols-fr grid-flow-col border-t border-surface bg-ink px-2 pt-1 pb-safe-nav lg:fixed lg:inset-y-0 lg:left-0 lg:mx-0 lg:flex lg:w-3xs lg:flex-col lg:gap-1 lg:border-t-0 lg:border-r lg:px-4 lg:pt-6"
     >
+      <span aria-hidden="true" className="hidden px-3 pb-6 display-md uppercase lg:block">
+        Acadimia
+      </span>
       {tabs.map((tab) => (
         <a
           key={tab.id}
           href={tab.href}
           aria-current={tab.id === current ? 'page' : undefined}
-          className={`press flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
+          className={`press flex h-14 flex-col items-center justify-center text-sm font-semibold lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-md lg:px-3 lg:text-base ${tab.id === current ? 'text-chalk lg:bg-surface' : 'text-muted'}`}
         >
-          <Icon d={TAB_ICONS[tab.id]} size={22} />
+          <Icon d={TAB_ICONS[tab.id]} size={24} />
           {tab.label}
         </a>
       ))}
@@ -158,29 +279,9 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
 
 export function TabScreen({ current, isAdmin, solo = false, children }: { current: Tab; isAdmin: boolean; solo?: boolean; children: ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))]">
-      <div className="pb-6">{children}</div>
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-safe">
+      <div className="pb-8">{children}</div>
       <TabBar current={current} isAdmin={isAdmin} solo={solo} />
     </div>
   )
-}
-
-export function BackLink({ href, label, anywhere = false }: { href: string; label: string; anywhere?: boolean }) {
-  return (
-    <a
-      href={href}
-      aria-label={label}
-      onClick={(event) => {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-        event.preventDefault()
-        back(href, anywhere)
-      }}
-      className="press -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
-      <Icon d="M15 5l-7 7 7 7" size={24} />
-    </a>
-  )
-}
-
-export function SectionLabel({ children }: { children: ReactNode }) {
-  return <h2 className="m-0 text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</h2>
 }

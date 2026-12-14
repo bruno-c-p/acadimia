@@ -8,7 +8,7 @@ import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
 import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
-import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
+import { BackLink, ErrorNote, Header, Screen, TextButton } from '../lib/ui'
 import { LogSkeleton, PastDayScreenSkeleton, ScreenSkeleton } from './Skeletons'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
@@ -28,6 +28,9 @@ const Invite = lazyScreen(loadInvite)
 const Import = lazyScreen(() => import('./Import'))
 const loadExercise = () => import('./Exercise')
 const Exercise = lazyScreen(loadExercise)
+
+// Aviso curto acima do treino: sem sinal, série esperando pra subir.
+const NOTICE = 'mx-auto w-full max-w-md px-4 pt-3 text-center text-sm font-semibold text-muted'
 
 type Props = {
   groupId: Id<'groups'>
@@ -69,7 +72,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
         <div className="m-auto flex flex-col gap-2">
           <ErrorNote>Você não está mais neste grupo.</ErrorNote>
           <TextButton type="button" onClick={onSignOut}>
-            Sair desta conta
+            Sair da conta
           </TextButton>
         </div>
       </Screen>
@@ -108,7 +111,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'profile') {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
+        <Profile day={day} groupId={groupId} onSignOut={onSignOut} />
       </Suspense>
     )
   }
@@ -135,20 +138,15 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   }
   return (
     <>
-      {fresh === undefined && (
-        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          {online ? 'Conectando… este é o placar da última vez que o app conectou.' : 'Sem sinal: este é o placar da última vez que o app conectou.'}
-        </p>
-      )}
+      {fresh === undefined && <p role="status" className={NOTICE}>{online ? 'Conectando…' : 'Sem sinal. Este é o último placar que chegou.'}</p>}
       {waitingCount > 0 && (
-        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          {waitingCount === 1 ? '1 exercício seu ainda não subiu' : `${waitingCount} exercícios seus ainda não subiram`} pro servidor. Ficam salvos no celular e
-          sobem sozinhos: só não apague o app nem saia da conta.
+        <p role="status" className={NOTICE}>
+          {waitingCount === 1 ? '1 exercício espera o sinal pra subir.' : `${waitingCount} exercícios esperam o sinal pra subir.`}
         </p>
       )}
       {rejected !== null && (
-        <div className="mx-auto w-full max-w-md px-5 pt-3">
-          <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
+        <div className="mx-auto w-full max-w-md px-4 pt-3">
+          <ErrorNote>Uma série não foi aceita: {messageFor(rejected)}</ErrorNote>
         </div>
       )}
       <Today day={day} date={date} groupId={groupId} requestCount={requests?.length ?? 0} />
@@ -185,12 +183,12 @@ function OtherDay({ route, groupId, today, connected, current }: { route: DayRou
   const pending = usePendingSets()
   if (fresh === undefined) {
     if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
-    return <PastDayScreenSkeleton group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
+    return <PastDayScreenSkeleton date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
   }
   if (fresh === null) {
     return (
       <Screen>
-        <BackLink href="#/perfil" label="Voltar para o perfil" />
+        <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} />
         <ErrorNote>Você não está mais neste grupo.</ErrorNote>
       </Screen>
     )

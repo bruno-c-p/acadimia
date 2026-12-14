@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import { SHARE_SIZES, type ShareFormat } from '../lib/shareCard'
+import { PULSE } from '../lib/skeleton'
 import { ErrorNote, PrimaryButton, TextButton } from '../lib/ui'
 
 export type CardImage = { status: 'ready'; blob: Blob; url: string } | { status: 'failed' }
@@ -58,16 +59,17 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
       aria-labelledby="share-title"
       onClose={onClose}
       onClick={(event) => event.target === dialogRef.current && dialogRef.current.close()}
-      className="share-sheet m-0 mt-auto w-full max-w-none border-0 bg-transparent p-0 text-chalk"
+      className="share-sheet w-full max-w-none bg-transparent text-chalk"
     >
       <div
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        className="sheet-body mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
-        <h2 id="share-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
+        className="sheet-body mx-auto flex max-h-dvh w-full max-w-md touch-none flex-col gap-3 rounded-t-lg bg-surface px-4 pt-3 pb-safe lg:rounded-lg"
+      >
+        <span aria-hidden="true" className="mx-auto h-1 w-8 rounded-full bg-muted lg:hidden" />
+        <h2 id="share-title" className="display-md uppercase">
           {title}
         </h2>
         {children}
@@ -76,38 +78,20 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
   )
 }
 
-export function Choices<T extends string>({ label, options, value, onChange, tone = 'chalk' }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; tone?: 'chalk' | 'surface' }) {
-  return (
-    <div role="group" aria-label={label} className={`grid gap-1 rounded-2xl bg-ink p-1 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-          className={`h-11 rounded-xl text-sm font-semibold transition-colors duration-150 ${option.value === value ? (tone === 'chalk' ? 'bg-chalk text-ink' : 'bg-surface-2 text-chalk') : 'text-muted'}`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export function CardPreview({ format, image, alt, empty }: { format: ShareFormat; image: CardImage | undefined; alt: string; empty?: ReactNode }) {
   const { width, height } = SHARE_SIZES[format]
   return (
     <>
-      <div className="sheet-preview relative min-h-0 shrink grow-0 basis-[46dvh]">
-        <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
+      <div className="sheet-preview relative">
+        <div className="sheet-preview-box absolute inset-0 flex items-center justify-center">
           <div
-            className="relative overflow-hidden rounded-2xl border border-line bg-ink"
+            className="relative overflow-hidden rounded-md bg-ink"
             style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, ${(width / height) * 100}cqh)` }}
           >
             {empty !== undefined ? (
-              <span className="absolute inset-0 flex items-center justify-center p-5 text-center text-sm leading-snug text-muted">{empty}</span>
+              <span className="absolute inset-0 flex items-center justify-center p-4 text-center text-base text-muted">{empty}</span>
             ) : image === undefined ? (
-              <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
+              <span role="status" className={`absolute inset-0 bg-surface ${PULSE}`}>
                 <span className="sr-only">Gerando imagem…</span>
               </span>
             ) : (
@@ -127,7 +111,7 @@ export function SheetActions({ ready, sharable, onShare }: { ready: boolean; sha
       <PrimaryButton type="button" disabled={!ready} onClick={onShare}>
         {sharable ? 'Compartilhar' : 'Baixar imagem'}
       </PrimaryButton>
-      <TextButton type="button" className="h-10" onClick={(event) => event.currentTarget.closest('dialog')?.close()}>
+      <TextButton type="button" quiet onClick={(event) => event.currentTarget.closest('dialog')?.close()}>
         Fechar
       </TextButton>
     </>

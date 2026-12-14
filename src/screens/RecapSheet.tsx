@@ -5,7 +5,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { recapPeriods } from '../lib/recap'
 import { drawRecapCard } from '../lib/recapCard'
 import { SHARE_FORMATS, canShareFiles, renderCard, shareImage, type ShareFormat } from '../lib/shareCard'
-import { BottomSheet, CardPreview, Choices, SheetActions, type CardImage } from './BottomSheet'
+import { Segmented } from '../lib/ui'
+import { BottomSheet, CardPreview, SheetActions, type CardImage } from './BottomSheet'
 
 
 export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>; onClose: () => void }) {
@@ -56,8 +57,8 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
 
   return (
     <BottomSheet title="Retrospectiva" onClose={onClose}>
-      <Choices label="Período" options={periods.map((item) => ({ value: item.id, label: item.label }))} value={period.id} onChange={setPeriodId} />
-      <Choices label="Formato da imagem" options={SHARE_FORMATS} value={format} onChange={setFormat} tone="surface" />
+      <Segmented label="Período" options={periods.map((item) => ({ value: item.id, label: item.label }))} value={period.id} onChange={setPeriodId} onInk={false} />
+      <Segmented label="Formato da imagem" options={SHARE_FORMATS} value={format} onChange={setFormat} onInk={false} />
       <CardPreview
         format={format}
         image={shownImage}
@@ -65,7 +66,7 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
         alt={`Prévia da retrospectiva de ${period.kind === 'year' ? period.label : period.label.toLowerCase()} ${format === 'story' ? 'para Stories' : 'em formato quadrado'}`}
       />
       {note !== null && (
-        <span role="status" className="text-center text-[13px] font-semibold text-lime">
+        <span role="status" className="text-center text-sm font-semibold">
           {note}
         </span>
       )}

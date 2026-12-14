@@ -1,19 +1,104 @@
 @import './fonts/app.css';
 @import 'tailwindcss';
 
+/*
+ * O sistema inteiro está aqui. Fora destas escalas a classe não existe:
+ * `p-5`, `text-lg`, `rounded-xl` ou `bg-red-500` não geram CSS nenhum.
+ */
 @theme {
-  --color-ink: #0f100d;
-  --color-surface: #1a1c17;
-  --color-surface-2: #24271f;
-  --color-line: #2f3329;
-  --color-line-strong: #4a4f40;
-  --color-chalk: #f3f1e7;
-  --color-muted: #a3a698;
-  --color-lime: #c6f135;
-  --color-warn: #ff9a62;
+  /* Cor: 5. */
+  --color-*: initial;
+  --color-ink: #0f100d; /* fundo, e texto em cima de lima ou giz */
+  --color-surface: #2a2d24; /* preenchimento de controle, fio entre linhas, trilho de barra, esqueleto */
+  --color-chalk: #f3f1e7; /* texto, e o item escolhido */
+  --color-muted: #a3a698; /* texto de apoio */
+  --color-lime: #c6f135; /* preenchido: o ponto focal da tela (um por tela). em texto: você */
+
+  /* Espaço: 4 8 12 16 24 32 48. Altura de controle: 44 e 56. */
+  --spacing: initial;
+  --spacing-0: 0px;
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-12: 3rem;
+  --spacing-11: 2.75rem;
+  --spacing-14: 3.5rem;
+
+  /* Tipo: 2 tamanhos de texto (Inter 400/600). Os 4 de número e título são as classes display-* abaixo. */
+  --text-*: initial;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --leading-*: initial;
+  --tracking-*: initial;
+
+  /* Canto: 8 dentro de controle, 12 no controle, 16 no bloco. */
+  --radius-*: initial;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Barlow Condensed', 'Inter', sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Número e título: Barlow Condensed 700 em 20, 28, 40 e 64. */
+@utility display-sm {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+}
+@utility display-md {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.75rem;
+}
+@utility display-lg {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2.5rem;
+  line-height: 2.5rem;
+}
+@utility display-xl {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 4rem;
+  line-height: 3.5rem;
+}
+
+/* Bordas do aparelho: o espaço da escala, ou a área segura quando ela é maior. */
+@utility pt-safe {
+  padding-top: max(var(--spacing-6), env(safe-area-inset-top));
+}
+@utility pt-safe-toast {
+  padding-top: max(var(--spacing-3), env(safe-area-inset-top));
+}
+@utility pt-safe-pull {
+  padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+  padding-bottom: max(var(--spacing-4), env(safe-area-inset-bottom));
+}
+@utility pb-safe-nav {
+  padding-bottom: max(var(--spacing-1), env(safe-area-inset-bottom));
+}
+/* Logo acima da barra de abas (56 de aba + 4 + 1 de fio). */
+@utility bottom-above-nav {
+  bottom: calc(var(--spacing-14) + var(--spacing-4) + max(var(--spacing-1), env(safe-area-inset-bottom)));
 }
 
 html,
@@ -42,7 +127,8 @@ body {
 }
 
 input::placeholder {
-  color: #8b8e80;
+  color: var(--color-muted);
+  opacity: 1;
 }
 
 .share-sheet {
@@ -54,7 +140,7 @@ input::placeholder {
     opacity 200ms ease;
 }
 .share-sheet::backdrop {
-  background: rgb(0 0 0 / 0.65);
+  background: color-mix(in srgb, var(--color-ink) 80%, transparent);
 }
 @starting-style {
   .share-sheet[open] {
@@ -62,14 +148,30 @@ input::placeholder {
     opacity: 0;
   }
 }
+/* A prévia do card ocupa até 46% da altura da tela e encolhe se faltar espaço; o card dentro dela mede esse espaço. */
+.sheet-preview {
+  flex: 0 1 46dvh;
+  min-height: 0;
+}
+.sheet-preview-box {
+  container-type: size;
+}
+/* Do notebook pra cima a folha vira uma janela no meio da tela. */
+@media (min-width: 64rem) {
+  .share-sheet {
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+  }
+}
 /* Celular deitado: a prévia vai pra esquerda e os controles pra direita, senão a prévia vira um selo e os botões amassam. */
 @media (orientation: landscape) and (max-height: 540px) {
   .sheet-body {
     position: relative;
     max-width: 46rem;
-    gap: 0.5rem;
+    gap: var(--spacing-2);
     /* % no padding mede o dialog, não a folha limitada a 46rem: calcula a metade da largura real. */
-    padding-left: calc(min(100vw, 46rem) / 2 + 0.75rem);
+    padding-left: calc(min(100vw, 46rem) / 2 + var(--spacing-3));
     overflow-y: auto;
     touch-action: pan-y;
   }
@@ -78,10 +180,10 @@ input::placeholder {
   }
   .sheet-preview {
     position: absolute;
-    top: 1rem;
-    bottom: max(1.25rem, env(safe-area-inset-bottom));
-    left: max(1.25rem, env(safe-area-inset-left));
-    width: calc(50% - 2rem);
+    top: var(--spacing-4);
+    bottom: max(var(--spacing-4), env(safe-area-inset-bottom));
+    left: max(var(--spacing-4), env(safe-area-inset-left));
+    width: calc(50% - var(--spacing-8));
   }
 }
 

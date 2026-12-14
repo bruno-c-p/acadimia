@@ -7,15 +7,9 @@ export default function UpdateBanner() {
   if (!available) return null
 
   return (
-    <div id="update-banner" className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div
-        role="status"
-        className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-line-strong bg-surface-2 py-2.5 pr-2.5 pl-4 shadow-lg shadow-black/40"
-      >
-        <p className="m-0 flex-1 text-sm leading-snug text-chalk">
-          <span className="font-semibold">Nova versão disponível.</span>{' '}
-          <span className="text-muted">Atualize pra ver as novidades.</span>
-        </p>
+    <div id="update-banner" className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-safe-toast">
+      <div role="status" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md bg-chalk p-1 pl-4 text-ink">
+        <p className="flex-1 text-base font-semibold">Nova versão</p>
         <button
           type="button"
           disabled={updating}
@@ -23,7 +17,7 @@ export default function UpdateBanner() {
             setUpdating(true)
             void updateNow()
           }}
-          className="h-10 shrink-0 rounded-xl bg-lime px-4 font-display text-[17px] font-bold tracking-[0.03em] text-ink uppercase disabled:opacity-60"
+          className="press h-11 shrink-0 rounded-sm bg-ink px-4 text-base font-semibold text-chalk disabled:text-muted"
         >
           {updating ? 'Atualizando…' : 'Atualizar'}
         </button>

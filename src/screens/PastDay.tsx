@@ -1,10 +1,10 @@
-import { count, formatKg, longDate, shiftDay } from '../lib/date'
+import { formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
 import { cleanVolume } from '../../convex/volume'
-import { sameSet, setsOf, sumVolumes, type Day } from '../lib/score'
+import { setsOf, sumVolumes, type Day } from '../lib/score'
 import RepeatWorkout from './RepeatWorkout'
 import type { Id } from '../../convex/_generated/dataModel'
-import { BackLink, Eyebrow, Icon, Notice, Screen, SectionLabel, Title } from '../lib/ui'
+import { BackLink, CHEVRON, Empty, Header, Icon, IconLink, ROW, ROW_NAME, ROW_VALUE, Screen } from '../lib/ui'
 
 export default function PastDay({ day, date, today, userId, groupId }: { day: Day; date: string; today: string; userId?: string; groupId: Id<'groups'> }) {
   const me = day.members.find((member) => member.isMe)
@@ -17,97 +17,67 @@ export default function PastDay({ day, date, today, userId, groupId }: { day: Da
 
   return (
     <Screen>
-      <div className="-mt-2 flex items-center justify-between">
-        <BackLink href="#/perfil" label="Voltar para o perfil" />
-        <Eyebrow>{day.group.name}</Eyebrow>
-        <span className="w-11" />
-      </div>
-      <Title>Corrigir séries</Title>
+      <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Corrigir séries" />
 
-      <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-surface px-1.5 py-1.5">
-        <DayArrow href={dayHref(shiftDay(date, -1), asParam)} label="Dia anterior" d="M15 5l-7 7 7 7" />
+      <div className="mt-2 flex items-center justify-between rounded-md bg-surface">
+        <IconLink href={dayHref(shiftDay(date, -1), asParam)} label="Dia anterior" d="M15 5l-7 7 7 7" />
         <span className="text-base font-semibold">{date === today ? 'Hoje' : longDate(date)}</span>
-        {date < today ? <DayArrow href={dayHref(shiftDay(date, 1), asParam)} label="Próximo dia" d="M9 5l7 7-7 7" /> : <span className="w-11" />}
+        {date < today ? <IconLink href={dayHref(shiftDay(date, 1), asParam)} label="Próximo dia" d={CHEVRON} /> : <span className="w-11" />}
       </div>
 
       {day.isAdmin && people.length > 1 && (
-        <>
-          <div className="mt-4 mb-2">
-            <SectionLabel>Séries de quem</SectionLabel>
-          </div>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
-            {people.map((member) => {
-              const selected = member.userId === target?.userId
-              return (
-                <a
-                  key={member.userId}
-                  href={dayHref(date, member.isMe ? undefined : member.userId)}
-                  aria-current={selected ? 'true' : undefined}
-                  className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold no-underline ${selected ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
-                >
-                  {member.isMe ? 'Você' : member.nickname}
-                </a>
-              )
-            })}
-          </div>
-        </>
+        <div role="group" aria-label="Séries de quem" className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4">
+          {people.map((member) => {
+            const selected = member.userId === target?.userId
+            return (
+              <a
+                key={member.userId}
+                href={dayHref(date, member.isMe ? undefined : member.userId)}
+                aria-current={selected ? 'true' : undefined}
+                className={`press flex h-11 shrink-0 items-center rounded-full px-4 text-base font-semibold ${selected ? 'bg-chalk text-ink' : 'bg-surface text-chalk'}`}
+              >
+                {member.isMe ? 'Você' : member.nickname}
+              </a>
+            )
+          })}
+        </div>
       )}
 
       {target === undefined ? (
-        <Notice>Essa pessoa não está mais no grupo.</Notice>
+        <Empty>Essa pessoa não está mais no grupo.</Empty>
       ) : day.workout === null ? (
-        <Notice>Não teve treino publicado nesse dia.</Notice>
+        <Empty>Sem treino publicado nesse dia.</Empty>
       ) : day.workout.status === 'draft' ? (
-        <Notice>Esse treino ainda é rascunho. Publique na aba Montar pra lançar séries.</Notice>
+        <Empty>Esse treino ainda é rascunho.</Empty>
       ) : (
-        <>
-          <div className="mt-[18px] mb-2.5 flex items-baseline justify-between">
-            <SectionLabel>{target.isMe ? 'Suas séries' : `Séries de ${target.nickname}`}</SectionLabel>
-            <span className="text-xs text-muted">{formatKg(total)} kg no dia</span>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {day.exercises.map((exercise) => {
-              const sets = setsOf(day, exercise.exerciseId, target.userId)
-              const volume = cleanVolume(sets.reduce((sum, set) => sum + set.kg * set.reps, 0))
-              const same = sameSet(sets)
-              return (
-                <li key={exercise.exerciseId}>
-                  <a
-                    href={editable ? fixHref(date, exercise.exerciseId, asParam) : undefined}
-                    className={`flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-chalk no-underline ${sets.length === 0 ? 'border border-dashed border-line-strong bg-surface' : 'bg-surface'}`}
-                  >
-                    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                      <span className="text-base font-semibold">{exercise.name}</span>
-                      <span className="text-xs text-muted">
-                        {sets.length === 0
-                          ? `${count(exercise.sets, 'série', 'séries')} · nada lançado`
-                          : `${sets.length < exercise.sets ? `${sets.length} de ${exercise.sets} séries` : count(sets.length, 'série', 'séries')}${same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''}`}
-                      </span>
-                    </div>
-                    <span className="font-display text-[24px] leading-none font-bold">{sets.length === 0 ? '–' : `${formatKg(volume)} kg`}</span>
-                    <span className="text-sm font-semibold text-lime">{sets.length === 0 ? 'lançar' : 'editar'}</span>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-          <p className="mt-4 mb-0 text-[13px] leading-[1.4] text-muted">
-            {target.isMe
-              ? 'Corrigir aqui muda seu volume desse dia e o ranking da semana e geral.'
-              : `Você é o admin: a correção muda o volume de ${target.nickname} nesse dia e no ranking.`}
-          </p>
-        </>
+        <ul className="mt-2">
+          {day.exercises.map((exercise) => {
+            const sets = setsOf(day, exercise.exerciseId, target.userId)
+            const volume = cleanVolume(sets.reduce((sum, set) => sum + set.kg * set.reps, 0))
+            return (
+              <li key={exercise.exerciseId}>
+                <a href={editable ? fixHref(date, exercise.exerciseId, asParam) : undefined} className={`press py-1 ${ROW}`}>
+                  <span className={`break-words ${ROW_NAME}`}>{exercise.name}</span>
+                  {sets.length > 0 && sets.length < exercise.sets && (
+                    <span className="text-sm text-muted">
+                      {sets.length}/{exercise.sets}
+                    </span>
+                  )}
+                  <span className={`${ROW_VALUE} ${sets.length === 0 ? 'text-muted' : ''}`}>{sets.length === 0 ? '–' : `${formatKg(volume)} kg`}</span>
+                  {editable && <Icon d={CHEVRON} className="shrink-0 text-muted" />}
+                </a>
+              </li>
+            )
+          })}
+          <li className={`${ROW} border-b-0`}>
+            <span className={`text-muted ${ROW_NAME}`}>Total</span>
+            <span className={ROW_VALUE}>{formatKg(total)} kg</span>
+            {editable && <span className="w-6 shrink-0" />}
+          </li>
+        </ul>
       )}
 
       {day.isAdmin && day.exercises.length > 0 && <RepeatWorkout key={date} groupId={groupId} fromDate={date} />}
     </Screen>
-  )
-}
-
-function DayArrow({ href, label, d }: { href: string; label: string; d: string }) {
-  return (
-    <a href={href} aria-label={label} className="flex h-11 w-11 items-center justify-center rounded-xl text-chalk no-underline">
-      <Icon d={d} size={22} />
-    </a>
   )
 }

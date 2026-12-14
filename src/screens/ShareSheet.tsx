@@ -6,15 +6,17 @@ import { weekRange } from '../lib/date'
 import { rank } from '../lib/score'
 import type { Day } from '../lib/score'
 import { canShareFiles, renderShareImage, shareImage, rankingCard, SHARE_FORMATS as FORMATS, summarize, type RankingCard, type ShareFormat, type ShareKind } from '../lib/shareCard'
-import { BottomSheet, CardPreview, Choices, SheetActions, type CardImage } from './BottomSheet'
+import { Segmented } from '../lib/ui'
+import { BottomSheet, CardPreview, SheetActions, type CardImage } from './BottomSheet'
 
 type Key = `${ShareKind}-${ShareFormat}`
 
-const KINDS: { value: ShareKind; label: string }[] = [
-  { value: 'workout', label: 'Meu treino' },
-  { value: 'today', label: 'Ranking do dia' },
-  { value: 'week', label: 'Ranking da semana' },
-  { value: 'all', label: 'Ranking geral' },
+// label: o que cabe no seletor. name: por extenso, pra quem ouve a tela e pro texto da prévia.
+const KINDS: { value: ShareKind; label: string; name: string }[] = [
+  { value: 'workout', label: 'Treino', name: 'Meu treino' },
+  { value: 'today', label: 'Dia', name: 'Ranking do dia' },
+  { value: 'week', label: 'Semana', name: 'Ranking da semana' },
+  { value: 'all', label: 'Geral', name: 'Ranking geral' },
 ]
 const FILE_NAMES: Record<ShareKind, string> = { workout: 'treino', today: 'ranking-dia', week: 'ranking-semana', all: 'ranking-geral' }
 
@@ -100,15 +102,15 @@ export default function ShareSheet({
 
   return (
     <BottomSheet title="Compartilhar" onClose={onClose}>
-      <Choices label="O que compartilhar" options={kinds} value={kind} onChange={setKind} />
-      <Choices label="Formato da imagem" options={FORMATS} value={format} onChange={setFormat} tone="surface" />
+      <Segmented label="O que compartilhar" options={kinds} value={kind} onChange={setKind} onInk={false} />
+      <Segmented label="Formato da imagem" options={FORMATS} value={format} onChange={setFormat} onInk={false} />
       <CardPreview
         format={format}
         image={image}
-        alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`}
+        alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.name.toLowerCase()}`}
       />
       {note !== null && (
-        <span role="status" className="text-center text-[13px] font-semibold text-lime">
+        <span role="status" className="text-center text-sm font-semibold">
           {note}
         </span>
       )}

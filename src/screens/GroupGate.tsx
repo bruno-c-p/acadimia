@@ -3,19 +3,12 @@ import { useState, type FormEvent } from 'react'
 import { TextBone } from '../lib/skeleton'
 import { api } from '../../convex/_generated/api'
 import { cleanInput } from '../lib/cleanInput'
+import { count } from '../lib/date'
 import { useAction } from '../lib/errors'
 import { selectGroup } from '../lib/group'
 import { recallNickname } from '../lib/nickname'
 import { navigate } from '../lib/router'
-import { BackLink, ErrorNote, Eyebrow, Field, Icon, PrimaryButton, Screen, TextButton, Title } from '../lib/ui'
-
-const ADMIN_FACTS = [
-  'Só você monta e publica o treino de cada dia.',
-  'Você também treina e entra no ranking como todo mundo.',
-  'Quem tiver o código pede pra entrar, e você aceita ou recusa.',
-]
-
-const INSTALLED = window.matchMedia('(display-mode: standalone)').matches
+import { BackButton, BackLink, ErrorNote, Field, Header, PrimaryButton, Screen, TextButton } from '../lib/ui'
 
 export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () => void; extra?: boolean }) {
   const [mode, setMode] = useState<'join' | 'create'>('join')
@@ -55,114 +48,61 @@ export default function GroupGate({ onSignOut, extra = false }: { onSignOut: () 
 
   return (
     <Screen>
-      {mode === 'create' && (
-        <div className="-mt-2 flex items-center justify-between">
-          <button
-            type="button"
-            aria-label="Voltar para entrar com código"
-            onClick={() => { setMode('join'); setError(null) }}
-            className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk"
-          >
-            <Icon d="M15 5l-7 7 7 7" size={24} />
-          </button>
-          <Eyebrow>Passo 1 de 2</Eyebrow>
-          <span className="w-11" />
-        </div>
-      )}
-      {mode === 'join' && extra && (
-        <div className="-mt-2">
-          <BackLink href="#/convidar" label="Voltar para o grupo" />
-        </div>
-      )}
-      <div className={`flex flex-col gap-1.5 ${mode === 'join' && !extra ? 'pt-6' : 'pt-2'}`}>
-        {mode === 'join' && <Eyebrow>{extra ? 'Mais um grupo' : 'Falta só o grupo'}</Eyebrow>}
-        <Title>{mode === 'join' ? 'Entrar no grupo' : 'Criar grupo'}</Title>
-        <p className="m-0 text-[15px] leading-[1.45] text-muted">
-          {mode === 'join'
-            ? 'Peça o código de 6 letras pra quem criou o grupo. O admin aceita seu pedido.'
-            : 'Dê um nome pra disputa. O código de convite aparece no próximo passo.'}
-        </p>
-      </div>
+      <Header
+        back={
+          mode === 'create' ? (
+            <BackButton label="Voltar para entrar com código" onClick={() => { setMode('join'); setError(null) }} />
+          ) : extra ? (
+            <BackLink href="#/convidar" label="Voltar para o grupo" />
+          ) : undefined
+        }
+        title={mode === 'join' ? 'Entrar no grupo' : 'Criar grupo'}
+      />
 
-      <form onSubmit={submit} className="mt-7 flex flex-1 flex-col gap-[18px]">
+      <form onSubmit={submit} className="mt-4 flex flex-1 flex-col gap-4">
         {mode === 'join' ? (
           <Field
             id="codigo"
             label="Código do grupo"
+            code
             value={code}
             onChange={(event) => setCode(cleanInput(event, (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)))}
             autoComplete="off"
             autoCapitalize="characters"
-            className="h-16 text-center font-display text-4xl font-bold tracking-[0.3em] uppercase"
-            hint={
+            note={
               code.length < 6
                 ? undefined
                 : found === undefined
-                  ? <TextBone>Grupo "Academia" · 3 pessoas já estão dentro</TextBone>
+                  ? <TextBone>Academia · 3 pessoas</TextBone>
                   : found === null
-                    ? 'Não achei nenhum grupo com esse código.'
-                    : `Grupo "${found.name}" · ${found.members === 1 ? '1 pessoa já está dentro' : `${found.members} pessoas já estão dentro`}`
+                    ? 'Nenhum grupo com esse código.'
+                    : `${found.name} · ${count(found.members, 'pessoa', 'pessoas')}`
             }
             required
           />
         ) : (
-          <Field
-            id="grupo"
-            label="Nome do grupo"
-            value={groupName}
-            onChange={(event) => setGroupName(event.target.value)}
-            maxLength={24}
-            autoComplete="off"
-            className="text-lg font-semibold"
-            required
-          />
+          <Field id="grupo" label="Nome do grupo" value={groupName} onChange={(event) => setGroupName(event.target.value)} maxLength={24} autoComplete="off" required />
         )}
-        <Field
-          id="apelido-placar"
-          label="Seu apelido no placar"
-          value={nickname}
-          onChange={(event) => setNickname(event.target.value)}
-          maxLength={16}
-          autoComplete="nickname"
-          required
-        />
+        <Field id="apelido-placar" label="Seu apelido" value={nickname} onChange={(event) => setNickname(event.target.value)} maxLength={16} autoComplete="nickname" required />
 
-        {mode === 'create' && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
-            <span className="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Você vira o admin</span>
-            {ADMIN_FACTS.map((fact) => (
-              <div key={fact} className="flex items-start gap-2.5 text-sm leading-[1.4]">
-                <Icon d="M5 12.5l4.5 4.5L19 7.5" size={18} strokeWidth={2.5} className="mt-px shrink-0 text-lime" />
-                <span>{fact}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-auto flex flex-col gap-1 pt-6">
-          {mode === 'join' && !extra && !INSTALLED && (
-            <div className="mb-3 flex items-center gap-3 rounded-[14px] bg-surface px-4 py-3.5">
-              <Icon d="M12 4v11M8 11l4 4 4-4M5 20h14" size={22} className="shrink-0 text-muted" />
-              <span className="text-[13px] leading-[1.4] text-muted">Adicione à tela inicial pra abrir como app e funcionar sem sinal na academia.</span>
-            </div>
-          )}
+        <div className="mt-auto flex flex-col gap-2 pt-8">
           {error !== null && <ErrorNote>{error}</ErrorNote>}
           <PrimaryButton type="submit" disabled={busy || !ready}>
             {mode === 'join' ? 'Pedir pra entrar' : 'Criar grupo'}
           </PrimaryButton>
           {mode === 'join' && (
             <TextButton type="button" onClick={() => { setMode('create'); setError(null) }}>
-              Criar um grupo novo (você vira admin)
+              Criar um grupo
             </TextButton>
           )}
           {mode === 'join' && (
             <TextButton type="button" disabled={busy} onClick={startSolo}>
-              Treinar sozinho, sem grupo
+              Treinar sozinho
             </TextButton>
           )}
           {!extra && (
-            <TextButton type="button" onClick={onSignOut} className="text-muted">
-              Sair desta conta
+            <TextButton type="button" quiet onClick={onSignOut}>
+              Sair da conta
             </TextButton>
           )}
         </div>

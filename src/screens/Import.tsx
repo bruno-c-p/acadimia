@@ -5,7 +5,7 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { count } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { parseHevy, type HevyImport } from '../lib/hevy'
-import { BackLink, ErrorNote, Eyebrow, Icon, PrimaryButton, Screen, Title } from '../lib/ui'
+import { BackLink, ErrorNote, Header, Hero, Icon, PRIMARY, PrimaryButton, SECONDARY_TALL, Screen, Stats, TextButton } from '../lib/ui'
 
 const BATCH = 10
 
@@ -54,48 +54,36 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
 
   return (
     <Screen>
-      <div className="-mt-2">
-        <BackLink href="#/perfil" label="Voltar para o perfil" />
-      </div>
-      <div className="mt-1 flex flex-col gap-1.5">
-        <Eyebrow>Treino solo</Eyebrow>
-        <Title>Importar do Hevy</Title>
-        <p className="m-0 text-[15px] leading-[1.45] text-muted">
-          No Hevy: Perfil, engrenagem, <b className="text-chalk">Export &amp; Import Data</b>, <b className="text-chalk">Export Workouts</b>. Depois escolha aqui o
-          arquivo workout_data.csv.
-        </p>
-      </div>
-
-      {step.name === 'pick' && (
-        <label className="mt-6 flex h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-[15px] font-semibold text-chalk">
-          <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" size={26} />
-          Escolher o arquivo .csv
-          <input type="file" accept=".csv,text/csv" onChange={(event) => void pick(event)} className="sr-only" />
-        </label>
-      )}
+      <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Importar do Hevy" />
+      {step.name === 'pick' && <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts</p>}
 
       {(step.name === 'preview' || step.name === 'importing') && <Preview data={step.data} />}
 
       {step.name === 'done' && (
-        <div className="mt-6 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
-          <span className="font-display text-[44px] leading-[0.95] font-bold">{count(step.imported, 'dia', 'dias')}</span>
-          <span className="text-[13px] leading-[1.35]">
-            {step.imported > 0 ? 'de treino importados. Seus recordes e o histórico já estão no perfil.' : 'novos: esses treinos já estavam aqui.'}
-            {step.skipped > 0 && ` ${count(step.skipped, 'dia já tinha', 'dias já tinham')} treino aqui e ficou como estava.`}
-          </span>
-        </div>
+        <Hero
+          className="mt-4"
+          title={count(step.imported, 'dia importado', 'dias importados')}
+          caption={step.skipped > 0 ? `${count(step.skipped, 'dia já tinha', 'dias já tinham')} treino e ficou como estava` : undefined}
+        />
       )}
 
-      <div className="mt-auto flex flex-col gap-2 pt-6">
+      <div className="mt-auto flex flex-col gap-2 pt-8">
         {error !== null && <ErrorNote>{error}</ErrorNote>}
+        {step.name === 'pick' && (
+          <label className={`cursor-pointer ${PRIMARY}`}>
+            <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" />
+            Escolher workout_data.csv
+            <input type="file" accept=".csv,text/csv" onChange={(event) => void pick(event)} className="sr-only" />
+          </label>
+        )}
         {step.name === 'preview' && (
           <>
             <PrimaryButton type="button" onClick={() => void start(step.data)}>
               Importar {count(step.data.days.length, 'dia', 'dias')}
             </PrimaryButton>
-            <button type="button" onClick={() => setStep({ name: 'pick' })} className="h-12 text-[15px] font-semibold text-muted">
+            <TextButton type="button" quiet onClick={() => setStep({ name: 'pick' })}>
               Escolher outro arquivo
-            </button>
+            </TextButton>
           </>
         )}
         {step.name === 'importing' && (
@@ -104,8 +92,8 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
           </PrimaryButton>
         )}
         {step.name === 'done' && (
-          <a href="#/perfil" className="flex h-14 items-center justify-center rounded-2xl bg-chalk font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
-            Ver meu perfil
+          <a href="#/perfil" className={SECONDARY_TALL}>
+            Ver perfil
           </a>
         )}
       </div>
@@ -119,31 +107,31 @@ function Preview({ data }: { data: HevyImport }) {
   const names = new Set(data.days.flatMap((day) => day.exercises.map((exercise) => exercise.name)))
   const merged = data.workouts - data.days.length
   const notes = [
-    data.skipped.warmup > 0 && `${count(data.skipped.warmup, 'série de aquecimento fica', 'séries de aquecimento ficam')} de fora do volume.`,
-    data.skipped.noWeight > 0 && `${count(data.skipped.noWeight, 'série sem carga', 'séries sem carga')} (peso do corpo, cardio ou tempo) ${data.skipped.noWeight === 1 ? 'fica' : 'ficam'} de fora.`,
+    data.skipped.warmup > 0 && `${count(data.skipped.warmup, 'série de aquecimento fica', 'séries de aquecimento ficam')} de fora.`,
+    data.skipped.noWeight > 0 && `${count(data.skipped.noWeight, 'série sem carga fica', 'séries sem carga ficam')} de fora.`,
     data.skipped.extra > 0 && `${count(data.skipped.extra, 'série passa', 'séries passam')} de 10 no mesmo exercício e ${data.skipped.extra === 1 ? 'fica' : 'ficam'} de fora.`,
     merged > 0 && `${count(merged, 'dia teve', 'dias tiveram')} dois treinos: viram um só.`,
-    'Dias que já têm treino aqui ficam como estão.',
   ].filter((note): note is string => typeof note === 'string')
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-3 gap-2.5">
-        <Stat value={`${data.days.length}`} label="dias de treino" />
-        <Stat value={`${data.sets}`} label="séries" />
-        <Stat value={`${names.size}`} label="exercícios" />
-      </div>
-      <p className="mt-3 mb-0 text-sm text-muted">
-        De {fullDate(first)} a {fullDate(last)}. Nomes em português quando o app conhece o exercício.
+      <p className="text-sm text-muted">
+        {fullDate(first)} a {fullDate(last)}
       </p>
-      <ul className="mt-3 mb-0 flex list-none flex-col gap-1.5 p-0">
-        {notes.map((note) => (
-          <li key={note} className="flex items-start gap-2 text-[13px] leading-[1.4] text-muted">
-            <Icon d="M5 12.5l4.5 4.5L19 7.5" size={16} strokeWidth={2.5} className="mt-0.5 shrink-0 text-lime" />
-            {note}
-          </li>
-        ))}
-      </ul>
+      <Stats
+        items={[
+          { value: `${data.days.length}`, label: data.days.length === 1 ? 'dia' : 'dias' },
+          { value: `${data.sets}`, label: data.sets === 1 ? 'série' : 'séries' },
+          { value: `${names.size}`, label: names.size === 1 ? 'exercício' : 'exercícios' },
+        ]}
+      />
+      {notes.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-1 text-sm text-muted">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }
@@ -151,13 +139,4 @@ function Preview({ data }: { data: HevyImport }) {
 function fullDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map(Number)
   return new Date(year, month - 1, day).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-surface px-3.5 py-3">
-      <span className="font-display text-[34px] leading-none font-bold">{value}</span>
-      <span className="text-xs leading-tight text-muted">{label}</span>
-    </div>
-  )
 }

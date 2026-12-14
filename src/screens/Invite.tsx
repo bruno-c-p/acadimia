@@ -7,8 +7,8 @@ import { useAction } from '../lib/errors'
 import { forgetGroup, selectGroup } from '../lib/group'
 import { navigate } from '../lib/router'
 import { clearSnapshot } from '../lib/snapshot'
-import { initials, type Day } from '../lib/score'
-import { BackLink, ErrorNote, Eyebrow, Icon, Screen, SectionLabel, TextButton, Title } from '../lib/ui'
+import type { Day } from '../lib/score'
+import { BackLink, CHECK, CHEVRON, ErrorNote, Header, Icon, PRIMARY, ROW, ROW_ACTION, ROW_LINE, ROW_NAME, STRONG, Screen, SecondaryButton, SectionTitle, TEXT_ACTION, TextButton } from '../lib/ui'
 
 type Props = {
   day: Day
@@ -56,136 +56,109 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
 
   return (
     <Screen>
-      {!justCreated && (
-        <div className="-mt-2">
-          <BackLink href="#/" label="Voltar para o treino do dia" />
-        </div>
-      )}
-      <div className="mt-1 flex flex-col gap-1.5">
-        <Eyebrow>{justCreated ? `Passo 2 de 2 · ${day.group.name} criado` : day.group.name}</Eyebrow>
-        <Title>{solo ? 'Seus grupos' : 'Chame a galera'}</Title>
-        <p className="m-0 text-[15px] leading-[1.45] text-muted">
-          {solo ? 'Este é o seu treino solo: só você vê. Pra disputar com amigos, entre num grupo ou crie um.' : 'Mande o código ou o link. Quem usar pede pra entrar, e o admin aceita.'}
-        </p>
-      </div>
+      <Header back={justCreated ? undefined : <BackLink href="#/" label="Voltar para o treino do dia" />} title={solo ? 'Grupos' : day.group.name} />
 
       {!solo && (
-      <>
-
-      <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
-        <span className="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
-        <span className="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">{day.group.code}</span>
-        <button type="button" onClick={() => void copy()} className="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
-          <Icon size={18}>
-            <rect x="9" y="9" width="11" height="11" rx="2" />
-            <path d="M5 15V6a2 2 0 0 1 2-2h9" />
-          </Icon>
-          <span aria-live="polite">{copied ? 'Código copiado' : 'Copiar código'}</span>
-        </button>
-      </div>
-
-      {canShare && (
-        <button type="button" onClick={() => void share()} className="mt-2.5 flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">
-          <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" size={18} />
-          Compartilhar link de convite
-        </button>
-      )}
-
-      {requests.length > 0 && (
         <>
-          <div className="mt-[26px] mb-2.5">
-            <SectionLabel>
-              Pedindo pra entrar · {count(requests.length, 'pessoa', 'pessoas')}
-            </SectionLabel>
+          {requests.length > 0 && (
+            <>
+              <SectionTitle>{count(requests.length, 'pedido', 'pedidos')}</SectionTitle>
+              <ul>
+                {requests.map((request) => (
+                  <li key={request.requestId} className={ROW}>
+                    <span className={`truncate ${ROW_NAME}`}>{request.nickname}</span>
+                    <button type="button" aria-label={`Recusar ${request.nickname}`} onClick={() => void answer({ requestId: request.requestId, accept: false })} className={ROW_ACTION}>
+                      Recusar
+                    </button>
+                    <button type="button" aria-label={`Aceitar ${request.nickname}`} onClick={() => void answer({ requestId: request.requestId, accept: true })} className={STRONG}>
+                      Aceitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-lg bg-lime p-4 text-ink">
+            <span aria-label={`Código do grupo: ${day.group.code}`} className="display-xl">
+              {day.group.code}
+            </span>
+            <button type="button" onClick={() => void copy()} className="press flex h-11 w-full items-center justify-center gap-2 rounded-md bg-ink text-base font-semibold text-chalk">
+              <Icon>
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+              </Icon>
+              <span aria-live="polite">{copied ? 'Código copiado' : 'Copiar código'}</span>
+            </button>
           </div>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {requests.map((request) => (
-              <li key={request.requestId} className="flex h-14 items-center gap-2 rounded-xl border border-warn pr-1.5 pl-3.5">
-                <span className="flex-1 truncate text-[15px] font-semibold">{request.nickname}</span>
-                <button type="button" aria-label={`Recusar ${request.nickname}`} onClick={() => void answer({ requestId: request.requestId, accept: false })} className="h-11 px-3 text-[13px] font-semibold text-muted">
-                  Recusar
-                </button>
-                <button type="button" aria-label={`Aceitar ${request.nickname}`} onClick={() => void answer({ requestId: request.requestId, accept: true })} className="h-11 rounded-[10px] bg-lime px-4 text-sm font-semibold text-ink">
-                  Aceitar
-                </button>
-              </li>
-            ))}
+
+          {canShare && (
+            <SecondaryButton onClick={() => void share()} className="mt-2 w-full">
+              <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" />
+              Compartilhar convite
+            </SecondaryButton>
+          )}
+
+          <SectionTitle>{count(day.members.length, 'pessoa', 'pessoas')}</SectionTitle>
+          <ul>
+            {day.members.map((member) => {
+              const manageable = day.isAdmin && !member.isMe
+              const open = manageable && openMember === member.userId
+              const badge = (
+                <>
+                  <span className={`truncate ${ROW_NAME} ${member.isMe ? 'text-lime' : ''}`}>{member.isMe ? 'Você' : member.nickname}</span>
+                  {member.isAdmin && <span className="text-sm text-muted">admin</span>}
+                </>
+              )
+              if (!manageable) {
+                return (
+                  <li key={member.userId} className={ROW}>
+                    {badge}
+                  </li>
+                )
+              }
+              return (
+                <li key={member.userId} className="border-b border-surface">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-label={`Opções de ${member.nickname}`}
+                    onClick={() => toggleMember(member.userId)}
+                    className="press flex min-h-14 w-full items-center gap-3 text-left"
+                  >
+                    {badge}
+                    <Icon d="M6 9l6 6 6-6" className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+                  </button>
+                  {open && (
+                    <MemberActions
+                      nickname={member.nickname}
+                      busy={busy}
+                      onTransfer={() => run(async () => {
+                        await transferAdmin({ groupId, userId: member.userId })
+                        setOpenMember(null)
+                      })}
+                      onRemove={() => run(async () => {
+                        await removeMember({ groupId, userId: member.userId })
+                        setOpenMember(null)
+                      })}
+                    />
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </>
       )}
-
-      <div className="mt-[26px] mb-2.5">
-        <SectionLabel>
-          No grupo · {count(day.members.length, 'pessoa', 'pessoas')}
-        </SectionLabel>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {day.members.map((member) => {
-          const manageable = day.isAdmin && !member.isMe
-          const open = manageable && openMember === member.userId
-          const badge = (
-            <>
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 font-display text-[15px] font-bold ${member.isMe ? 'border-2 border-lime' : ''}`}>
-                {initials(member.nickname)}
-              </span>
-              <span className="flex-1 truncate text-[15px] font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
-              {member.isAdmin && <span className="rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime">Admin</span>}
-            </>
-          )
-          if (!manageable) {
-            return (
-              <li key={member.userId} className="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5">
-                {badge}
-              </li>
-            )
-          }
-          return (
-            <li key={member.userId} className="flex flex-col rounded-xl bg-surface">
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-label={`Opções de ${member.nickname}`}
-                onClick={() => toggleMember(member.userId)}
-                className="flex h-14 items-center gap-3 px-3.5 text-left text-chalk"
-              >
-                {badge}
-                <Icon d="M6 9l6 6 6-6" size={18} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
-              </button>
-              {open && (
-                <MemberActions
-                  nickname={member.nickname}
-                  busy={busy}
-                  onTransfer={() => run(async () => {
-                    await transferAdmin({ groupId, userId: member.userId })
-                    setOpenMember(null)
-                  })}
-                  onRemove={() => run(async () => {
-                    await removeMember({ groupId, userId: member.userId })
-                    setOpenMember(null)
-                  })}
-                />
-              )}
-            </li>
-          )
-        })}
-        {day.members.length === 1 && (
-          <li className="flex h-14 items-center rounded-xl border border-dashed border-line-strong px-3.5 text-sm text-muted">Esperando o primeiro amigo entrar…</li>
-        )}
-      </ul>
-      </>
-      )}
       {error !== null && (
-        <div className="mt-2.5">
+        <div className="mt-4">
           <ErrorNote>{error}</ErrorNote>
         </div>
       )}
 
       {groups !== undefined && (!justCreated || groups.length > 1) && (
         <>
-          <div className="mt-[26px] mb-2.5">
-            <SectionLabel>Seus grupos</SectionLabel>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          <SectionTitle>Seus grupos</SectionTitle>
+          <ul>
             {groups.map((group) => (
               <li key={group.groupId}>
                 <button
@@ -195,41 +168,41 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
                     selectGroup(group.groupId)
                     navigate('#/')
                   }}
-                  className={`flex h-14 w-full items-center gap-3 rounded-xl px-3.5 text-left text-[15px] font-semibold ${group.groupId === groupId ? 'bg-surface text-chalk' : 'border border-line-strong text-chalk'}`}
+                  className={`press w-full text-left ${ROW}`}
                 >
-                  <span className="flex-1 truncate">{group.name}</span>
-                  {group.groupId === groupId && <span className="rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime">Aberto</span>}
+                  <span className={`truncate ${ROW_NAME}`}>{group.name}</span>
+                  {group.groupId === groupId && <Icon d={CHECK} label="Aberto" className="shrink-0" />}
                 </button>
               </li>
             ))}
             {waiting.map((group) => (
-              <li key={group.groupId} className="flex h-14 items-center gap-3 rounded-xl border border-dashed border-line-strong pr-1 pl-3.5">
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[15px] font-semibold">{group.name}</span>
-                  <span className="text-xs text-warn">falta o admin aceitar</span>
-                </span>
-                <button type="button" onClick={() => void cancelRequest({ groupId: group.groupId })} className="h-11 px-3 text-[13px] font-semibold text-muted">
-                  Cancelar
+              <li key={group.groupId} className={`${ROW} text-muted`}>
+                <span className={`truncate ${ROW_NAME}`}>{group.name}</span>
+                <button type="button" onClick={() => void cancelRequest({ groupId: group.groupId })} className={`-mr-3 ${ROW_ACTION}`}>
+                  Cancelar pedido
                 </button>
               </li>
             ))}
+            <li>
+              <a href="#/grupos" className={`press ${ROW}`}>
+                <span className={ROW_NAME}>Entrar ou criar outro grupo</span>
+                <Icon d={CHEVRON} className="shrink-0 text-muted" />
+              </a>
+            </li>
           </ul>
-          <a href="#/grupos" className="flex h-12 items-center justify-center text-[15px] font-semibold text-lime no-underline">
-            Entrar em outro grupo ou criar um
-          </a>
         </>
       )}
 
-      <div className="mt-auto flex flex-col gap-1 pt-6">
-        {day.isAdmin && !solo && (
-          <a href="#/montar" className={`flex h-14 items-center justify-center rounded-2xl font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline ${justCreated ? 'bg-lime' : 'bg-chalk'}`}>
-            {justCreated ? 'Montar o primeiro treino' : 'Montar treino'}
-          </a>
-        )}
+      <div className="mt-auto flex flex-col gap-2 pt-8">
         {justCreated ? (
-          <a href="#/" className="flex h-12 items-center justify-center text-[15px] font-semibold text-lime no-underline">
-            Fazer isso depois
-          </a>
+          <>
+            <a href="#/montar" className={PRIMARY}>
+              Montar o primeiro treino
+            </a>
+            <a href="#/" className={TEXT_ACTION}>
+              Depois
+            </a>
+          </>
         ) : (
           <>
             <LeaveGroup
@@ -245,8 +218,8 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
                 navigate('#/')
               })}
             />
-            <TextButton type="button" onClick={onSignOut} className="text-muted">
-              Sair desta conta
+            <TextButton type="button" quiet onClick={onSignOut}>
+              Sair da conta
             </TextButton>
           </>
         )}
@@ -260,35 +233,20 @@ function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: str
 
   if (asking === null) {
     return (
-      <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
-        <button type="button" onClick={() => setAsking('admin')} className="h-11 rounded-[10px] border border-line-strong text-[13px] font-semibold text-chalk">
-          Passar admin
-        </button>
-        <button type="button" onClick={() => setAsking('remove')} className="h-11 rounded-[10px] border border-warn text-[13px] font-semibold text-warn">
-          Remover do grupo
-        </button>
+      <div className="grid grid-cols-2 gap-2 pb-3">
+        <SecondaryButton onClick={() => setAsking('admin')}>Passar admin</SecondaryButton>
+        <SecondaryButton onClick={() => setAsking('remove')}>Remover do grupo</SecondaryButton>
       </div>
     )
   }
 
   const removing = asking === 'remove'
   return (
-    <div className="flex flex-col gap-2.5 px-3.5 pb-2.5">
-      <p className="m-0 text-[13px] leading-[1.45] text-muted">
-        {removing
-          ? `${nickname} sai do grupo e do ranking. Dá pra pedir pra entrar de novo com o código.`
-          : `${nickname} vira admin e passa a montar os treinos. Você continua no grupo, sem a aba Montar.`}
-      </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        <button type="button" onClick={() => setAsking(null)} className="h-11 rounded-[10px] text-[13px] font-semibold text-muted">
-          Cancelar
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={removing ? onRemove : onTransfer}
-          className={`h-11 rounded-[10px] text-[13px] font-semibold text-ink disabled:opacity-60 ${removing ? 'bg-warn' : 'bg-lime'}`}
-        >
+    <div className="flex flex-col gap-2 pb-3">
+      <p className="text-base">{removing ? `${nickname} sai do grupo e do ranking.` : `${nickname} passa a montar os treinos no seu lugar.`}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <SecondaryButton onClick={() => setAsking(null)}>Cancelar</SecondaryButton>
+        <button type="button" disabled={busy} onClick={removing ? onRemove : onTransfer} className={STRONG}>
           {removing ? `Remover ${nickname}` : 'Passar admin'}
         </button>
       </div>
@@ -301,33 +259,29 @@ function LeaveGroup({ solo, name, blocked, alone, busy, onLeave }: { solo: boole
 
   if (!asking) {
     return (
-      <TextButton type="button" onClick={() => setAsking(true)} className="text-warn">
+      <TextButton type="button" onClick={() => setAsking(true)}>
         {solo ? 'Apagar treino solo' : 'Sair do grupo'}
       </TextButton>
     )
   }
 
   return (
-    <div className="mb-1 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5">
-      <p className="m-0 text-sm leading-[1.45]">
+    <div className={`flex flex-col gap-2 py-3 ${ROW_LINE} border-t`}>
+      <p className="text-base">
         {blocked
-          ? 'Você é o admin. Antes de sair, passe o admin pra alguém: toque no nome da pessoa na lista acima.'
+          ? 'Você é o admin. Passe o admin pra alguém antes de sair.'
           : solo
-            ? 'Apagar o treino solo com todos os treinos e séries dele? Não dá pra desfazer.'
+            ? 'Apagar o treino solo com todos os treinos e séries? Não dá pra desfazer.'
             : alone
-            ? `Você é a única pessoa em ${name}. Saindo, o grupo é apagado com todos os treinos.`
-            : `Sair de ${name}? Você some do ranking. Pra voltar, é só pedir de novo com o código.`}
+              ? `Você é a única pessoa em ${name}. Saindo, o grupo é apagado com todos os treinos.`
+              : `Sair de ${name}? Você some do ranking.`}
       </p>
       {blocked ? (
-        <button type="button" onClick={() => setAsking(false)} className="h-11 rounded-[10px] bg-surface-2 text-[13px] font-semibold text-chalk">
-          Entendi
-        </button>
+        <SecondaryButton onClick={() => setAsking(false)}>Entendi</SecondaryButton>
       ) : (
-        <div className="grid grid-cols-2 gap-1.5">
-          <button type="button" onClick={() => setAsking(false)} className="h-11 rounded-[10px] text-[13px] font-semibold text-muted">
-            Ficar
-          </button>
-          <button type="button" disabled={busy} onClick={onLeave} className="h-11 rounded-[10px] bg-warn text-[13px] font-semibold text-ink disabled:opacity-60">
+        <div className="grid grid-cols-2 gap-2">
+          <SecondaryButton onClick={() => setAsking(false)}>Ficar</SecondaryButton>
+          <button type="button" disabled={busy} onClick={onLeave} className={STRONG}>
             {alone ? 'Apagar e sair' : 'Sair do grupo'}
           </button>
         </div>

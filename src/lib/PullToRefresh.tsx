@@ -66,10 +66,10 @@ export default function PullToRefresh() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center pt-[env(safe-area-inset-top)]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center pt-safe-pull"
       style={{ transform: `translateY(${offset - 48}px)` }}
     >
-      <div className="flex items-center gap-2 rounded-full border border-line-strong bg-surface-2 px-4 py-2 text-sm font-semibold text-chalk shadow-lg shadow-black/40">
+      <div className="flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-base font-semibold text-chalk">
         <svg
           aria-hidden="true"
           width="18"
@@ -80,7 +80,7 @@ export default function PullToRefresh() {
           strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={reloading ? 'animate-spin text-lime' : ready ? 'text-lime' : 'text-muted'}
+          className={reloading ? 'animate-spin' : ready ? '' : 'text-muted'}
           style={reloading ? undefined : { transform: `rotate(${Math.min(pull / TRIGGER, 1) * 180}deg)` }}
         >
           {reloading ? <path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /> : <path d="M12 5v14M6 13l6 6 6-6" />}
