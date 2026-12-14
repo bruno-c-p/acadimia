@@ -1,6 +1,4 @@
-export function nameKey(name: string): string {
-  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
-}
+import { exerciseKey as nameKey } from '../../convex/volume'
 
 export function suggestNames(typed: string, names: readonly string[], limit = 5): string[] {
   const query = nameKey(typed)
