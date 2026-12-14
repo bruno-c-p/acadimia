@@ -2,14 +2,11 @@ import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { getMembership, requireMember } from "./lib";
+import { checkSet, getMembership, requireMember } from "./lib";
 import { refreshDayTotal } from "./totals";
+import { exerciseKey } from "./volume";
 
 const LOOKBACK_WORKOUTS = 60;
-
-export function exerciseKey(name: string): string {
-  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
-}
 
 export const lastLoads = query({
   args: { groupId: v.id("groups"), date: v.string() },
@@ -78,11 +75,7 @@ export const save = mutation({
     if (workout.status !== "published") throw new ConvexError("WORKOUT_NOT_PUBLISHED");
 
     if (args.sets.length > exercise.sets) throw new ConvexError("TOO_MANY_SETS");
-    for (const set of args.sets) {
-      if (set === null) continue;
-      if (!(set.kg > 0 && set.kg <= 1000)) throw new ConvexError("BAD_KG");
-      if (!(Number.isInteger(set.reps) && set.reps > 0 && set.reps <= 999)) throw new ConvexError("BAD_REPS");
-    }
+    for (const set of args.sets) if (set !== null) checkSet(set);
 
     for (let setIndex = 0; setIndex < exercise.sets; setIndex++) {
       const set = args.sets[setIndex] ?? null;
