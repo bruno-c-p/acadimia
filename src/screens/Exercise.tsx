@@ -52,7 +52,8 @@ function Body({ data }: { data: Data }) {
     <>
       <Hero className="mt-4" title={record === null ? '–' : `${formatKg(record.kg)} kg × ${record.reps}`} caption={record === null ? undefined : `Recorde · ${shortDate(record.date)}`} />
 
-      <div className="mt-8 mb-1 flex items-baseline justify-between gap-3">
+      {/* h-6: a linha tem a altura do título. Alinhados pela base, os dois textos passavam 1px dela. */}
+      <div className="mt-8 mb-1 flex h-6 items-baseline justify-between gap-3">
         <h2 className="display-sm text-muted uppercase">Carga máxima</h2>
         {points.length > 1 && (
           <span className="text-sm font-semibold">

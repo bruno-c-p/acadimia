@@ -47,7 +47,7 @@ export default function Profile({ day, groupId, onSignOut }: Props) {
       )}
 
       {profile === undefined ? (
-        <ProfileNumbersSkeleton />
+        <ProfileNumbersSkeleton solo={solo} />
       ) : profile === null ? null : (
         <Numbers
           days={profile.days}

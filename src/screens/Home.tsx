@@ -136,6 +136,9 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     )
   }
   if (route.name === 'invite') {
+    // Os pedidos pra entrar ficam acima do código e empurravam a tela inteira quando chegavam
+    // depois. Com conexão, o admin espera por eles (já vêm assinados desde a abertura do app).
+    if (connected && day.isAdmin && requests === undefined) return <ScreenSkeleton route={route} />
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
         <Invite day={day} groupId={groupId} groups={groups} waiting={waiting} requests={requests} onSignOut={onSignOut} />

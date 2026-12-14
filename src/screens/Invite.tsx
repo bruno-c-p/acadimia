@@ -119,12 +119,13 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
               }
               return (
                 <li key={member.userId} className="border-b border-surface">
+                  {/* -mb-px: o botão cobre o fio do li, e a linha fechada mede 56 como as outras. */}
                   <button
                     type="button"
                     aria-expanded={open}
                     aria-label={`Opções de ${member.nickname}`}
                     onClick={() => toggleMember(member.userId)}
-                    className="press flex min-h-14 w-full items-center gap-3 text-left"
+                    className="press -mb-px flex min-h-14 w-full items-center gap-3 text-left"
                   >
                     {badge}
                     <Icon d="M6 9l6 6 6-6" className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />

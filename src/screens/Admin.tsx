@@ -141,7 +141,7 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
                   aria-label={`Editar ${exercise.name}`}
                   disabled={busy}
                   onClick={() => { setEditing(exercise.exerciseId); setError(null) }}
-                  className="press flex min-h-14 min-w-0 flex-1 flex-col items-start justify-center text-left"
+                  className="press flex min-w-0 flex-1 flex-col items-start justify-center self-stretch text-left"
                 >
                   <span className="w-full truncate text-base font-semibold">{exercise.name}</span>
                   <span className="text-sm text-muted">{count(exercise.sets, 'série', 'séries')}</span>

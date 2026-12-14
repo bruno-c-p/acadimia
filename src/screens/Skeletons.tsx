@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { count } from '../lib/date'
 import { dayHref, type Route } from '../lib/router'
 import { guessShape, type Shape } from '../lib/shape'
 import { Bone, HeroBone, IconBone, Loading, PULSE, TextBone } from '../lib/skeleton'
-import { BackLink, Header, PrimaryButton, ROW, ROW_LINE, ROW_NAME, ROW_RANK, SECONDARY_TALL, Screen, SectionTitle, TabScreen } from '../lib/ui'
+import { BackLink, CHEVRON, Header, Icon, PrimaryButton, ROW, ROW_LINE, ROW_NAME, ROW_RANK, SECONDARY_TALL, Screen, SectionTitle, TabScreen } from '../lib/ui'
 
 const EXERCISES = ['Supino reto', 'Agachamento livre', 'Remada curvada', 'Desenvolvimento', 'Rosca direta', 'Leg press']
 const PEOPLE = ['Fulano', 'Ciclana', 'Beltrano', 'Maria', 'João']
@@ -16,7 +17,9 @@ export type SkeletonHints = {
 
 /** Esqueleto de toda tela que não é a de hoje: fica num pedaço à parte, fora do primeiro carregamento. */
 export function RouteSkeleton({ route, date, people, rows, exercise }: { route: Exclude<Route, { name: 'today' }> } & SkeletonHints) {
-  const shape = guessShape()
+  // O palpite fica o mesmo enquanto este esqueleto estiver na tela: o dia que chega no meio do
+  // caminho é salvo e mudaria abas e linhas aqui, um pulo a mais antes da tela de verdade.
+  const [shape] = useState(guessShape)
   if (route.name === 'exercise') {
     return (
       <Screen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
@@ -48,7 +51,7 @@ export function RouteSkeleton({ route, date, people, rows, exercise }: { route: 
         <Header title={<TextBone>Apelido</TextBone>}>
           <IconBone />
         </Header>
-        <ProfileNumbersSkeleton />
+        <ProfileNumbersSkeleton solo={shape.solo} />
       </TabScreen>
     )
   }
@@ -349,7 +352,12 @@ export function RankingListSkeleton({ rows, podium = false }: { rows: number; po
   )
 }
 
-export function ProfileNumbersSkeleton() {
+/**
+ * Números do perfil enquanto carregam. Vai até o fim de um perfil com histórico (recordes e os 10
+ * últimos treinos): os links da conta, que vêm depois, já começam fora da tela em vez de aparecer
+ * e descer quando os números chegam.
+ */
+export function ProfileNumbersSkeleton({ solo = false }: { solo?: boolean }) {
   return (
     <Loading>
       <HeroBone title="12.345 kg" caption="Volume total" />
@@ -364,14 +372,33 @@ export function ProfileNumbersSkeleton() {
       <Bone className="mt-4 h-11 rounded-md" />
       <SectionTitle>Recordes</SectionTitle>
       <ul>
-        {EXERCISES.slice(0, 3).map((name) => (
-          <li key={name} className={ROW}>
-            <TextBone className="text-base font-semibold">{name}</TextBone>
-            <span className="flex-1" />
+        {Array.from({ length: 9 }, (_, at) => (
+          <li key={at} className={ROW}>
+            <span className={ROW_NAME}>
+              <TextBone>{at === 0 ? 'Melhor dia' : EXERCISES[(at - 1) % EXERCISES.length]}</TextBone>
+            </span>
             <TextBone className="display-sm">80 kg × 10</TextBone>
+            <Icon d={CHEVRON} className="shrink-0 text-muted" />
           </li>
         ))}
       </ul>
+      <SectionTitle>Treinos</SectionTitle>
+      <ol>
+        {Array.from({ length: 10 }, (_, at) => (
+          <li key={at} className={ROW}>
+            {!solo && (
+              <span className={ROW_RANK}>
+                <TextBone>1º</TextBone>
+              </span>
+            )}
+            <span className={ROW_NAME}>
+              <TextBone>qua · 2 dez</TextBone>
+            </span>
+            <TextBone className="display-sm">12.345 kg</TextBone>
+            <Icon d={CHEVRON} className="shrink-0 text-muted" />
+          </li>
+        ))}
+      </ol>
     </Loading>
   )
 }
