@@ -91,7 +91,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
-    const next = editRow(rows, i, field, clean)
+    const next = rows.map((row, at) => (at === i ? editRow(row, field, clean) : row))
     setRows(next)
     setSavedHere(false)
     if (mine) saveDraft(exerciseId, next)

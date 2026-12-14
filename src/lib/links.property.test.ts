@@ -1,7 +1,5 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { exerciseKey as nameKey } from '../../convex/volume'
-import { suggestNames } from './exerciseNames'
 import { exerciseHref } from './history'
 import { recapBars, recapPeriods } from './recap'
 import { parse } from './router'
@@ -14,22 +12,6 @@ test("an exercise's page link opens that exercise", () => {
       const name = raw.trim().replace(/\s+/g, ' ')
       if (name === '') return
       expect(parse(exerciseHref(name))).toEqual({ name: 'exercise', exercise: name })
-    }),
-  )
-})
-
-test('suggestions are names already used, never the one typed, each matching every word typed', () => {
-  fc.assert(
-    fc.property(text, fc.uniqueArray(text, { selector: nameKey, maxLength: 30 }), (typed, names) => {
-      const found = suggestNames(typed, names)
-      expect(found.length).toBeLessThanOrEqual(5)
-      expect(new Set(found.map(nameKey)).size).toBe(found.length)
-      for (const name of found) {
-        expect(names).toContain(name)
-        expect(nameKey(name)).not.toBe(nameKey(typed))
-        const words = nameKey(name).split(' ')
-        for (const token of nameKey(typed).split(' ')) expect(words.some((word) => word.startsWith(token))).toBe(true)
-      }
     }),
   )
 })

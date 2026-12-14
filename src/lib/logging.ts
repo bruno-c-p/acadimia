@@ -30,12 +30,12 @@ export function suggestedRow(last: LastLoad | undefined, i: number): DraftRow | 
   return set.reps === null ? { kg: kgText(set.kg), reps: '', auto: true } : { kg: kgText(set.kg), reps: String(set.reps), auto: true, autoReps: true }
 }
 
-export function editRow(rows: DraftRow[], i: number, field: 'kg' | 'reps', text: string): DraftRow[] {
-  return rows.map((row, at) => (at === i ? { ...row, [field]: text, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps } : row))
-}
-
 export function untouched(row: DraftRow): boolean {
   return (row.auto === true || row.kg.trim() === '') && (row.autoReps === true || row.reps.trim() === '')
+}
+
+export function editRow(row: DraftRow, field: 'kg' | 'reps', value: string): DraftRow {
+  return { ...row, [field]: value, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps }
 }
 
 export function lastSetsText(last: LastLoad): string {
@@ -48,7 +48,7 @@ export function lastSetsText(last: LastLoad): string {
     .join(' · ')
 }
 
-export function kgText(kg: number): string {
+function kgText(kg: number): string {
   return String(kg).replace('.', ',')
 }
 
@@ -61,7 +61,7 @@ export type ReadRows = {
   total: number
 }
 
-export function toNumber(text: string): number | null {
+function toNumber(text: string): number | null {
   const value = Number.parseFloat(text.replace(',', '.'))
   return Number.isFinite(value) && value > 0 ? value : null
 }

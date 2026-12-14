@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { checkDay } from '../../convex/imports'
-import { EXERCISE_NAMES, parseHevy } from './hevy'
+import { parseHevy } from './hevy'
 
 const HEADER = 'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps'
 const quote = (value: string) => `"${value.replaceAll('"', '""')}"`
@@ -12,7 +12,7 @@ const dateArb = fc.oneof(
   fc.record({ day: fc.integer({ min: 1, max: 31 }), month: fc.constantFrom(...MONTHS), year: fc.constantFrom(2024, 2025, 2026) }).map(({ day, month, year }) => `${day} ${month} ${year}, 07:30`),
   fc.record({ month: fc.integer({ min: 0, max: 13 }), day: fc.integer({ min: 0, max: 32 }) }).map(({ month, day }) => `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} 07:30:00`),
 )
-const nameArb = fc.oneof(fc.constantFrom(...Object.keys(EXERCISE_NAMES)), fc.string({ maxLength: 60 }), fc.integer({ min: 0, max: 60 }).map((n) => `Custom ${n}`))
+const nameArb = fc.oneof(fc.constantFrom('Bench Press (Barbell)', 'Triceps Pushdown', 'Triceps Pressdown', 'Chest Dip', 'Triceps Dip', 'Leg Press (Machine)', 'Squat (Barbell)', 'constructor', '__proto__', 'toString'), fc.string({ maxLength: 60 }), fc.integer({ min: 0, max: 60 }).map((n) => `Custom ${n}`))
 const rowArb = fc.record({
   start: dateArb,
   name: nameArb,

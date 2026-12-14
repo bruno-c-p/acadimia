@@ -33,7 +33,7 @@ test('only the sets typed on are saved, and an untouched suggestion never is', (
       const touched = new Set<number>()
       for (const step of edits) {
         if (step.i >= count) continue
-        rows = editRow(rows, step.i, step.field, step.text)
+        rows = rows.map((row, at) => (at === step.i ? editRow(row, step.field, step.text) : row))
         touched.add(step.i)
       }
       const { sets } = readRows(rows)

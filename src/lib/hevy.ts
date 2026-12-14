@@ -1,6 +1,6 @@
-export type ImportSet = { kg: number; reps: number }
-export type ImportExercise = { name: string; sets: ImportSet[] }
-export type ImportDay = { date: string; exercises: ImportExercise[] }
+type ImportSet = { kg: number; reps: number }
+type ImportExercise = { name: string; sets: ImportSet[] }
+type ImportDay = { date: string; exercises: ImportExercise[] }
 
 export type HevyImport = {
   days: ImportDay[]
@@ -66,7 +66,7 @@ export function hevyDate(value: string): string | null {
   return calendarDay(Number(match[3]), month, Number(match[1]))
 }
 
-export const EXERCISE_NAMES: Record<string, string> = {
+const EXERCISE_NAMES: Record<string, string> = {
   '21s Bicep Curl': 'Rosca 21',
   'Arnold Press (Dumbbell)': 'Desenvolvimento Arnold (halteres)',
   'Bench Press (Barbell)': 'Supino reto (barra)',

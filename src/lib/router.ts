@@ -39,7 +39,7 @@ export function parse(hash: string): Route {
   return { name: 'today' }
 }
 
-type Nav = 'push' | 'pop'
+export type Nav = 'push' | 'pop'
 
 function depth(route: Route): number {
   switch (route.name) {
@@ -64,10 +64,21 @@ export function navKind(from: Route, to: Route): Nav | null {
   return 'push'
 }
 
+const TRAIL_LIMIT = 50
+
+export function navStep(trail: readonly string[], current: string, next: string): { trail: string[]; kind: Nav | null } {
+  const from = parse(current)
+  const to = parse(next)
+  const back = trail.length > 1 && trail[trail.length - 2] === next
+  const moved = back ? trail.slice(0, -1) : [...trail, next].slice(-TRAIL_LIMIT)
+  const kind = back && navKind(from, to) === 'push' && depth(from) === depth(to) ? 'pop' : navKind(from, to)
+  return { trail: moved, kind }
+}
+
 let current = typeof window === 'undefined' ? '' : window.location.hash
 const listeners = new Set<() => void>()
 const scrolls = new Map<string, number>()
-const trail: string[] = [current]
+let trail: string[] = [current]
 let running: ViewTransition | null = null
 
 function scroller() {
@@ -86,12 +97,9 @@ function placeScroll(hash: string, kind: Nav | null) {
 function onHashChange() {
   const next = window.location.hash
   if (next === current) return
-  const from = parse(current)
-  const to = parse(next)
-  const back = trail.length > 1 && trail[trail.length - 2] === next
-  if (back) trail.pop()
-  else if (trail.push(next) > 50) trail.shift()
-  const kind = back && navKind(from, to) === 'push' && depth(from) === depth(to) ? 'pop' : navKind(from, to)
+  const step = navStep(trail, current, next)
+  trail = step.trail
+  const kind = step.kind
   const root = scroller()
   if (root !== null) scrolls.set(current, root.scrollTop)
   if (kind === null || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
