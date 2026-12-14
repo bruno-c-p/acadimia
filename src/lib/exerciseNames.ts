@@ -1,4 +1,4 @@
-function nameKey(name: string): string {
+export function nameKey(name: string): string {
   return name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 

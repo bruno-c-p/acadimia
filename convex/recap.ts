@@ -2,9 +2,9 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership, isDateKey } from "./lib";
-import { myDays } from "./history";
+import { heavier, myDays } from "./history";
 import { exerciseKey } from "./sets";
-import { cleanVolume, heavier } from "./volume";
+import { cleanVolume } from "./volume";
 
 type Lift = { name: string; kg: number; reps: number; date: string };
 
