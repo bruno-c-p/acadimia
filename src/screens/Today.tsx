@@ -129,7 +129,7 @@ export default function Today({
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
-                        {exercise.sets} séries{solo ? '' : ` · ${rivalText}`}
+                        {count(exercise.sets, 'série', 'séries')}{solo ? '' : ` · ${rivalText}`}
                       </span>
                     </div>
                     <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
@@ -153,7 +153,7 @@ export default function Today({
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
-                        {sets.length < exercise.sets ? `${sets.length} de ${exercise.sets}` : sets.length} séries{same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''} · editar
+                        {sets.length < exercise.sets ? `${sets.length} de ${exercise.sets} séries` : count(sets.length, 'série', 'séries')}{same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''} · editar
                       </span>
                     </div>
                     <div className="flex flex-col items-end gap-0.5">

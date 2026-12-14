@@ -4,6 +4,19 @@ import { checkSet, cleanName, isDateKey, requireAdmin } from "./lib";
 import { refreshDayTotal } from "./totals";
 
 export const MAX_IMPORT_DAYS = 20;
+export const MAX_IMPORT_EXERCISES = 30;
+
+type Day = { date: string; exercises: { name: string; sets: { kg: number; reps: number }[] }[] };
+
+export function checkDay(day: Day) {
+  if (!isDateKey(day.date)) throw new ConvexError("BAD_DATE");
+  if (day.exercises.length === 0 || day.exercises.length > MAX_IMPORT_EXERCISES) throw new ConvexError("NO_EXERCISES");
+  for (const exercise of day.exercises) {
+    cleanName(exercise.name, 40);
+    if (exercise.sets.length < 1 || exercise.sets.length > 10) throw new ConvexError("BAD_SETS");
+    for (const set of exercise.sets) checkSet(set);
+  }
+}
 
 export const workouts = mutation({
   args: {
@@ -20,15 +33,7 @@ export const workouts = mutation({
     if (group.solo !== true) throw new ConvexError("NOT_SOLO");
     if (args.days.length > MAX_IMPORT_DAYS) throw new ConvexError("TOO_MANY_DAYS");
 
-    for (const day of args.days) {
-      if (!isDateKey(day.date)) throw new ConvexError("BAD_DATE");
-      if (day.exercises.length === 0 || day.exercises.length > 30) throw new ConvexError("NO_EXERCISES");
-      for (const exercise of day.exercises) {
-        cleanName(exercise.name, 40);
-        if (exercise.sets.length < 1 || exercise.sets.length > 10) throw new ConvexError("BAD_SETS");
-        for (const set of exercise.sets) checkSet(set);
-      }
-    }
+    for (const day of args.days) checkDay(day);
 
     let imported = 0;
     let skipped = 0;
