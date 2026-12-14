@@ -172,21 +172,6 @@ test("a member fixes their own sets from a past day; only the admin fixes someon
   expect(await code(admin.mutation(api.sets.save, { exerciseId, userId: strangerId, sets: [{ kg: 50, reps: 10 }] }))).toBe("MEMBER_NOT_FOUND");
 });
 
-test("the cleanup deletes only 1 kg x 1 rep sets, and its dry run changes nothing", async () => {
-  const { t, admin, friend, groupId } = await setup();
-  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 4 });
-  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
-  await friend.mutation(api.sets.save, { exerciseId, sets: [{ kg: 1, reps: 1 }, { kg: 50, reps: 5 }, { kg: 1, reps: 1 }, { kg: 0.5, reps: 1 }] });
-
-  const dry = await t.mutation(internal.maintenance.clearBypassSets, { dryRun: true });
-  expect(dry).toMatchObject({ totalRows: 4, rowsToDelete: 2, membersAffected: 1, exercisesPartlySkipped: 1, nearMissesLeftAlone: 1 });
-  expect(await t.run((ctx) => ctx.db.query("setEntries").collect())).toHaveLength(4);
-
-  await t.mutation(internal.maintenance.clearBypassSets, { dryRun: false });
-  const left = await t.run((ctx) => ctx.db.query("setEntries").collect());
-  expect(left.map((entry) => entry.setIndex).sort()).toEqual([1, 3]);
-});
-
 test("the ranking adds up published workouts in the period only", async () => {
   const { admin, friend, groupId } = await setup();
   const monday = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 1 });

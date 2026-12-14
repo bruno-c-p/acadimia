@@ -2,7 +2,6 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
-import { workoutVolumes } from "./totals";
 import { cleanVolume, exerciseKey, heavier } from "./volume";
 
 export const mine = query({
@@ -36,7 +35,7 @@ export const mine = query({
     for (const workout of workouts) {
       if (workout.status !== "published") continue;
       const mine = myTotals.get(workout._id);
-      const volumes = (everyone.get(workout._id) ?? (await workoutVolumes(ctx, workout))).map(cleanVolume);
+      const volumes = (everyone.get(workout._id) ?? []).map(cleanVolume);
       const volume = cleanVolume(mine?.volume ?? 0);
       const position = volume > 0 ? 1 + volumes.filter((other) => other > volume).length : null;
       days.push({ date: workout.date, volume, position, people: volumes.filter((other) => other > 0).length });
