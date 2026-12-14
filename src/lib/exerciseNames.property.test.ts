@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { nameKey, suggestNames } from './exerciseNames'
+import { exerciseKey as nameKey } from '../../convex/volume'
+import { suggestNames } from './exerciseNames'
 
 const word = fc.constantFrom('supino', 'reto', 'inclinado', 'rosca', 'direta', 'elevação', 'lateral', 'remada', 'curvada', 'agachamento', 'livre', 'halter', 'sup', 're')
 const name = fc.array(word, { minLength: 1, maxLength: 3 }).map((words) => words.join(' '))
