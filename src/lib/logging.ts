@@ -34,6 +34,10 @@ export function untouched(row: DraftRow): boolean {
   return (row.auto === true || row.kg.trim() === '') && (row.autoReps === true || row.reps.trim() === '')
 }
 
+export function editRow(row: DraftRow, field: 'kg' | 'reps', value: string): DraftRow {
+  return { ...row, [field]: value, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps }
+}
+
 export function lastSetsText(last: LastLoad): string {
   return last.kg
     .flatMap((kg, i) => {
