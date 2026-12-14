@@ -12,21 +12,26 @@ import { keepDocumentPinned } from './lib/viewport'
 
 // The service worker precaches every chunk (~430 KB). Registering it only after
 // load keeps that download from competing with the first visit's own requests.
-whenIdle(() => {
-  void import('virtual:pwa-register').then(({ registerSW }) => {
-    registerSW({
-      immediate: true,
-      onRegisteredSW(_url, registration) {
-        if (!registration) return
-        const check = () => void registration.update()
-        setInterval(check, 30 * 60 * 1000)
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') check()
-        })
-      },
-    })
-  })
-})
+function registerWorker() {
+  import('virtual:pwa-register').then(
+    ({ registerSW }) => {
+      registerSW({
+        immediate: true,
+        onRegisteredSW(_url, registration) {
+          if (!registration) return
+          const check = () => void registration.update()
+          setInterval(check, 30 * 60 * 1000)
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') check()
+          })
+        },
+      })
+    },
+    // The chunk didn't arrive (usually no signal): try again when the connection is back.
+    () => window.addEventListener('online', registerWorker, { once: true }),
+  )
+}
+whenIdle(registerWorker)
 
 keepDocumentPinned()
 prefetchLinksOnIntent()
