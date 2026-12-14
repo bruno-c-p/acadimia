@@ -34,7 +34,7 @@ séries de todos os exercícios.
 ```
 src/screens/   telas do app (Hoje, Ranking, Perfil, Montar, convite, login)
 src/lib/       regras do cliente: placar, fila offline, imagem de compartilhar
-src/fonts/     Inter e Barlow Condensed, recortadas por scripts/subset-fonts.sh
+src/fonts/     Inter e Barlow Condensed, recortadas por scripts/subset-fonts.sh e divididas em núcleo + estendida por scripts/split-fonts.py
 sobre/         landing page pra quem ainda não entrou
 convex/        backend: schema, consultas, mutações e testes
 ```
