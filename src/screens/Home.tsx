@@ -77,8 +77,20 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     return route.date === date ? <DayRoute route={route} day={day} today={date} groupId={groupId} /> : <OtherDay route={route} groupId={groupId} today={date} connected={connected} current={day} />
   }
   if (route.name === 'log') {
+    const index = day.exercises.findIndex((exercise) => exercise.exerciseId === route.exerciseId)
+    const exercise = day.exercises[index]
+    const skeleton = (
+      <ScreenSkeleton
+        route={route}
+        exercise={exercise && { name: exercise.name, sets: exercise.sets, index, total: day.exercises.length }}
+        people={day.group.solo === true ? 0 : day.members.length}
+      />
+    )
+    // A última vez e o recorde mudam o texto do topo e empurravam a tela pra baixo quando chegavam
+    // depois. Com conexão, espera os dois (já vêm pré-carregados desde a abertura do app).
+    if (connected && exercise !== undefined && (lastLoads === undefined || records === undefined)) return skeleton
     return (
-      <Suspense fallback={<ScreenSkeleton route={route} />}>
+      <Suspense fallback={skeleton}>
         <Log key={route.exerciseId} day={day} exerciseId={route.exerciseId} lastLoad={lastLoads?.find((load) => load.exerciseId === route.exerciseId)}
           record={records?.find((record) => record.exerciseId === route.exerciseId)}
         />
@@ -109,7 +121,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'admin' && day.isAdmin) {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Admin key={route.date ?? ''} groupId={groupId} initialDate={route.date} />
+        <Admin key={route.date ?? ''} groupId={groupId} initialDate={route.date} todayCount={day.exercises.length} />
       </Suspense>
     )
   }
@@ -127,22 +139,29 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
       </Suspense>
     )
   }
+  const notices = fresh === undefined || waitingCount > 0 || rejected !== null
   return (
     <>
-      {fresh === undefined && (
-        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          {online ? 'Conectando… este é o placar da última vez que o app conectou.' : 'Sem sinal: este é o placar da última vez que o app conectou.'}
-        </p>
-      )}
-      {waitingCount > 0 && (
-        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          {waitingCount === 1 ? '1 exercício seu ainda não subiu' : `${waitingCount} exercícios seus ainda não subiram`} pro servidor. Ficam salvos no celular e
-          sobem sozinhos: só não apague o app nem saia da conta.
-        </p>
-      )}
-      {rejected !== null && (
-        <div className="mx-auto w-full max-w-md px-5 pt-3">
-          <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
+      {/* Avisos por cima da tela, não no fluxo: entrando e saindo (conectou, subiu a série) eles
+          empurravam o treino do dia inteiro pra baixo e pra cima. */}
+      {notices && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex w-full max-w-md flex-col gap-1.5 px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          {fresh === undefined && (
+            <p role="status" className="m-0 rounded-xl border border-line bg-surface px-3 py-2 text-center text-[13px] font-semibold text-warn shadow-lg">
+              {online ? 'Conectando… este é o placar da última vez que o app conectou.' : 'Sem sinal: este é o placar da última vez que o app conectou.'}
+            </p>
+          )}
+          {waitingCount > 0 && (
+            <p role="status" className="m-0 rounded-xl border border-line bg-surface px-3 py-2 text-center text-[13px] font-semibold text-warn shadow-lg">
+              {waitingCount === 1 ? '1 exercício seu ainda não subiu' : `${waitingCount} exercícios seus ainda não subiram`} pro servidor. Ficam salvos no celular e
+              sobem sozinhos: só não apague o app nem saia da conta.
+            </p>
+          )}
+          {rejected !== null && (
+            <div className="rounded-xl border border-line bg-surface px-3 py-2 shadow-lg">
+              <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
+            </div>
+          )}
         </div>
       )}
       <Today day={day} date={date} groupId={groupId} requestCount={requests?.length ?? 0} />
@@ -178,8 +197,15 @@ function OtherDay({ route, groupId, today, connected, current }: { route: DayRou
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
   const pending = usePendingSets()
   if (fresh === undefined) {
-    if (route.name === 'fix') return <ScreenSkeleton route={route} />
-    return <ScreenSkeleton route={route} group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
+    return (
+      <ScreenSkeleton
+        route={route}
+        group={current.group.name}
+        date={longDate(route.date)}
+        people={current.isAdmin ? current.members.length : 0}
+        rows={current.exercises.length > 0 ? current.exercises.length : 4}
+      />
+    )
   }
   if (fresh === null) {
     return (

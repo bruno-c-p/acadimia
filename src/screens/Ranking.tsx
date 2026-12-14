@@ -1,11 +1,12 @@
 import { useQuery } from 'convex/react'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, todayKey, weekRange } from '../lib/date'
 import { dayStandings, exercisesDone, initials, podiumHeight, rank, shareOfLeader, type Day, type Standing } from '../lib/score'
 import { Heading, Icon, TabScreen } from '../lib/ui'
 import { lazyScreen } from '../lib/lazy'
+import { prefetch } from '../lib/convex'
 import { ShareButton } from './ShareButton'
 import { loadShareSheet } from './loaders'
 import { RankingFootnote, type Period } from './RankingFootnote'
@@ -24,6 +25,13 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
   const [sharing, setSharing] = useState<Day | null>(null)
   const range = period === 'week' ? weekRange() : {}
   const totals = useQuery(api.ranking.totals, period === 'today' ? 'skip' : { groupId, ...range })
+  // Semana e Geral já carregam por trás: trocar de aba não passa mais pelo skeleton,
+  // que tinha outro tamanho (pódio fixo) e fazia a lista pular duas vezes.
+  const weekFrom = weekRange().from
+  useEffect(() => {
+    const stops = [prefetch(api.ranking.totals, { groupId, ...weekRange() }), prefetch(api.ranking.totals, { groupId })]
+    return () => stops.forEach((stop) => stop())
+  }, [groupId, weekFrom])
 
   let standings: Standing[] | undefined
   if (period === 'today') standings = dayStandings(day)
@@ -90,7 +98,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
                     className={`flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${at === 1 ? 'bg-lime text-ink' : 'bg-surface-2'}`}
                   >
                     <span className={`font-display leading-none font-bold ${sizes[at]}`}>{member.position}º</span>
-                    <span className={`text-[13px] ${at === 1 ? 'font-semibold' : 'text-muted'}`}>{formatKg(member.volume)} kg</span>
+                    <span className={`text-[13px] tabular-nums ${at === 1 ? 'font-semibold' : 'text-muted'}`}>{formatKg(member.volume)} kg</span>
                   </div>
                 </div>
               ))}
@@ -117,7 +125,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
                   </span>
                 )}
                 {member.position === null && <span className="text-xs text-warn">{period === 'today' ? 'ainda não treinou' : 'sem volume'}</span>}
-                <span className={`min-w-[84px] shrink-0 text-right font-display text-[22px] font-bold whitespace-nowrap ${member.position === null ? 'text-muted' : ''}`}>
+                <span className={`min-w-[84px] shrink-0 text-right font-display text-[22px] font-bold whitespace-nowrap tabular-nums ${member.position === null ? 'text-muted' : ''}`}>
                   {formatKg(member.volume)} kg
                 </span>
               </li>

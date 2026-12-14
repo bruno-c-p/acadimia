@@ -70,6 +70,40 @@
   </head>
   <body>
     <div id="root" data-shell></div>
+    <script>
+      // O esqueleto pré-renderizado acima é sempre o mesmo (3 abas, 4 exercícios). Antes da
+      // primeira pintura, ajusta ao último dia salvo pra não pular quando o app assume:
+      // aba Montar pra admin, sem Ranking no solo e o número certo de exercícios.
+      try {
+        ;(function () {
+          var saved = JSON.parse(localStorage.getItem('acadimia.snapshot') || 'null')
+          var day = saved && saved.day
+          var root = document.getElementById('root')
+          if (!day || !root || !root.firstElementChild) return
+          var nav = root.querySelector('nav')
+          var tabs = nav ? nav.querySelectorAll('a') : []
+          var profile = tabs[tabs.length - 1]
+          if (day.isAdmin && profile) {
+            var admin = profile.cloneNode(true)
+            admin.setAttribute('href', '#/montar')
+            admin.lastChild.textContent = 'Montar'
+            var path = admin.querySelector('path')
+            if (path) path.setAttribute('d', 'M5 5h14v15H5zM9 3v4M15 3v4M9 12h6M9 16h4')
+            nav.insertBefore(admin, profile)
+          }
+          if (day.group && day.group.solo) {
+            var ranking = nav && nav.querySelector('a[href="#/ranking"]')
+            if (ranking) ranking.remove()
+          }
+          var list = root.querySelector('ul')
+          var want = day.exercises && day.exercises.length
+          if (list && want > 0) {
+            while (list.children.length > want) list.lastElementChild.remove()
+            while (list.children.length < want) list.appendChild(list.lastElementChild.cloneNode(true))
+          }
+        })()
+      } catch (e) {}
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

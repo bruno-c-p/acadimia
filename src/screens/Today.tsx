@@ -80,7 +80,7 @@ export default function Today({
 
           {solo ? (
             <div className="mt-[18px] flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
-              <span className="font-display text-[44px] leading-[0.95] font-bold">{formatKg(me?.volume ?? 0)} kg</span>
+              <span className="font-display text-[44px] leading-[0.95] font-bold tabular-nums">{formatKg(me?.volume ?? 0)} kg</span>
               <span className="text-[13px] leading-[1.35]">
                 {left === 0 ? 'Você fechou o treino.' : left === 1 ? 'Falta 1 exercício.' : `Faltam ${left} exercícios.`}
               </span>
@@ -164,7 +164,7 @@ export default function Today({
                       </span>
                     </div>
                     <div className="flex flex-col items-end gap-0.5">
-                      <span className="font-display text-[28px] leading-none font-bold">{formatKg(mine?.volume ?? 0)} kg</span>
+                      <span className="font-display text-[28px] leading-none font-bold tabular-nums">{formatKg(mine?.volume ?? 0)} kg</span>
                       {!solo && <span className={`text-xs ${mine?.position === 1 ? 'text-muted' : 'text-warn'}`}>{rivalText}</span>}
                     </div>
                   </a>

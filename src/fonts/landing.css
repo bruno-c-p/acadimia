@@ -111,11 +111,17 @@
   font-weight: 600 800;
   src: local('Roboto Bold'), local('Roboto-Bold');
   size-adjust: 72%;
+  ascent-override: 138.89%;
+  descent-override: 27.78%;
+  line-gap-override: 0%;
 }
 
 @font-face {
   font-family: 'Barlow Fallback';
   font-weight: 600 800;
   src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold'), local('Helvetica-Bold'), local('Liberation Sans Bold'), local('LiberationSans-Bold');
-  size-adjust: 68.4%;
+  size-adjust: 67.5%;
+  ascent-override: 148.15%;
+  descent-override: 29.63%;
+  line-gap-override: 0%;
 }

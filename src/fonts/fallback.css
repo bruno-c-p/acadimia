@@ -1,0 +1,49 @@
+/*
+ * Fontes de reserva com a largura ajustada pra bater com Inter e Barlow Condensed.
+ * Enquanto as fontes do app baixam (primeira visita, conexão fraca), o texto aparece numa
+ * fonte do sistema. Sem ajuste, Barlow Condensed caía em Inter/Arial, quase 50% mais largas:
+ * títulos quebravam em duas linhas e a tela inteira pulava quando a fonte certa chegava.
+ * Os percentuais foram medidos com os textos do app (títulos em maiúsculas e números); a altura
+ * (ascent/descent) copia a das fontes de verdade, dividida pelo size-adjust, pro texto não descer.
+ * Os nomes são outros de propósito: scripts/ gera as regras de 'Inter' e 'Barlow Condensed'.
+ */
+
+@font-face {
+  font-family: 'Barlow Fallback R';
+  font-weight: 600 800;
+  src: local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 72.5%;
+  ascent-override: 137.93%;
+  descent-override: 27.59%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Barlow Fallback';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold'), local('Helvetica-Bold'), local('Liberation Sans Bold'), local('LiberationSans-Bold');
+  size-adjust: 67.5%;
+  ascent-override: 148.15%;
+  descent-override: 29.63%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback R';
+  font-weight: 400 600;
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 107%;
+  ascent-override: 90.54%;
+  descent-override: 22.54%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 400 600;
+  src: local('Arial'), local('ArialMT'), local('Helvetica'), local('Liberation Sans'), local('LiberationSans');
+  size-adjust: 104%;
+  ascent-override: 93.15%;
+  descent-override: 23.19%;
+  line-gap-override: 0%;
+}

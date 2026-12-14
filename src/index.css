@@ -1,4 +1,5 @@
 @import './fonts/app.css';
+@import './fonts/fallback.css';
 @import 'tailwindcss';
 
 @theme {
@@ -11,8 +12,8 @@
   --color-muted: #a3a698;
   --color-lime: #c6f135;
   --color-warn: #ff9a62;
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Barlow Condensed', 'Inter', sans-serif;
+  --font-sans: 'Inter', 'Inter Fallback R', 'Inter Fallback', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow Fallback R', 'Barlow Fallback', 'Inter', sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
