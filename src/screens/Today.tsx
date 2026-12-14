@@ -5,8 +5,9 @@ import { dayStandings, exerciseStandings, mySets, nameList, sameSet, type Day } 
 import { Heading, Icon, Notice, SectionLabel, TabScreen } from '../lib/ui'
 import { lazyScreen } from '../lib/lazy'
 import { ShareButton } from './ShareButton'
+import { loadShareSheet } from './loaders'
 
-const ShareSheet = lazyScreen(() => import('./ShareSheet'))
+const ShareSheet = lazyScreen(loadShareSheet)
 
 export default function Today({
   day,

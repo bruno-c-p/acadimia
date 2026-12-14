@@ -7,10 +7,11 @@ import { dayStandings, exercisesDone, initials, podiumHeight, rank, shareOfLeade
 import { Heading, Icon, TabScreen } from '../lib/ui'
 import { lazyScreen } from '../lib/lazy'
 import { ShareButton } from './ShareButton'
+import { loadShareSheet } from './loaders'
 import { RankingFootnote, type Period } from './RankingFootnote'
 import { RankingListSkeleton } from './Skeletons'
 
-const ShareSheet = lazyScreen(() => import('./ShareSheet'))
+const ShareSheet = lazyScreen(loadShareSheet)
 
 const PERIODS: { id: Period; label: string }[] = [
   { id: 'today', label: 'Hoje' },

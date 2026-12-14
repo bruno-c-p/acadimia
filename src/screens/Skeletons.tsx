@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
-import type { Route } from '../lib/router'
+import { dayHref, type Route } from '../lib/router'
 import { RankingFootnote } from './RankingFootnote'
-import { Bone, Loading, TextBone } from '../lib/skeleton'
+import { Bone, Loading, PULSE, TextBone } from '../lib/skeleton'
 import { BackLink, Eyebrow, Heading, Icon, Screen, SectionLabel, TabScreen, Title } from '../lib/ui'
 
-const BLOCK_PULSE = 'animate-pulse motion-reduce:animate-none'
+const BLOCK_PULSE = PULSE
 
-export function ScreenSkeleton({ route }: { route: Route }) {
+export type SkeletonHints = { group?: string; date?: string; people?: number }
+
+/** Esqueleto de toda tela que não é a de hoje: fica num pedaço à parte, fora do primeiro carregamento. */
+export function RouteSkeleton({ route, group, date, people }: { route: Exclude<Route, { name: 'today' }> } & SkeletonHints) {
   if (route.name === 'exercise') {
     return (
       <Screen>
@@ -16,9 +19,9 @@ export function ScreenSkeleton({ route }: { route: Route }) {
       </Screen>
     )
   }
-  if (route.name === 'day') return <PastDayScreenSkeleton />
+  if (route.name === 'day') return <PastDayScreenSkeleton group={group} date={date} people={people} />
   if (route.name === 'log') return <LogSkeleton />
-  if (route.name === 'fix') return <LogSkeleton href={`#/dia/${route.date}`} />
+  if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
   if (route.name === 'invite') return <PageSkeleton href="#/" eyebrow={<TextBone>Grupo da academia</TextBone>} title={<TextBone>Chame a galera</TextBone>} />
   if (route.name === 'import') return <PageSkeleton href="#/perfil" eyebrow="Treino solo" title="Importar do Hevy" />
   if (route.name === 'groups') return <PageSkeleton href="#/convidar" eyebrow="Mais um grupo" title="Entrar no grupo" />
@@ -69,7 +72,7 @@ export function ScreenSkeleton({ route }: { route: Route }) {
       </TabScreen>
     )
   }
-  return <TodaySkeleton />
+  return null
 }
 
 function BackRow({ eyebrow, href = '#/' }: { eyebrow: ReactNode; href?: string }) {
@@ -249,61 +252,6 @@ function PeriodTabs() {
         </span>
       ))}
     </div>
-  )
-}
-
-function TodaySkeleton() {
-  return (
-    <TabScreen current="today" isAdmin={false}>
-      <Loading>
-        <Heading eyebrow={<TextBone>qua · 2 dez · Grupo da academia</TextBone>} title="Treino do dia">
-          <div className="flex shrink-0 gap-2">
-            <Bone className="h-11 w-11 rounded-full" />
-            <Bone className="h-11 w-11 rounded-full" />
-          </div>
-        </Heading>
-
-        <div aria-hidden="true" className={`mt-[18px] flex items-center gap-4 rounded-[18px] bg-surface-2 px-[18px] py-4 ${BLOCK_PULSE}`}>
-          <div className="invisible font-display text-[64px] leading-[0.9] font-bold">1º</div>
-          <div className="invisible flex flex-1 flex-col gap-1">
-            <span className="font-display text-[26px] leading-none font-bold">1.234 kg de volume</span>
-            <span className="text-[13px] leading-[1.35]">Fulano lidera com 2.345 kg. Faltam 3 exercícios pra você virar.</span>
-          </div>
-        </div>
-
-        <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-          <SectionLabel>
-            <TextBone>4 exercícios · 0 feitos</TextBone>
-          </SectionLabel>
-          <span className="text-xs text-muted">volume = carga × reps</span>
-        </div>
-
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {['Supino reto', 'Agachamento livre', 'Remada curvada', 'Desenvolvimento'].map((name) => (
-            <li key={name} className="flex items-center gap-3.5 rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3.5">
-              <Bone className="h-10 w-10 shrink-0 rounded-xl" />
-              <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                <TextBone className="text-base font-semibold">{name}</TextBone>
-                <TextBone className="text-xs">3 séries · ninguém ainda</TextBone>
-              </div>
-              <span aria-hidden="true" className={`flex h-11 items-center rounded-xl bg-surface-2 px-4 text-sm font-semibold text-transparent ${BLOCK_PULSE}`}>
-                Registrar
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        <p className="mt-4 mb-0 flex items-start gap-2.5 text-[13px] leading-[1.4] text-muted">
-          <Icon size={18} className="mt-px shrink-0">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l3 2" />
-          </Icon>
-          <span>
-            Fecha às 23:59. <TextBone>Faltam Fulano e Ciclano treinar.</TextBone>
-          </span>
-        </p>
-      </Loading>
-    </TabScreen>
   )
 }
 

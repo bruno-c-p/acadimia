@@ -12,10 +12,11 @@ import { useRoute } from './lib/router'
 import { clearSnapshot, loadSnapshot } from './lib/snapshot'
 import { lazyScreen } from './lib/lazy'
 import Home from './screens/Home'
-import { ScreenSkeleton } from './screens/Skeletons'
+import { ScreenSkeleton } from './screens/ScreenSkeleton'
+import { loadGroupGate } from './screens/loaders'
 
 const SignIn = lazyScreen(() => import('./screens/SignIn'))
-const GroupGate = lazyScreen(() => import('./screens/GroupGate'))
+const GroupGate = lazyScreen(loadGroupGate)
 const Waiting = lazyScreen(() => import('./screens/Waiting'))
 
 export default function App() {

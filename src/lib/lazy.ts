@@ -28,8 +28,16 @@ export function lazyScreen<T extends ComponentType<any>>(load: () => Promise<{ d
   )
 }
 
+/** Runs after the page has loaded and the main thread is idle, so it never competes with first paint. */
+export function whenIdle(run: () => void) {
+  const idle = () => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 })
+    else setTimeout(run, 2000)
+  }
+  if (document.readyState === 'complete') idle()
+  else window.addEventListener('load', idle, { once: true })
+}
+
 export function preloadWhenIdle(...loads: (() => Promise<unknown>)[]) {
-  const run = () => loads.forEach((load) => void load().catch(() => {}))
-  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 })
-  else setTimeout(run, 2000)
+  whenIdle(() => loads.forEach((load) => void load().catch(() => {})))
 }
