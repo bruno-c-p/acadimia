@@ -1,4 +1,4 @@
-import { formatKg, longDate, shiftDay } from '../lib/date'
+import { count, formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
 import { cleanVolume } from '../../convex/volume'
 import { sameSet, setsOf, sumVolumes, type Day } from '../lib/score'
@@ -80,8 +80,8 @@ export default function PastDay({ day, date, today, userId, groupId }: { day: Da
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
                         {sets.length === 0
-                          ? `${exercise.sets} séries · nada lançado`
-                          : `${sets.length < exercise.sets ? `${sets.length} de ${exercise.sets}` : sets.length} séries${same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''}`}
+                          ? `${count(exercise.sets, 'série', 'séries')} · nada lançado`
+                          : `${sets.length < exercise.sets ? `${sets.length} de ${exercise.sets} séries` : count(sets.length, 'série', 'séries')}${same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''}`}
                       </span>
                     </div>
                     <span className="font-display text-[24px] leading-none font-bold">{sets.length === 0 ? '–' : `${formatKg(volume)} kg`}</span>
