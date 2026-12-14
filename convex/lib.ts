@@ -47,6 +47,11 @@ export function cleanName(value: string, max: number): string {
   return name;
 }
 
+export function checkSet(set: { kg: number; reps: number }) {
+  if (!(set.kg > 0 && set.kg <= 1000)) throw new ConvexError("BAD_KG");
+  if (!(Number.isInteger(set.reps) && set.reps > 0 && set.reps <= 999)) throw new ConvexError("BAD_REPS");
+}
+
 export function isDateKey(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const [year, month, day] = date.split("-").map(Number);

@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation } from "./_generated/server";
-import { cleanName, isDateKey, requireAdmin } from "./lib";
+import { checkSet, cleanName, isDateKey, requireAdmin } from "./lib";
 import { refreshDayTotal } from "./totals";
 
 export const MAX_IMPORT_DAYS = 20;
@@ -26,10 +26,7 @@ export const workouts = mutation({
       for (const exercise of day.exercises) {
         cleanName(exercise.name, 40);
         if (exercise.sets.length < 1 || exercise.sets.length > 10) throw new ConvexError("BAD_SETS");
-        for (const set of exercise.sets) {
-          if (!(set.kg > 0 && set.kg <= 1000)) throw new ConvexError("BAD_KG");
-          if (!(Number.isInteger(set.reps) && set.reps > 0 && set.reps <= 999)) throw new ConvexError("BAD_REPS");
-        }
+        for (const set of exercise.sets) checkSet(set);
       }
     }
 

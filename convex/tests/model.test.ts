@@ -41,7 +41,7 @@ const setArb = fc.oneof(
 );
 
 const OPS = [
-  "create", "join", "answer", "cancel", "rename", "leave", "remove", "transfer",
+  "create", "createSolo", "join", "answer", "cancel", "rename", "leave", "remove", "transfer",
   "add", "removeExercise", "update", "move", "copy", "publish", "save", "saveOther",
 ] as const;
 
@@ -96,6 +96,8 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
           switch (step.op) {
             case "create":
               return me.mutation(api.groups.create, { name: "G", nickname: "N" });
+            case "createSolo":
+              return me.mutation(api.groups.createSolo, { nickname: "S" });
             case "join":
               return group && me.mutation(api.groups.join, { code: group.code, nickname: "N" });
             case "answer": {
