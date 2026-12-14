@@ -1,6 +1,8 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import { SHARE_SIZES, type ShareFormat } from '../lib/shareCard'
-import { PrimaryButton, TextButton } from '../lib/ui'
+import { ErrorNote, PrimaryButton, TextButton } from '../lib/ui'
+
+export type CardImage = { status: 'ready'; blob: Blob; url: string } | { status: 'failed' }
 
 // Folha que sobe de baixo, fecha arrastando pra baixo ou tocando fora.
 export function BottomSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -92,29 +94,30 @@ export function Choices<T extends string>({ label, options, value, onChange, ton
   )
 }
 
-export function CardPreview({ format, url, alt, failed, empty }: { format: ShareFormat; url: string | undefined; alt: string; failed: boolean; empty?: ReactNode }) {
+export function CardPreview({ format, image, alt, empty }: { format: ShareFormat; image: CardImage | undefined; alt: string; empty?: ReactNode }) {
   const { width, height } = SHARE_SIZES[format]
   return (
-    <div className="sheet-preview relative min-h-0 shrink grow-0 basis-[46dvh]">
-      <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
-        <div
-          className="relative overflow-hidden rounded-2xl border border-line bg-ink"
-          style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, ${(width / height) * 100}cqh)` }}
-        >
-          {empty !== undefined ? (
-            <span className="absolute inset-0 flex items-center justify-center p-5 text-center text-sm leading-snug text-muted">{empty}</span>
-          ) : url !== undefined ? (
-            <img src={url} alt={alt} draggable={false} className="block h-full w-full select-none" />
-          ) : (
-            !failed && (
+    <>
+      <div className="sheet-preview relative min-h-0 shrink grow-0 basis-[46dvh]">
+        <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
+          <div
+            className="relative overflow-hidden rounded-2xl border border-line bg-ink"
+            style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, ${(width / height) * 100}cqh)` }}
+          >
+            {empty !== undefined ? (
+              <span className="absolute inset-0 flex items-center justify-center p-5 text-center text-sm leading-snug text-muted">{empty}</span>
+            ) : image === undefined ? (
               <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
                 <span className="sr-only">Gerando imagem…</span>
               </span>
-            )
-          )}
+            ) : (
+              image.status === 'ready' && <img src={image.url} alt={alt} draggable={false} className="block h-full w-full select-none" />
+            )}
+          </div>
         </div>
       </div>
-    </div>
+      {empty === undefined && image?.status === 'failed' && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
+    </>
   )
 }
 

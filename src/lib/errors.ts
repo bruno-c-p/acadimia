@@ -46,21 +46,26 @@ export function messageFor(error: unknown): string {
   return FALLBACK
 }
 
-export function useAction() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+export type ActionState = { status: 'idle' } | { status: 'busy' } | { status: 'failed'; message: string }
 
-  async function run(action: () => Promise<unknown>) {
-    setError(null)
-    setBusy(true)
+export function useAction() {
+  const [state, setState] = useState<ActionState>({ status: 'idle' })
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setState({ status: 'busy' })
     try {
       await action()
+      setState({ status: 'idle' })
+      return true
     } catch (caught) {
-      setError(messageFor(caught))
-    } finally {
-      setBusy(false)
+      setState({ status: 'failed', message: messageFor(caught) })
+      return false
     }
   }
 
-  return { busy, error, setError, run }
+  function setError(message: string | null) {
+    setState(message === null ? { status: 'idle' } : { status: 'failed', message })
+  }
+
+  return { state, busy: state.status === 'busy', error: state.status === 'failed' ? state.message : null, setError, run }
 }

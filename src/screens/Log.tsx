@@ -4,13 +4,13 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, longDate, shortDate } from '../lib/date'
 import { clearDraft, loadDraft, saveDraft, savedKey, type DraftRow } from '../lib/drafts'
-import { messageFor } from '../lib/errors'
+import { useAction } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
 import { canSaveRows, editRow, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
 import { bestOf, celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { heavier } from '../../convex/volume'
-import { navigate } from '../lib/router'
+import { back } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
@@ -36,8 +36,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const lastLoad = logging ? load : undefined
   const backHref = past?.backHref ?? '#/'
   const saveOther = useMutation(api.sets.save)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy: sending, error, run } = useAction()
   const [savedHere, setSavedHere] = useState(false)
   const [base] = useState(() => savedKey(exercise === undefined ? [] : setsOf(day, exerciseId, targetId)))
   const [rows, setRows] = useState<DraftRow[]>(() => {
@@ -110,21 +109,13 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       saveSets(exerciseId, sets)
       clearDraft(target.userId, exerciseId)
       if (stay) setSavedHere(true)
-      else navigate(backHref)
+      else back(backHref)
       return
     }
-    setSending(true)
-    setError(null)
-    try {
-      await saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets })
-      if (stay) {
-        setSavedHere(true)
-        setSending(false)
-      } else navigate(backHref)
-    } catch (caught) {
-      setError(messageFor(caught))
-      setSending(false)
-    }
+    const saved = await run(() => saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets }))
+    if (!saved) return
+    if (stay) setSavedHere(true)
+    else back(backHref)
   }
 
   return (
