@@ -37,15 +37,28 @@
           return true
         } catch (e) {}
       })()
+      var today = true
+      var signedIn = false
       try {
-        var today = location.hash.length <= 2 && !/[?&]codigo=/.test(location.search)
-        var signedIn = false
+        today = location.hash.length <= 2 && !/[?&]codigo=/.test(location.search)
         for (var j = 0; j < localStorage.length; j++) {
           if ((localStorage.key(j) || '').indexOf('__convexAuthRefreshToken') === 0) signedIn = true
         }
         if (!today || !signedIn) document.documentElement.setAttribute('data-no-shell', '')
       } catch (e) {
         document.documentElement.setAttribute('data-no-shell', '')
+      }
+      // The first screen when it isn't today's: fetch its chunk alongside main
+      // instead of after it has run. Signed out, that is the sign-in screen.
+      if (!leaving) {
+        var firstChunk = !signedIn ? '%ACADIMIA_SIGNIN_CHUNK%' : !today ? '%ACADIMIA_SKELETONS_CHUNK%' : ''
+        if (firstChunk.charAt(0) === '/') {
+          var preload = document.createElement('link')
+          preload.rel = 'modulepreload'
+          preload.crossOrigin = ''
+          preload.href = firstChunk
+          document.head.appendChild(preload)
+        }
       }
       var syncUrl = '%ACADIMIA_SYNC_URL%'
       if (!leaving && syncUrl) {

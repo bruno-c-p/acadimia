@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-const PULSE = 'animate-pulse motion-reduce:animate-none'
+export const PULSE = 'animate-pulse motion-reduce:animate-none'
 
 export function TextBone({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (

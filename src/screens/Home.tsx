@@ -9,24 +9,18 @@ import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
-import { LogSkeleton, PastDayScreenSkeleton, ScreenSkeleton } from './Skeletons'
+import { loadAdmin, loadExercise, loadImport, loadInvite, loadLog, loadPastDay, loadProfile, loadRanking, loadSkeletons } from './loaders'
+import { ScreenSkeleton } from './ScreenSkeleton'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 
-const loadLog = () => import('./Log')
-const loadRanking = () => import('./Ranking')
-const loadProfile = () => import('./Profile')
-const loadPastDay = () => import('./PastDay')
-const loadAdmin = () => import('./Admin')
-const loadInvite = () => import('./Invite')
 const Log = lazyScreen(loadLog)
 const Ranking = lazyScreen(loadRanking)
 const Profile = lazyScreen(loadProfile)
 const PastDay = lazyScreen(loadPastDay)
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
-const Import = lazyScreen(() => import('./Import'))
-const loadExercise = () => import('./Exercise')
+const Import = lazyScreen(loadImport)
 const Exercise = lazyScreen(loadExercise)
 
 type Props = {
@@ -59,7 +53,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
-    preloadWhenIdle(loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite, loadExercise)
+    preloadWhenIdle(loadSkeletons, loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite, loadExercise)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -184,8 +178,8 @@ function OtherDay({ route, groupId, today, connected, current }: { route: DayRou
   const fresh = useQuery(api.workouts.forDate, connected ? { groupId, date: route.date } : 'skip')
   const pending = usePendingSets()
   if (fresh === undefined) {
-    if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
-    return <PastDayScreenSkeleton group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
+    if (route.name === 'fix') return <ScreenSkeleton route={route} />
+    return <ScreenSkeleton route={route} group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
   }
   if (fresh === null) {
     return (

@@ -1,30 +1,40 @@
 import { ConvexAuthProvider } from '@convex-dev/auth/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import { api } from '../convex/_generated/api'
 import App from './App.tsx'
 import './index.css'
 import { convex } from './lib/convex'
-import PullToRefresh from './lib/PullToRefresh'
-import RecordToast from './lib/RecordToast'
-import UpdateBanner from './lib/UpdateBanner'
+import Later from './lib/Later'
+import { whenIdle } from './lib/lazy'
+import { prefetchLinksOnIntent } from './lib/linkPrefetch'
 import { keepDocumentPinned } from './lib/viewport'
 
-const updateSW = registerSW({
-  immediate: true,
-  onRegisteredSW(_url, registration) {
-    if (!registration) return
-    const check = () => void registration.update()
-    setInterval(check, 30 * 60 * 1000)
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') check()
-    })
-  },
-})
-void updateSW
+// The service worker precaches every chunk (~430 KB). Registering it only after
+// load keeps that download from competing with the first visit's own requests.
+function registerWorker() {
+  import('virtual:pwa-register').then(
+    ({ registerSW }) => {
+      registerSW({
+        immediate: true,
+        onRegisteredSW(_url, registration) {
+          if (!registration) return
+          const check = () => void registration.update()
+          setInterval(check, 30 * 60 * 1000)
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') check()
+          })
+        },
+      })
+    },
+    // The chunk didn't arrive (usually no signal): try again when the connection is back.
+    () => window.addEventListener('online', registerWorker, { once: true }),
+  )
+}
+whenIdle(registerWorker)
 
 keepDocumentPinned()
+prefetchLinksOnIntent()
 
 const root = document.getElementById('root')!
 root.textContent = ''
@@ -40,9 +50,7 @@ createRoot(root).render(
       }}
     >
       <App />
-      <UpdateBanner />
-      <RecordToast />
-      <PullToRefresh />
+      <Later />
     </ConvexAuthProvider>
   </StrictMode>,
 )
