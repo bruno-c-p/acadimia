@@ -99,3 +99,18 @@ test("solo works the same, with the imported history counting as before", async 
   const recap = await me.query(api.recap.get, { groupId, from: "2026-01-01", to: "2026-01-31" });
   expect(recap).toMatchObject({ solo: true, days: 3, volume: 915, records: 1, heaviest: { kg: 105, date: "2026-01-12" }, members: [{ nickname: "Bruno", isMe: true, days: 3 }] });
 });
+
+test("rows saved before the per-person summary existed give the same recap", async () => {
+  const { t, admin, friend, groupId, day } = await group();
+  await day("2026-03-02", { Supino: { nina: [{ kg: 40, reps: 8 }], dani: [{ kg: 30, reps: 10 }] } });
+  await day("2026-11-30", { Supino: { nina: [{ kg: 50, reps: 5 }], dani: [{ kg: 34, reps: 10 }] }, Agachamento: { nina: [{ kg: 70, reps: 5 }] } });
+  const before = [await admin.query(api.recap.get, { groupId, ...YEAR }), await friend.query(api.recap.get, { groupId, ...YEAR })];
+
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("workoutTotals").collect()) {
+      expect(row.people?.length).toBeGreaterThan(0);
+      await ctx.db.replace("workoutTotals", row._id, { groupId: row.groupId, date: row.date, workoutId: row.workoutId, volumes: row.volumes });
+    }
+  });
+  expect([await admin.query(api.recap.get, { groupId, ...YEAR }), await friend.query(api.recap.get, { groupId, ...YEAR })]).toEqual(before);
+});

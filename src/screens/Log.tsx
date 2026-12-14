@@ -7,7 +7,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
+import { canSaveRows, editRow, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
@@ -91,7 +91,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
-    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps } : row))
+    const next = rows.map((row, at) => (at === i ? editRow(row, field, clean) : row))
     setRows(next)
     setSavedHere(false)
     if (mine) saveDraft(exerciseId, next)

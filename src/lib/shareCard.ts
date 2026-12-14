@@ -310,7 +310,7 @@ function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, c
   drawFooter(ctx, card.note, format)
 }
 
-export function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
+function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
   const trained = member.position !== null
   const fg = member.isMe ? INK : CHALK
   const sub = member.isMe ? INK : MUTED
@@ -404,13 +404,25 @@ export function renderShareImage(summary: ShareSummary, format: ShareFormat, ran
   return renderCard(format, (ctx) => (ranking !== undefined ? drawRankingCard(ctx, summary, ranking, format) : drawShareCard(ctx, summary, format)))
 }
 
+// Each font comes in two files split by unicode-range, and a canvas only draws with the files that
+// are already loaded. A first pass on a scratch canvas records every text drawn or measured, with
+// its font, so the files those characters need are loaded before the real pass.
+async function loadFontsFor(format: ShareFormat, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (ctx === null) return
+  const texts = new Map<string, string>()
+  const record = (text: string) => texts.set(ctx.font, (texts.get(ctx.font) ?? '') + text)
+  const { fillText, measureText } = ctx
+  ctx.fillText = (text, ...rest) => (record(text), fillText.call(ctx, text, ...rest))
+  ctx.measureText = (text) => (record(text), measureText.call(ctx, text))
+  ctx.canvas.width = SHARE_SIZES[format].width
+  ctx.canvas.height = SHARE_SIZES[format].height
+  draw(ctx)
+  await Promise.all([...texts].map(([font, text]) => document.fonts.load(font, text)))
+}
+
 export async function renderCard(format: ShareFormat, draw: (ctx: CanvasRenderingContext2D) => void): Promise<Blob> {
-  await Promise.all([
-    document.fonts.load(font(700, 40, DISPLAY)),
-    document.fonts.load(font(400, 20, SANS)),
-    document.fonts.load(font(500, 20, SANS)),
-    document.fonts.load(font(600, 20, SANS)),
-  ])
+  await loadFontsFor(format, draw)
   const { width, height } = SHARE_SIZES[format]
   const canvas = document.createElement('canvas')
   canvas.width = width
