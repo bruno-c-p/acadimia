@@ -47,7 +47,7 @@ export function summarize(day: Day, date: string): ShareSummary {
     const same = sameSet(sets)
     const detail =
       sets.length === 0
-        ? `${exercise.sets} séries · não feito`
+        ? `${count(exercise.sets, 'série', 'séries')} · não feito`
         : same
           ? `${sets.length} × ${formatKg(same.kg)} kg × ${same.reps}`
           : `${sets.length} ${sets.length === 1 ? 'série' : 'séries'}`
