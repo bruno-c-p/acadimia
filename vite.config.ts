@@ -130,7 +130,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['sobre/**', 'assets/sobre-*'],
+        globIgnores: ['sobre/**', 'assets/sobre-*', 'assets/barlow-condensed-latin-800-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/version\.json/, /^\/sobre/],
       },

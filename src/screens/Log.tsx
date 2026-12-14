@@ -7,7 +7,7 @@ import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { useAction } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
+import { canSaveRows, editRow, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { back } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
@@ -90,7 +90,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
-    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps } : row))
+    const next = rows.map((row, at) => (at === i ? editRow(row, field, clean) : row))
     setRows(next)
     setSavedHere(false)
     if (mine) saveDraft(exerciseId, next)
@@ -127,7 +127,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       <div className="mt-1 flex flex-col gap-1">
         <h1 className="m-0 font-display text-[40px] leading-none font-bold uppercase">{exercise.name}</h1>
         <span className="text-sm text-muted">
-          {mine ? `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
+          {mine ? exercise.sets === 1 ? 'Volume = carga × reps.' : `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
         </span>
         {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
           <span className="text-sm text-lime">
@@ -232,7 +232,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       </>
       )}
 
-      <div className="mt-auto flex flex-col gap-2 pt-6">
+      {/* Fica preso no pé da tela: com o placar ao vivo, o botão sumia abaixo da dobra e cada exercício pedia uma rolagem. */}
+      <div className="sticky bottom-0 z-10 -mx-5 mt-auto flex flex-col gap-2 bg-ink px-5 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-16px_16px_-4px_var(--color-ink)]">
         {half > 0 ? (
           <span role="status" className="text-center text-[13px] font-semibold text-warn">
             {half === 1
@@ -253,6 +254,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
         <PrimaryButton type="button" disabled={!canSave || sending} onClick={() => save(false)}>
           {sending ? 'Salvando…' : deleting ? 'Apagar séries' : 'Salvar e voltar pra lista'}
         </PrimaryButton>
+      </div>
+      <div className="flex flex-col">
         {!deleting && (
           <TextButton type="button" disabled={!canSave || sending} onClick={() => save(true)}>
             Salvar

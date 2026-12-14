@@ -39,7 +39,7 @@ export function parse(hash: string): Route {
   return { name: 'today' }
 }
 
-type Nav = 'push' | 'pop'
+export type Nav = 'push' | 'pop'
 
 export function depth(route: Route): number {
   switch (route.name) {
@@ -84,10 +84,9 @@ export function arrive(stack: Stack, hash: string, stamped: number | null, repla
 }
 
 export function transitionFor(from: Route, to: Route, direction: Direction): Nav | null {
-  if (JSON.stringify(from) === JSON.stringify(to)) return null
-  if (depth(from) === 0 && depth(to) === 0) return null
-  if (direction === 'back') return 'pop'
-  return navKind(from, to)
+  if (direction !== 'back') return navKind(from, to)
+  const way = navKind(to, from)
+  return way === 'push' ? 'pop' : way === 'pop' ? 'push' : null
 }
 
 export function backTarget(stack: Stack, fallback: string, anywhere: boolean): 'history' | 'replace' {

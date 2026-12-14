@@ -116,7 +116,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
                   </span>
                 )}
                 {member.position === null && <span className="text-xs text-warn">{period === 'today' ? 'ainda não treinou' : 'sem volume'}</span>}
-                <span className={`w-[84px] text-right font-display text-[22px] font-bold ${member.position === null ? 'text-muted' : ''}`}>
+                <span className={`min-w-[84px] shrink-0 text-right font-display text-[22px] font-bold whitespace-nowrap ${member.position === null ? 'text-muted' : ''}`}>
                   {formatKg(member.volume)} kg
                 </span>
               </li>

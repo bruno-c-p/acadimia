@@ -54,6 +54,19 @@ export function findViolations(t: Tables): string[] {
   }
   for (const code of duplicates(t.groups, (row) => row.code)) out.push(`DUPLICATE_CODE ${code}`);
 
+  const soloGroups = new Set(t.groups.filter((row) => row.solo === true).map((row) => row._id as string));
+  for (const group of t.groups) {
+    if (group.solo !== true) continue;
+    const people = t.members.filter((row) => row.groupId === group._id);
+    if (people.length !== 1 || people[0].userId !== group.adminId) out.push(`SOLO_NOT_ALONE ${group._id}`);
+    if (t.joinRequests.some((row) => row.groupId === group._id)) out.push(`SOLO_REQUEST ${group._id}`);
+  }
+  for (const k of duplicates(
+    t.members.filter((row) => soloGroups.has(row.groupId)),
+    (row) => row.userId,
+  ))
+    out.push(`TWO_SOLO ${k}`);
+
   for (const k of duplicates(t.members, (row) => memberKey(row.groupId, row.userId))) out.push(`DUPLICATE_MEMBER ${k}`);
   for (const k of duplicates(t.joinRequests, (row) => memberKey(row.groupId, row.userId))) out.push(`DUPLICATE_REQUEST ${k}`);
   for (const row of t.members) if (!groups.has(row.groupId)) out.push(`ORPHAN_MEMBER ${row._id}`);
@@ -66,6 +79,7 @@ export function findViolations(t: Tables): string[] {
   for (const row of t.workouts) {
     if (!groups.has(row.groupId)) out.push(`ORPHAN_WORKOUT ${row._id}`);
     if (!isDateKey(row.date)) out.push(`BAD_DATE ${row._id}`);
+    if (soloGroups.has(row.groupId) && row.status !== "published") out.push(`SOLO_DRAFT ${row._id}`);
   }
 
   for (const row of t.workouts) {
@@ -124,12 +138,14 @@ export function findViolations(t: Tables): string[] {
   for (const k of duplicates(t.workoutTotals, (row) => row.workoutId)) out.push(`DUPLICATE_WORKOUT_TOTAL ${k}`);
   const summaries = new Map(t.workoutTotals.map((row) => [row.workoutId as string, row]));
   for (const workout of t.workouts) {
-    const volumes = t.dayTotals
+    const people = t.dayTotals
       .filter((row) => row.workoutId === workout._id && memberships.has(memberKey(workout.groupId, row.userId)))
-      .map((row) => row.volume)
-      .sort((a, b) => b - a);
+      .map((row) => ({ userId: row.userId, volume: row.volume }))
+      .sort((a, b) => b.volume - a.volume || a.userId.localeCompare(b.userId));
+    const volumes = people.map((person) => person.volume);
     const summary = summaries.get(workout._id);
     if (JSON.stringify(summary?.volumes ?? []) !== JSON.stringify(volumes)) out.push(`WRONG_WORKOUT_TOTAL ${workout._id}`);
+    if (summary?.people !== undefined && JSON.stringify(summary.people) !== JSON.stringify(people)) out.push(`WRONG_WORKOUT_PEOPLE ${workout._id}`);
     if (summary !== undefined && (summary.groupId !== workout.groupId || summary.date !== workout.date)) out.push(`WORKOUT_TOTAL_WRONG_DAY ${summary._id}`);
   }
   for (const row of t.workoutTotals) if (!workouts.has(row.workoutId)) out.push(`STALE_WORKOUT_TOTAL ${row._id}`);
@@ -168,12 +184,23 @@ async function groupTables(ctx: Pick<QueryCtx, "db">, group: Doc<"groups">): Pro
   return tables;
 }
 
+async function soloGroupsOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">) {
+  let count = 0;
+  for (const membership of await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", userId)).collect()) {
+    if ((await ctx.db.get("groups", membership.groupId))?.solo === true) count++;
+  }
+  return count;
+}
+
 export const check = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {
     const page = await ctx.db.query("groups").paginate({ cursor: args.cursor ?? null, numItems: 5 });
     const violations: string[] = [];
-    for (const group of page.page) violations.push(...findViolations(await groupTables(ctx, group)));
+    for (const group of page.page) {
+      violations.push(...findViolations(await groupTables(ctx, group)));
+      if (group.solo === true && (await soloGroupsOf(ctx, group.adminId)) > 1) violations.push(`TWO_SOLO ${group.adminId}`);
+    }
     return { groups: page.page.length, violations, cursor: page.continueCursor, done: page.isDone };
   },
 });
