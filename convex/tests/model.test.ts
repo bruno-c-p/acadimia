@@ -41,8 +41,9 @@ const setArb = fc.oneof(
 );
 
 const OPS = [
-  "create", "join", "answer", "cancel", "rename", "leave", "remove", "transfer",
+  "create", "createSolo", "join", "answer", "cancel", "rename", "leave", "remove", "transfer",
   "add", "removeExercise", "update", "move", "copy", "publish", "save", "saveOther",
+  "solo", "import",
 ] as const;
 
 const stepArb = fc.record({
@@ -74,6 +75,7 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
       await as(0).mutation(api.workouts.addExercise, { groupId: firstGroup, date: DATES[0], name: "Agachamento", sets: 2 });
       await as(0).mutation(api.workouts.publish, { groupId: firstGroup, date: DATES[0] });
       await as(1).mutation(api.sets.save, { exerciseId: first, sets: [{ kg: 40, reps: 10 }, null, { kg: 42.5, reps: 8 }] });
+      await as(3).mutation(api.groups.createSolo, { nickname: "S" });
 
       for (const step of steps) {
         const db = await snapshot(t);
@@ -96,6 +98,8 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
           switch (step.op) {
             case "create":
               return me.mutation(api.groups.create, { name: "G", nickname: "N" });
+            case "createSolo":
+              return me.mutation(api.groups.createSolo, { nickname: "S" });
             case "join":
               return group && me.mutation(api.groups.join, { code: group.code, nickname: "N" });
             case "answer": {
@@ -128,6 +132,14 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
             }
             case "save":
               return exercise && me.mutation(api.sets.save, { exerciseId: exercise._id, sets: step.sets });
+            case "solo":
+              return me.mutation(api.groups.createSolo, { nickname: "S" });
+            case "import": {
+              const done = step.sets.filter((set) => set !== null);
+              const days = [{ date, exercises: [{ name: step.flag ? "Supino" : "supino ", sets: done.length > 0 ? done : [{ kg: 20, reps: 5 }] }] }];
+              if (step.b % 2 === 1) days.push({ date: DATES[(step.b + 1) % DATES.length], exercises: [{ name: "Agachamento", sets: [{ kg: 60, reps: 5 }] }] });
+              return groupId && me.mutation(api.imports.workouts, { groupId, days });
+            }
             case "saveOther":
               return exercise && workoutOf(exercise.workoutId) && me.mutation(api.sets.save, { exerciseId: exercise._id, userId: users[step.b % 4], sets: step.sets });
           }
@@ -162,6 +174,19 @@ test("random sequences of every mutation never break an invariant", { timeout: 1
             sum += board.volume;
           }
           expect(allTime!.find((row) => row.isMe)!.volume).toBe(cleanVolume(sum));
+
+          const recap = await viewer.query(api.recap.get, { groupId: group._id, from: DATES[0], to: DATES[DATES.length - 1] });
+          expect(recap!.volume).toBe(cleanVolume(sum));
+          expect(recap!.days).toBe(profile!.days.filter((row) => row.volume > 0).length);
+          expect(recap!.members.map((row) => row.nickname).sort()).toEqual(final.members.filter((row) => row.groupId === group._id).map((row) => row.nickname).sort());
+          expect(recap!.groupVolume).toBe(cleanVolume(recap!.members.reduce((total, row) => total + row.volume, 0)));
+          expect(recap!.groupDays).toBe(new Set(profile!.days.filter((row) => row.people > 0).map((row) => row.date)).size);
+
+          for (const record of profile!.records) {
+            const history = await viewer.query(api.history.exercise, { groupId: group._id, name: record.name, today: DATES[DATES.length - 1] });
+            expect(history!.record).toEqual({ kg: record.kg, reps: record.reps, date: record.date });
+            for (const session of history!.sessions) expect(session.volume).toBeLessThanOrEqual(profile!.days.find((row) => row.date === session.date)?.volume ?? 0);
+          }
         }
       }
     }),
@@ -189,6 +214,28 @@ test("the checker catches each kind of broken row", async () => {
   });
   const found = findViolations(await snapshot(t)).map((line) => line.split(" ")[0]);
   expect(found).toEqual(expect.arrayContaining(["ADMIN_NOT_MEMBER", "WRONG_VOLUME", "SET_OUT_OF_RANGE", "MISSING_TOTAL"]));
+});
+
+test("the checker catches a solo group that stopped being solo", async () => {
+  const t = convexTest(schema, modules);
+  const [meId, otherId] = await t.run(async (ctx) => [await ctx.db.insert("users", {}), await ctx.db.insert("users", {})]);
+  const me = t.withIdentity({ subject: meId });
+  const { groupId } = await me.mutation(api.groups.createSolo, { nickname: "S" });
+  await me.mutation(api.workouts.addExercise, { groupId, date: DATES[0], name: "Supino", sets: 2 });
+  expect(findViolations(await snapshot(t))).toEqual([]);
+
+  await t.run(async (ctx) => {
+    await ctx.db.insert("members", { groupId, userId: otherId, nickname: "X" });
+    await ctx.db.insert("joinRequests", { groupId, userId: otherId, nickname: "X" });
+    const workout = (await ctx.db.query("workouts").first())!;
+    await ctx.db.patch("workouts", workout._id, { status: "draft" });
+    const second = await ctx.db.insert("groups", { name: "Treino solo", code: "ZZZZZZ", adminId: meId, solo: true });
+    await ctx.db.insert("members", { groupId: second, userId: meId, nickname: "S" });
+  });
+  const found = findViolations(await snapshot(t)).map((line) => line.split(" ")[0]);
+  expect(found).toEqual(expect.arrayContaining(["SOLO_NOT_ALONE", "SOLO_REQUEST", "SOLO_DRAFT", "TWO_SOLO"]));
+  const report = await t.query(internal.invariants.check, {});
+  expect(report.violations.map((line) => line.split(" ")[0])).toContain("TWO_SOLO");
 });
 
 test("calendar day keys", () => {

@@ -6,16 +6,17 @@ import type { Id } from '../convex/_generated/dataModel'
 import { todayKey } from './lib/date'
 import { lastGroupId, useSelectedGroup } from './lib/group'
 import { clearDrafts } from './lib/drafts'
-import { parkOutbox, pauseOutbox, setOutboxOwner } from './lib/outbox'
+import { parkOutbox, pauseOutbox, setOutboxOwner, useOutboxStalls } from './lib/outbox'
 import { prefetch } from './lib/convex'
 import { useRoute } from './lib/router'
 import { clearSnapshot, loadSnapshot } from './lib/snapshot'
 import { lazyScreen } from './lib/lazy'
 import Home from './screens/Home'
-import { ScreenSkeleton } from './screens/Skeletons'
+import { ScreenSkeleton } from './screens/ScreenSkeleton'
+import { loadGroupGate } from './screens/loaders'
 
 const SignIn = lazyScreen(() => import('./screens/SignIn'))
-const GroupGate = lazyScreen(() => import('./screens/GroupGate'))
+const GroupGate = lazyScreen(loadGroupGate)
 const Waiting = lazyScreen(() => import('./screens/Waiting'))
 
 export default function App() {
@@ -45,10 +46,25 @@ function Main() {
   }, [guess])
 
   const me = useQuery(api.users.me, isAuthenticated ? {} : 'skip')
+  const stalls = useOutboxStalls()
   useEffect(() => {
-    if (!isAuthenticated) pauseOutbox()
-    else if (me != null) setOutboxOwner(me)
-  }, [isAuthenticated, me])
+    if (!isAuthenticated) {
+      pauseOutbox()
+      return
+    }
+    if (me == null) return
+    if (stalls === 0) {
+      setOutboxOwner(me)
+      return
+    }
+    const timer = setTimeout(() => setOutboxOwner(me), Math.min(60_000, 5_000 * stalls))
+    return () => clearTimeout(timer)
+  }, [isAuthenticated, me, stalls])
+
+  const signedOut = !isLoading && !isAuthenticated
+  useEffect(() => {
+    if (signedOut) clearSnapshot()
+  }, [signedOut])
 
   const onSignOut = () => {
     clearSnapshot()
@@ -57,7 +73,7 @@ function Main() {
     void signOut()
   }
 
-  if (!isLoading && !isAuthenticated) return <SignIn />
+  if (signedOut) return <SignIn />
   if (isLoading || groups === undefined || waiting === undefined) {
     const saved = loadSnapshot(todayKey())
     if (saved === null) return <ScreenSkeleton route={route} />

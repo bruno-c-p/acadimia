@@ -83,6 +83,23 @@ function paintFromHtml(): Plugin {
   }
 }
 
+function preloadFirstScreen(): Plugin {
+  const placeholders = { '%ACADIMIA_SIGNIN_CHUNK%': '/src/screens/SignIn.tsx', '%ACADIMIA_SKELETONS_CHUNK%': '/src/screens/Skeletons.tsx' }
+  return {
+    name: 'acadimia-preload-first-screen',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        for (const [placeholder, source] of Object.entries(placeholders)) {
+          const chunk = bundle && Object.values(bundle).find((item) => item.type === 'chunk' && item.moduleIds.some((id) => id.endsWith(source)))
+          html = html.replace(placeholder, chunk ? `/${chunk.fileName}` : '')
+        }
+        return html
+      },
+    },
+  }
+}
+
 export default defineConfig({
   build: {
     rolldownOptions: {
@@ -103,6 +120,7 @@ export default defineConfig({
   plugins: [
     versionFile(),
     paintFromHtml(),
+    preloadFirstScreen(),
     syncUrl(),
     preact(),
     tailwindcss(),
@@ -130,7 +148,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['sobre/**', 'assets/sobre-*'],
+        globIgnores: ['sobre/**', 'assets/sobre-*', 'assets/barlow-condensed-latin-800-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/version\.json/, /^\/sobre/],
       },

@@ -2,9 +2,8 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 import { getMembership } from "./lib";
-import { exerciseKey } from "./sets";
 import { workoutVolumes } from "./totals";
-import { cleanVolume } from "./volume";
+import { cleanVolume, exerciseKey, heavier } from "./volume";
 
 export const mine = query({
   args: { groupId: v.id("groups"), today: v.string() },
@@ -48,7 +47,7 @@ export const mine = query({
         if (name === undefined) continue;
         const key = exerciseKey(name);
         const record = records.get(key);
-        if (record === undefined || best.kg > record.kg || (best.kg === record.kg && best.reps > record.reps)) {
+        if (record === undefined || heavier(best, record)) {
           records.set(key, { name, kg: best.kg, reps: best.reps, date: workout.date });
         }
       }

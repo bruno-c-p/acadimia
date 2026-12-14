@@ -1,36 +1,27 @@
 import type { ReactNode } from 'react'
-import { count, shortDate, todayKey } from '../lib/date'
-import type { Route } from '../lib/router'
-import { lastDay } from '../lib/snapshot'
+import { count } from '../lib/date'
+import { dayHref, type Route } from '../lib/router'
+import { guessShape, type Shape } from '../lib/shape'
 import { RankingFootnote } from './RankingFootnote'
-import { Bone, Loading, TextBone } from '../lib/skeleton'
+import { Bone, Loading, PULSE, TextBone } from '../lib/skeleton'
 import { BackLink, Eyebrow, Heading, Icon, Screen, SectionLabel, TabScreen, Title } from '../lib/ui'
 
-const BLOCK_PULSE = 'animate-pulse motion-reduce:animate-none'
+const BLOCK_PULSE = PULSE
 
-/**
- * O formato provável da tela, tirado do último dia salvo (de qualquer data): sem isso o
- * skeleton chuta 3 abas, 6 pessoas e 4 exercícios, e tudo pula quando o servidor responde.
- */
-type Shape = { isAdmin: boolean; solo: boolean; people: number; group: string | null; exercises: number }
-
-function guessShape(): Shape {
-  const day = lastDay()
-  if (day === null) return { isAdmin: false, solo: false, people: 6, group: null, exercises: 4 }
-  return {
-    isAdmin: day.isAdmin,
-    solo: day.group.solo === true,
-    people: day.members.length,
-    group: day.group.name,
-    exercises: day.exercises.length > 0 ? day.exercises.length : 4,
-  }
+export type SkeletonHints = {
+  group?: string
+  date?: string
+  people?: number
+  rows?: number
+  exercise?: { name: string; sets: number; index: number; total: number }
 }
 
 function GroupName({ shape, children = 'Grupo da academia' }: { shape: Shape; children?: ReactNode }) {
   return shape.group !== null ? <>{shape.group}</> : <TextBone>{children}</TextBone>
 }
 
-export function ScreenSkeleton({ route }: { route: Route }) {
+/** Esqueleto de toda tela que não é a de hoje: fica num pedaço à parte, fora do primeiro carregamento. */
+export function RouteSkeleton({ route, group, date, people, rows, exercise }: { route: Exclude<Route, { name: 'today' }> } & SkeletonHints) {
   const shape = guessShape()
   if (route.name === 'exercise') {
     return (
@@ -41,9 +32,9 @@ export function ScreenSkeleton({ route }: { route: Route }) {
       </Screen>
     )
   }
-  if (route.name === 'day') return <PastDayScreenSkeleton group={shape.group ?? undefined} people={shape.isAdmin ? shape.people : 0} rows={shape.exercises} />
-  if (route.name === 'log') return <LogSkeleton />
-  if (route.name === 'fix') return <LogSkeleton href={`#/dia/${route.date}`} history={false} />
+  if (route.name === 'day') return <PastDayScreenSkeleton group={group ?? shape.group ?? undefined} date={date} people={people ?? (shape.isAdmin ? shape.people : 0)} rows={rows ?? shape.exercises} />
+  if (route.name === 'log') return <LogSkeleton exercise={exercise} people={people ?? 0} />
+  if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} history={false} />
   if (route.name === 'invite') return <InviteSkeleton shape={shape} />
   if (route.name === 'import') return <ImportSkeleton />
   if (route.name === 'groups') return <JoinSkeleton />
@@ -95,7 +86,7 @@ export function ScreenSkeleton({ route }: { route: Route }) {
       </TabScreen>
     )
   }
-  return <TodaySkeleton shape={shape} />
+  return null
 }
 
 function BackRow({ eyebrow, href = '#/' }: { eyebrow: ReactNode; href?: string }) {
@@ -402,72 +393,6 @@ function PeriodTabs() {
         </span>
       ))}
     </div>
-  )
-}
-
-function TodaySkeleton({ shape }: { shape: Shape }) {
-  const names = ['Supino reto', 'Agachamento livre', 'Remada curvada', 'Desenvolvimento', 'Rosca direta', 'Leg press']
-  return (
-    <TabScreen current="today" isAdmin={shape.isAdmin} solo={shape.solo}>
-      <Loading>
-        <Heading eyebrow={shape.group !== null ? `${shortDate(todayKey())} · ${shape.group}` : <TextBone>qua · 2 dez · Grupo da academia</TextBone>} title="Treino do dia">
-          <div className="flex shrink-0 gap-2">
-            <Bone className="h-11 w-11 rounded-full" />
-            <Bone className="h-11 w-11 rounded-full" />
-          </div>
-        </Heading>
-
-        {shape.solo ? (
-          <div aria-hidden="true" className={`mt-[18px] flex flex-col gap-1 rounded-[18px] bg-surface-2 px-[18px] py-4 ${BLOCK_PULSE}`}>
-            <span className="invisible font-display text-[44px] leading-[0.95] font-bold">0 kg</span>
-            <span className="invisible text-[13px] leading-[1.35]">Faltam 4 exercícios.</span>
-          </div>
-        ) : (
-          <div aria-hidden="true" className={`mt-[18px] flex items-center gap-4 rounded-[18px] bg-surface-2 px-[18px] py-4 ${BLOCK_PULSE}`}>
-            <div className="invisible font-display text-[64px] leading-[0.9] font-bold">1º</div>
-            {/* Altura fixa de duas linhas no texto de baixo: com texto invisível a altura mudava quando a fonte chegava. */}
-            <div className="invisible flex flex-1 flex-col gap-1">
-              <span className="h-[26px] font-display text-[26px] leading-none font-bold">1.234 kg de volume</span>
-              <span className="h-[35px] text-[13px] leading-[1.35]">Fulano lidera.</span>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-          <SectionLabel>
-            <TextBone>4 exercícios · 0 feitos</TextBone>
-          </SectionLabel>
-          <span className="text-xs text-muted">volume = carga × reps</span>
-        </div>
-
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {Array.from({ length: shape.exercises }, (_, at) => names[at % names.length]).map((name, at) => (
-            <li key={at} className="flex items-center gap-3.5 rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3.5">
-              <Bone className="h-10 w-10 shrink-0 rounded-xl" />
-              <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                <TextBone className="text-base font-semibold">{name}</TextBone>
-                <TextBone className="text-xs">{shape.solo ? '3 séries' : '3 séries · ninguém ainda'}</TextBone>
-              </div>
-              <span aria-hidden="true" className={`flex h-11 items-center rounded-xl bg-surface-2 px-4 text-sm font-semibold text-transparent ${BLOCK_PULSE}`}>
-                Registrar
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {!shape.solo && (
-          <p className="mt-4 mb-0 flex items-start gap-2.5 text-[13px] leading-[1.4] text-muted">
-            <Icon size={18} className="mt-px shrink-0">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </Icon>
-            <span>
-              Fecha às 23:59. <TextBone>Faltam Fulano e Ciclano treinar.</TextBone>
-            </span>
-          </p>
-        )}
-      </Loading>
-    </TabScreen>
   )
 }
 

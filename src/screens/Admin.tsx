@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from 'convex/react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
@@ -10,7 +10,8 @@ import { Bone, TextBone } from '../lib/skeleton'
 import { AdminListSkeleton, CopyListSkeleton, DAY_PENDING } from './Skeletons'
 import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from '../lib/ui'
 
-const SET_CHOICES = [2, 3, 4, 5]
+const SET_CHOICES = [1, 2, 3, 4, 5, 6]
+const UNDO_MS = 5000
 
 export default function Admin({ groupId, initialDate, todayCount }: { groupId: Id<'groups'>; initialDate?: string; todayCount?: number }) {
   const days = upcomingDays(5)
@@ -41,15 +42,52 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
   const [sets, setSets] = useState(3)
   const { busy, error, setError, run } = useAction()
 
+  // Remover espera alguns segundos antes de apagar de verdade, pra dar tempo de desfazer um toque errado no ✕.
+  const [removing, setRemoving] = useState<{ exerciseId: Id<'exercises'>; name: string } | null>(null)
+  const pending = useRef<{ exerciseId: Id<'exercises'>; timer: ReturnType<typeof setTimeout> } | null>(null)
+
+  function commitRemoval() {
+    const current = pending.current
+    if (current === null) return
+    clearTimeout(current.timer)
+    pending.current = null
+    setRemoving(null)
+    void run(() => removeExercise({ exerciseId: current.exerciseId }))
+  }
+
+  function startRemoval(exerciseId: Id<'exercises'>, name: string) {
+    commitRemoval()
+    pending.current = { exerciseId, timer: setTimeout(commitRemoval, UNDO_MS) }
+    setRemoving({ exerciseId, name })
+  }
+
+  function undoRemoval() {
+    if (pending.current !== null) clearTimeout(pending.current.timer)
+    pending.current = null
+    setRemoving(null)
+  }
+
+  useEffect(
+    () => () => {
+      const current = pending.current
+      if (current === null) return
+      clearTimeout(current.timer)
+      pending.current = null
+      void removeExercise({ exerciseId: current.exerciseId }).catch(() => {})
+    },
+    [removeExercise],
+  )
+
   function add(event: FormEvent) {
     event.preventDefault()
+    commitRemoval()
     void run(async () => {
       await addExercise({ groupId, date, name, sets })
       setName('')
     })
   }
 
-  const exercises = day?.exercises ?? []
+  const exercises = (day?.exercises ?? []).filter((exercise) => exercise.exerciseId !== removing?.exerciseId)
   const status = day?.workout?.status
   const hasEntries = (day?.entries.length ?? 0) > 0
   const solo = day?.group.solo === true
@@ -64,7 +102,7 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
             key={item.key}
             type="button"
             aria-pressed={date === item.key}
-            onClick={() => { setDate(item.key); setError(null); setEditing(null); setCopying(false) }}
+            onClick={() => { commitRemoval(); setDate(item.key); setError(null); setEditing(null); setCopying(false) }}
             className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-muted' : 'border border-dashed border-line-strong text-muted'}`}
           >
             <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
@@ -103,6 +141,7 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
                 onCancel={() => setEditing(null)}
                 onSave={(newName, newSets) =>
                   void run(async () => {
+                    commitRemoval()
                     await updateExercise({ exerciseId: exercise.exerciseId, name: newName, sets: newSets })
                     setEditing(null)
                   })
@@ -118,19 +157,19 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
                   className="flex h-full min-w-0 flex-1 flex-col items-start justify-center gap-0.5 pl-4 text-left"
                 >
                   <span className="w-full truncate text-base font-semibold">{exercise.name}</span>
-                  <span className="text-xs text-muted">{exercise.sets} séries · toque pra editar</span>
+                  <span className="text-xs text-muted">{count(exercise.sets, 'série', 'séries')} · toque pra editar</span>
                 </button>
                 <IconButton
                   label={`Subir ${exercise.name}`}
                   path="M6 15l6-6 6 6"
                   disabled={busy || index === 0}
-                  onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'up' }))}
+                  onClick={() => { commitRemoval(); void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'up' })) }}
                 />
                 <IconButton
                   label={`Descer ${exercise.name}`}
                   path="M6 9l6 6 6-6"
                   disabled={busy || index === exercises.length - 1}
-                  onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'down' }))}
+                  onClick={() => { commitRemoval(); void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'down' })) }}
                 />
                 <IconButton
                   label={`Remover ${exercise.name}`}
@@ -138,7 +177,7 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
                   disabled={busy}
                   onClick={() => {
                     if (hasEntries && !window.confirm(`Remover ${exercise.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.`)) return
-                    void run(() => removeExercise({ exerciseId: exercise.exerciseId }))
+                    startRemoval(exercise.exerciseId, exercise.name)
                   }}
                 />
               </li>
@@ -167,6 +206,7 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
+                    commitRemoval()
                     await copyFrom({ groupId, date, fromDate: item.date })
                     setCopying(false)
                   })
@@ -228,11 +268,22 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
         ) : status === 'published' ? (
           <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
         ) : (
-          <PrimaryButton type="button" disabled={busy || exercises.length === 0} onClick={() => void run(() => publish({ groupId, date }))}>
+          <PrimaryButton type="button" disabled={busy || exercises.length === 0} onClick={() => { commitRemoval(); void run(() => publish({ groupId, date })) }}>
             Publicar treino de {date === days[0].key ? 'hoje' : weekdayName(date)}
           </PrimaryButton>
         )}
       </div>
+
+      {removing !== null && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-3">
+          <div role="status" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-chalk py-1.5 pr-1.5 pl-4 text-ink shadow-lg shadow-black/40">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{removing.name} removido.</span>
+            <button type="button" onClick={undoRemoval} className="press h-11 shrink-0 rounded-xl bg-ink px-4 text-sm font-semibold text-lime">
+              Desfazer
+            </button>
+          </div>
+        </div>
+      )}
     </TabScreen>
   )
 }
@@ -269,18 +320,22 @@ function NameSuggestions({ typed, usedNames, onPick }: { typed: string; usedName
 
 function SetChoices({ choices, value, onChange }: { choices: number[]; value: number; onChange: (sets: number) => void }) {
   return (
-    <div role="group" aria-label="Número de séries" className="grid auto-cols-fr grid-flow-col gap-1.5">
+    <div role="group" aria-label="Número de séries" className="flex flex-col gap-1.5">
+      <span aria-hidden="true" className="text-xs text-muted">Séries</span>
+      <div className="grid auto-cols-fr grid-flow-col gap-1.5">
       {choices.map((choice) => (
         <button
           key={choice}
           type="button"
           aria-pressed={value === choice}
+          aria-label={choice === 1 ? '1 série' : `${choice} séries`}
           onClick={() => onChange(choice)}
-          className={`h-11 rounded-[10px] text-[13px] font-semibold ${value === choice ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
+          className={`h-11 rounded-[10px] font-display text-xl font-bold ${value === choice ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
         >
-          {choice} séries
+          {choice}
         </button>
       ))}
+      </div>
     </div>
   )
 }

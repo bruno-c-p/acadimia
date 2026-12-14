@@ -2,11 +2,9 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { cleanVolume } from "./volume";
+import { cleanVolume, heavier } from "./volume";
 
 type Best = { exerciseId: Id<"exercises">; name: string; kg: number; reps: number };
-
-const clean = cleanVolume;
 
 async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, userId: Id<"users">) {
   const entries = await ctx.db
@@ -26,9 +24,9 @@ async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, use
         names.set(entry.exerciseId, name);
       }
       bests.push({ exerciseId: entry.exerciseId, name, kg: entry.kg, reps: entry.reps });
-    } else if (entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) Object.assign(best, { kg: entry.kg, reps: entry.reps });
+    } else if (heavier(entry, best)) Object.assign(best, { kg: entry.kg, reps: entry.reps });
   }
-  return { volume: clean(volume), bests, sets: entries.length };
+  return { volume: cleanVolume(volume), bests, sets: entries.length };
 }
 
 export async function sumMemberVolume(ctx: Pick<QueryCtx, "db">, groupId: Id<"groups">, userId: Id<"users">) {
@@ -36,14 +34,22 @@ export async function sumMemberVolume(ctx: Pick<QueryCtx, "db">, groupId: Id<"gr
     .query("dayTotals")
     .withIndex("by_group_user_date", (q) => q.eq("groupId", groupId).eq("userId", userId))
     .collect();
-  return clean(rows.reduce((sum, row) => sum + row.volume, 0));
+  return cleanVolume(rows.reduce((sum, row) => sum + row.volume, 0));
 }
 
-export async function workoutVolumes(ctx: Pick<QueryCtx, "db">, workout: Doc<"workouts">) {
+// Quem do grupo treinou nesse dia e quanto, da maior carga total pra menor.
+export async function workoutPeople(ctx: Pick<QueryCtx, "db">, workout: Doc<"workouts">) {
   const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", workout.groupId)).collect();
   const inGroup = new Set(members.map((member) => member.userId as string));
   const rows = await ctx.db.query("dayTotals").withIndex("by_workout_user", (q) => q.eq("workoutId", workout._id)).collect();
-  return rows.filter((row) => inGroup.has(row.userId)).map((row) => row.volume);
+  return rows
+    .filter((row) => inGroup.has(row.userId))
+    .map((row) => ({ userId: row.userId, volume: row.volume }))
+    .sort((a, b) => b.volume - a.volume || a.userId.localeCompare(b.userId));
+}
+
+export async function workoutVolumes(ctx: Pick<QueryCtx, "db">, workout: Doc<"workouts">) {
+  return (await workoutPeople(ctx, workout)).map((person) => person.volume);
 }
 
 async function bumpMemberTotal(ctx: MutationCtx, groupId: Id<"groups">, userId: Id<"users">, delta: number) {
@@ -52,24 +58,32 @@ async function bumpMemberTotal(ctx: MutationCtx, groupId: Id<"groups">, userId: 
     .withIndex("by_group_user", (q) => q.eq("groupId", groupId).eq("userId", userId))
     .unique();
   if (row === null) await ctx.db.insert("memberTotals", { groupId, userId, volume: await sumMemberVolume(ctx, groupId, userId) });
-  else if (delta !== 0) await ctx.db.patch("memberTotals", row._id, { volume: clean(row.volume + delta) });
+  else if (delta !== 0) await ctx.db.patch("memberTotals", row._id, { volume: cleanVolume(row.volume + delta) });
 }
 
 async function refreshWorkoutRow(ctx: MutationCtx, workout: Doc<"workouts">) {
   const existing = await ctx.db.query("workoutTotals").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).unique();
-  const volumes = (await workoutVolumes(ctx, workout)).sort((a, b) => b - a);
-  if (volumes.length === 0) {
+  const people = await workoutPeople(ctx, workout);
+  if (people.length === 0) {
     if (existing !== null) await ctx.db.delete("workoutTotals", existing._id);
     return;
   }
-  const row = { groupId: workout.groupId, date: workout.date, workoutId: workout._id, volumes };
+  const row = { groupId: workout.groupId, date: workout.date, workoutId: workout._id, volumes: people.map((person) => person.volume), people };
   if (existing === null) await ctx.db.insert("workoutTotals", row);
   else await ctx.db.patch("workoutTotals", existing._id, row);
 }
 
-export async function refreshGroupRows(ctx: MutationCtx, groupId: Id<"groups">) {
-  const workouts = await ctx.db.query("workouts").withIndex("by_group_date", (q) => q.eq("groupId", groupId)).collect();
-  for (const workout of workouts) await refreshWorkoutRow(ctx, workout);
+// Joining, leaving or being removed only changes the summaries of the days
+// that person has a total on, so only those are rebuilt.
+export async function refreshMemberRows(ctx: MutationCtx, groupId: Id<"groups">, userId: Id<"users">) {
+  const rows = await ctx.db
+    .query("dayTotals")
+    .withIndex("by_group_user_date", (q) => q.eq("groupId", groupId).eq("userId", userId))
+    .collect();
+  for (const row of rows) {
+    const workout = await ctx.db.get("workouts", row.workoutId);
+    if (workout !== null) await refreshWorkoutRow(ctx, workout);
+  }
 }
 
 export async function refreshDayTotal(ctx: MutationCtx, workoutId: Id<"workouts">, userId: Id<"users">) {
@@ -156,8 +170,9 @@ export const check = internalQuery({
         }
       }
       const summary = await ctx.db.query("workoutTotals").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).unique();
-      const expected = (await workoutVolumes(ctx, workout)).sort((a, b) => b - a);
-      if (JSON.stringify(summary?.volumes ?? []) !== JSON.stringify(expected)) {
+      const people = await workoutPeople(ctx, workout);
+      const expected = people.map((person) => person.volume);
+      if (JSON.stringify(summary?.volumes ?? []) !== JSON.stringify(expected) || (summary !== null && JSON.stringify(summary.people) !== JSON.stringify(people))) {
         mismatches.push({ date: workout.date, userId: "workoutTotals" as Id<"users">, stored: summary?.volumes.length ?? 0, actual: expected.length });
       }
     }

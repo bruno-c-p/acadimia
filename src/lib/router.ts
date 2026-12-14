@@ -39,9 +39,9 @@ export function parse(hash: string): Route {
   return { name: 'today' }
 }
 
-type Nav = 'push' | 'pop'
+export type Nav = 'push' | 'pop'
 
-function depth(route: Route): number {
+export function depth(route: Route): number {
   switch (route.name) {
     case 'today':
     case 'ranking':
@@ -64,11 +64,84 @@ export function navKind(from: Route, to: Route): Nav | null {
   return 'push'
 }
 
+export type Direction = 'new' | 'back' | 'forward' | 'replace'
+
+export type Stack = { position: number; hashes: (string | null)[] }
+
+export function arrive(stack: Stack, hash: string, stamped: number | null, replacing = false): { stack: Stack; direction: Direction } {
+  if (replacing) {
+    const hashes = stack.hashes.slice(0, stack.position + 1)
+    hashes[stack.position] = hash
+    return { stack: { position: stack.position, hashes }, direction: 'replace' }
+  }
+  if (stamped !== null) {
+    const hashes = [...stack.hashes]
+    hashes[stamped] = hash
+    return { stack: { position: stamped, hashes }, direction: stamped < stack.position ? 'back' : 'forward' }
+  }
+  const position = stack.position + 1
+  return { stack: { position, hashes: [...stack.hashes.slice(0, position), hash] }, direction: 'new' }
+}
+
+export function transitionFor(from: Route, to: Route, direction: Direction): Nav | null {
+  if (direction !== 'back') return navKind(from, to)
+  const way = navKind(to, from)
+  return way === 'push' ? 'pop' : way === 'pop' ? 'push' : null
+}
+
+export function backTarget(stack: Stack, fallback: string, anywhere: boolean): 'history' | 'replace' {
+  if (stack.position === 0) return 'replace'
+  const previous = stack.hashes[stack.position - 1]
+  if (previous == null) return 'replace'
+  return anywhere || parseKey(previous) === parseKey(fallback) ? 'history' : 'replace'
+}
+
+function parseKey(hash: string): string {
+  return JSON.stringify(parse(hash))
+}
+
+const STACK_KEY = 'acadimia.nav'
+
 let current = typeof window === 'undefined' ? '' : window.location.hash
 const listeners = new Set<() => void>()
 const scrolls = new Map<string, number>()
-const trail: string[] = [current]
+let stack: Stack = { position: 0, hashes: [current] }
 let running: ViewTransition | null = null
+
+function stampOf(state: unknown): number | null {
+  const nav = (state as { nav?: unknown } | null)?.nav
+  return typeof nav === 'number' && Number.isInteger(nav) && nav >= 0 ? nav : null
+}
+
+function stamp(position: number) {
+  const state: unknown = window.history.state
+  window.history.replaceState({ ...(typeof state === 'object' && state !== null ? state : {}), nav: position }, '')
+}
+
+function remember() {
+  try {
+    sessionStorage.setItem(STACK_KEY, JSON.stringify(stack))
+  } catch {
+    return
+  }
+}
+
+function restore() {
+  const position = stampOf(window.history.state)
+  if (position === null) {
+    stamp(0)
+    return
+  }
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(STACK_KEY) ?? 'null') as Stack | null
+    const saved = parsed?.position === position && Array.isArray(parsed.hashes) ? parsed.hashes : []
+    const hashes = Array.from({ length: position + 1 }, (_, i) => (typeof saved[i] === 'string' ? saved[i] : null))
+    hashes[position] = current
+    stack = { position, hashes }
+  } catch {
+    stack = { position, hashes: [...Array<null>(position).fill(null), current] }
+  }
+}
 
 function scroller() {
   return document.getElementById('root')
@@ -83,15 +156,14 @@ function placeScroll(hash: string, kind: Nav | null) {
   scroller()?.scrollTo(0, kind === 'push' ? 0 : (scrolls.get(hash) ?? 0))
 }
 
-function onHashChange() {
-  const next = window.location.hash
+function go(next: string, replacing: boolean) {
+  if (next === current && !replacing) return
+  const arrived = arrive(stack, next, replacing ? null : stampOf(window.history.state), replacing)
+  stack = arrived.stack
+  if (arrived.direction === 'new') stamp(stack.position)
+  remember()
   if (next === current) return
-  const from = parse(current)
-  const to = parse(next)
-  const back = trail.length > 1 && trail[trail.length - 2] === next
-  if (back) trail.pop()
-  else if (trail.push(next) > 50) trail.shift()
-  const kind = back && navKind(from, to) === 'push' && depth(from) === depth(to) ? 'pop' : navKind(from, to)
+  const kind = transitionFor(parse(current), parse(next), arrived.direction)
   const root = scroller()
   if (root !== null) scrolls.set(current, root.scrollTop)
   if (kind === null || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
@@ -119,7 +191,10 @@ function onHashChange() {
     })
 }
 
-if (typeof window !== 'undefined') window.addEventListener('hashchange', onHashChange)
+if (typeof window !== 'undefined') {
+  restore()
+  window.addEventListener('hashchange', () => go(window.location.hash, false))
+}
 
 function subscribe(onChange: () => void) {
   listeners.add(onChange)
@@ -131,6 +206,16 @@ function subscribe(onChange: () => void) {
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, () => current)
   return parse(hash)
+}
+
+export function back(fallback: string, anywhere = false) {
+  if (backTarget(stack, fallback, anywhere) === 'history') {
+    window.history.back()
+    return
+  }
+  const state: unknown = window.history.state
+  window.history.replaceState(state, '', fallback)
+  go(fallback, true)
 }
 
 export function navigate(path: '#/' | '#/ranking' | '#/montar' | `#/montar/${string}` | '#/convidar' | '#/grupos' | '#/perfil' | '#/importar' | `#/registrar/${string}` | `#/dia/${string}`) {

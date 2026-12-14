@@ -8,10 +8,11 @@ import { Heading, Icon, TabScreen } from '../lib/ui'
 import { lazyScreen } from '../lib/lazy'
 import { prefetch } from '../lib/convex'
 import { ShareButton } from './ShareButton'
+import { loadShareSheet } from './loaders'
 import { RankingFootnote, type Period } from './RankingFootnote'
 import { RankingListSkeleton } from './Skeletons'
 
-const ShareSheet = lazyScreen(() => import('./ShareSheet'))
+const ShareSheet = lazyScreen(loadShareSheet)
 
 const PERIODS: { id: Period; label: string }[] = [
   { id: 'today', label: 'Hoje' },
@@ -124,7 +125,7 @@ export default function Ranking({ day, groupId }: { day: Day; groupId: Id<'group
                   </span>
                 )}
                 {member.position === null && <span className="text-xs text-warn">{period === 'today' ? 'ainda não treinou' : 'sem volume'}</span>}
-                <span className={`w-[84px] text-right font-display text-[22px] font-bold tabular-nums ${member.position === null ? 'text-muted' : ''}`}>
+                <span className={`min-w-[84px] shrink-0 text-right font-display text-[22px] font-bold whitespace-nowrap tabular-nums ${member.position === null ? 'text-muted' : ''}`}>
                   {formatKg(member.volume)} kg
                 </span>
               </li>

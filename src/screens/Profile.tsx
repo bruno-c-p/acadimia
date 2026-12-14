@@ -4,7 +4,7 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
-import { messageFor } from '../lib/errors'
+import { useAction } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { exerciseHref } from '../lib/history'
 import { lazyScreen } from '../lib/lazy'
@@ -12,9 +12,10 @@ import { profileStats } from '../lib/profile'
 import { recapPeriods } from '../lib/recap'
 import { initials, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
+import { intentHandlers, loadRecapSheet } from './loaders'
 import { ErrorNote, Field, Heading, Icon, Notice, PrimaryButton, SectionLabel, TabScreen, TextButton } from '../lib/ui'
 
-const RecapSheet = lazyScreen(() => import('./RecapSheet'))
+const RecapSheet = lazyScreen(loadRecapSheet)
 
 type Props = {
   day: Day
@@ -105,7 +106,7 @@ function RecapButton({ onClick }: { onClick: () => void }) {
     return period.kind === 'year' ? period.label : period.label.toLowerCase()
   })
   return (
-    <button type="button" onClick={onClick} className="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
+    <button type="button" onClick={onClick} {...intentHandlers(loadRecapSheet)} className="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Retrospectiva</span>
         <span className="font-display text-[26px] leading-none font-bold">Seu {label} num card</span>
@@ -119,23 +120,14 @@ function RecapButton({ onClick }: { onClick: () => void }) {
 function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current: string; onDone: () => void }) {
   const rename = useMutation(api.groups.rename)
   const [value, setValue] = useState(current)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy: saving, error, run } = useAction()
   const trimmed = value.trim().replace(/\s+/g, ' ')
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (trimmed === current) return onDone()
-    setSaving(true)
-    setError(null)
-    try {
-      const result = await rename({ groupId, nickname: trimmed })
-      rememberNickname(result.nickname)
-      onDone()
-    } catch (caught) {
-      setError(messageFor(caught))
-      setSaving(false)
-    }
+    const saved = await run(async () => rememberNickname((await rename({ groupId, nickname: trimmed })).nickname))
+    if (saved) onDone()
   }
 
   return (
