@@ -4,7 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, longDate, shortDate } from '../lib/date'
 import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
-import { messageFor } from '../lib/errors'
+import { useAction } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
 import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
@@ -35,8 +35,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const lastLoad = logging ? load : undefined
   const backHref = past?.backHref ?? '#/'
   const saveOther = useMutation(api.sets.save)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy: sending, error, run } = useAction()
   const [savedHere, setSavedHere] = useState(false)
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
@@ -109,18 +108,10 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       else back(backHref)
       return
     }
-    setSending(true)
-    setError(null)
-    try {
-      await saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets })
-      if (stay) {
-        setSavedHere(true)
-        setSending(false)
-      } else back(backHref)
-    } catch (caught) {
-      setError(messageFor(caught))
-      setSending(false)
-    }
+    const saved = await run(() => saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets }))
+    if (!saved) return
+    if (stay) setSavedHere(true)
+    else back(backHref)
   }
 
   return (

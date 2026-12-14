@@ -6,10 +6,8 @@ import { weekRange } from '../lib/date'
 import { rank } from '../lib/score'
 import type { Day } from '../lib/score'
 import { canShareFiles, renderShareImage, shareImage, rankingCard, SHARE_FORMATS as FORMATS, summarize, type RankingCard, type ShareFormat, type ShareKind } from '../lib/shareCard'
-import { ErrorNote } from '../lib/ui'
-import { BottomSheet, CardPreview, Choices, SheetActions } from './BottomSheet'
+import { BottomSheet, CardPreview, Choices, SheetActions, type CardImage } from './BottomSheet'
 
-type Rendered = { blob: Blob; url: string }
 type Key = `${ShareKind}-${ShareFormat}`
 
 const KINDS: { value: ShareKind; label: string }[] = [
@@ -56,13 +54,12 @@ export default function ShareSheet({
     } satisfies Record<ShareKind, RankingCard | null | undefined>
   }, [summary, frozen.week, frozen.all, week])
   const [format, setFormat] = useState<ShareFormat>('square')
-  const [images, setImages] = useState<Partial<Record<Key, Rendered>>>({})
-  const [failed, setFailed] = useState(false)
+  const [images, setImages] = useState<Partial<Record<Key, CardImage>>>({})
   const [note, setNote] = useState<string | null>(null)
   const [sharable] = useState(canShareFiles)
 
   const started = useRef(new Set<string>())
-  const made = useRef<Rendered[]>([])
+  const made = useRef<string[]>([])
   const alive = useRef(true)
   useEffect(() => {
     for (const { value: k } of kinds) {
@@ -74,11 +71,11 @@ export default function ShareSheet({
         started.current.add(key)
         renderShareImage(summary, f, card ?? undefined)
           .then((blob) => {
-            const rendered = { blob, url: URL.createObjectURL(blob) }
-            made.current.push(rendered)
-            if (alive.current) setImages((current) => ({ ...current, [key]: rendered }))
+            const url = URL.createObjectURL(blob)
+            made.current.push(url)
+            if (alive.current) setImages((current) => ({ ...current, [key]: { status: 'ready', blob, url } }))
           })
-          .catch(() => alive.current && setFailed(true))
+          .catch(() => alive.current && setImages((current) => ({ ...current, [key]: { status: 'failed' } })))
       }
     }
   })
@@ -87,11 +84,12 @@ export default function ShareSheet({
     const urls = made.current
     return () => {
       alive.current = false
-      for (const rendered of urls) URL.revokeObjectURL(rendered.url)
+      for (const url of urls) URL.revokeObjectURL(url)
     }
   }, [])
 
-  const current = images[`${kind}-${format}`]
+  const image = images[`${kind}-${format}`]
+  const current = image?.status === 'ready' ? image : undefined
 
   async function share() {
     if (current === undefined) return
@@ -106,11 +104,9 @@ export default function ShareSheet({
       <Choices label="Formato da imagem" options={FORMATS} value={format} onChange={setFormat} tone="surface" />
       <CardPreview
         format={format}
-        url={current?.url}
-        failed={failed}
+        image={image}
         alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`}
       />
-      {failed && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
       {note !== null && (
         <span role="status" className="text-center text-[13px] font-semibold text-lime">
           {note}
