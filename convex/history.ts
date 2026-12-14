@@ -4,15 +4,11 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { getMembership } from "./lib";
 import { exerciseKey } from "./sets";
-import { cleanVolume } from "./volume";
+import { cleanVolume, heavier } from "./volume";
 
 const SESSIONS = 12;
 
 type Point = { date: string; exerciseId: Id<"exercises">; name: string; kg: number; reps: number };
-
-export function heavier(a: { kg: number; reps: number }, b: { kg: number; reps: number }) {
-  return a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
-}
 
 export async function myDays(ctx: QueryCtx, groupId: Id<"groups">, userId: Id<"users">, before: string, inclusive: boolean) {
   const rows = await ctx.db

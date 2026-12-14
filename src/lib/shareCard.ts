@@ -310,7 +310,7 @@ function drawRankingCard(ctx: CanvasRenderingContext2D, summary: ShareSummary, c
   drawFooter(ctx, card.note, format)
 }
 
-export function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
+function drawRankRow(ctx: CanvasRenderingContext2D, member: RankLine, x: number, y: number, w: number, h: number, big: boolean, leader: number) {
   const trained = member.position !== null
   const fg = member.isMe ? INK : CHALK
   const sub = member.isMe ? INK : MUTED

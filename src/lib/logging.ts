@@ -44,7 +44,7 @@ export function lastSetsText(last: LastLoad): string {
     .join(' · ')
 }
 
-export function kgText(kg: number): string {
+function kgText(kg: number): string {
   return String(kg).replace('.', ',')
 }
 
@@ -57,7 +57,7 @@ export type ReadRows = {
   total: number
 }
 
-export function toNumber(text: string): number | null {
+function toNumber(text: string): number | null {
   const value = Number.parseFloat(text.replace(',', '.'))
   return Number.isFinite(value) && value > 0 ? value : null
 }

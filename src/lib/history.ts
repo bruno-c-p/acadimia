@@ -1,12 +1,9 @@
 import { useSyncExternalStore } from 'react'
+import { heavier } from '../../convex/volume'
 import { listeners } from './storage'
 
 export type Lift = { kg: number; reps: number }
 export type Best = Lift & { date: string }
-
-export function heavier(a: Lift, b: Lift): boolean {
-  return a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps)
-}
 
 export function bestOf(sets: (Lift | null)[]): Lift | null {
   let best: Lift | null = null
