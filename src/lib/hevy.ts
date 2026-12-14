@@ -10,6 +10,7 @@ export type HevyImport = {
 }
 
 const MAX_SETS = 10
+const MAX_EXERCISES = 30
 const LB_TO_KG = 0.45359237
 
 export function parseCsv(text: string): string[][] {
@@ -49,14 +50,20 @@ const MONTHS: Record<string, number> = {
   aug: 8, ago: 8, sep: 9, set: 9, oct: 10, out: 10, nov: 11, dec: 12, dez: 12,
 }
 
+function calendarDay(year: number, month: number, day: number): string | null {
+  const parsed = new Date(Date.UTC(year, month - 1, day))
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return null
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 export function hevyDate(value: string): string | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
+  if (iso) return calendarDay(Number(iso[1]), Number(iso[2]), Number(iso[3]))
   const match = /^(\d{1,2})\s+([A-Za-zçÇ]{3})[a-zç.]*\s+(\d{4})/.exec(value.trim())
   if (!match) return null
   const month = MONTHS[match[2].toLowerCase()]
   if (month === undefined) return null
-  return `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`
+  return calendarDay(Number(match[3]), month, Number(match[1]))
 }
 
 const EXERCISE_NAMES: Record<string, string> = {
@@ -170,7 +177,7 @@ const EXERCISE_NAMES: Record<string, string> = {
 
 export function exerciseName(hevyName: string): string {
   const name = hevyName.trim().replace(/\s+/g, ' ')
-  return (EXERCISE_NAMES[name] ?? name).slice(0, 40).trim()
+  return (Object.hasOwn(EXERCISE_NAMES, name) ? EXERCISE_NAMES[name] : name).slice(0, 40).trim()
 }
 
 export function parseHevy(text: string): HevyImport {
@@ -212,6 +219,10 @@ export function parseHevy(text: string): HevyImport {
     const day = byDate.get(date) ?? new Map<string, ImportSet[]>()
     byDate.set(date, day)
     const sets = day.get(name) ?? []
+    if (!day.has(name) && day.size >= MAX_EXERCISES) {
+      skipped.extra++
+      continue
+    }
     day.set(name, sets)
     if (sets.length >= MAX_SETS) skipped.extra++
     else sets.push({ kg, reps })
