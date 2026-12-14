@@ -9,7 +9,7 @@ import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
 import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
-import { navigate } from '../lib/router'
+import { back } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
@@ -106,7 +106,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       saveSets(exerciseId, sets)
       clearDraft(exerciseId)
       if (stay) setSavedHere(true)
-      else navigate(backHref)
+      else back(backHref)
       return
     }
     setSending(true)
@@ -116,7 +116,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       if (stay) {
         setSavedHere(true)
         setSending(false)
-      } else navigate(backHref)
+      } else back(backHref)
     } catch (caught) {
       setError(messageFor(caught))
       setSending(false)

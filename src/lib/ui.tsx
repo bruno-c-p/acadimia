@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { back } from './router'
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -149,9 +150,17 @@ export function TabScreen({ current, isAdmin, solo = false, children }: { curren
   )
 }
 
-export function BackLink({ href, label }: { href: string; label: string }) {
+export function BackLink({ href, label, anywhere = false }: { href: string; label: string; anywhere?: boolean }) {
   return (
-    <a href={href} aria-label={label} className="press -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
+    <a
+      href={href}
+      aria-label={label}
+      onClick={(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        back(href, anywhere)
+      }}
+      className="press -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">
       <Icon d="M15 5l-7 7 7 7" size={24} />
     </a>
   )
