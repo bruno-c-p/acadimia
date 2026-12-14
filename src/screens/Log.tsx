@@ -139,7 +139,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
           </span>
         )}
         {mine && (
-          <a href={exerciseHref(exercise.name)} className="flex items-center gap-1 text-sm font-semibold text-chalk no-underline">
+          <a href={exerciseHref(exercise.name)} className="-my-3 flex items-center gap-1 py-3 text-sm font-semibold text-chalk no-underline">
             {logging && record !== undefined ? `Recorde: ${formatKg(record.kg)} kg × ${record.reps}` : 'Seu histórico'}
             <span className="text-muted">· ver evolução ›</span>
           </a>

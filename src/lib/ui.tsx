@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import { Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
 import { back } from './router'
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -33,15 +33,30 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   return <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">{children}</span>
 }
 
-export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="m-0 font-display text-[44px] leading-none font-bold uppercase">{children}</h1>
+export function Title({ className = 'text-[44px]', children }: { className?: string; children: ReactNode }) {
+  return <h1 className={`m-0 font-display leading-none font-bold uppercase ${className}`}>{children}</h1>
 }
 
-export function Heading({ eyebrow, title, children }: { eyebrow: ReactNode; title: ReactNode; children?: ReactNode }) {
+// Trechos separados por " · " que só quebram linha entre um trecho e outro, nunca no meio ("2.328 kg" não vira "2.328 / kg").
+export function Parts({ items }: { items: ReactNode[] }) {
+  return (
+    <>
+      {items.map((item, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' · '}
+          <span className="whitespace-nowrap">{item}</span>
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+// fit: o título encolhe até caber numa linha ao lado dos botões em celulares estreitos (360px ou menos).
+export function Heading({ eyebrow, title, fit = false, children }: { eyebrow: ReactNode; title: ReactNode; fit?: boolean; children?: ReactNode }) {
   const heading = (
     <div className="flex min-w-0 flex-col gap-0.5">
       <Eyebrow>{eyebrow}</Eyebrow>
-      <Title>{title}</Title>
+      <Title className={fit ? 'text-[min(44px,calc((100vw-150px)*0.194))]' : undefined}>{title}</Title>
     </div>
   )
   if (children === undefined) return heading

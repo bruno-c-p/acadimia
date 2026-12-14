@@ -65,7 +65,7 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        className="mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        className="sheet-body mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
         <h2 id="share-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
           {title}
@@ -98,7 +98,7 @@ export function CardPreview({ format, image, alt, empty }: { format: ShareFormat
   const { width, height } = SHARE_SIZES[format]
   return (
     <>
-      <div className="relative min-h-0 shrink grow-0 basis-[46dvh]">
+      <div className="sheet-preview relative min-h-0 shrink grow-0 basis-[46dvh]">
         <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
           <div
             className="relative overflow-hidden rounded-2xl border border-line bg-ink"
