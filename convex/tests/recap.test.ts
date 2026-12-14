@@ -111,3 +111,18 @@ test("someone who left counts neither in the group's total nor in its ranking", 
   expect(recap?.members.map((member) => member.nickname)).toEqual(["Nina"]);
   expect(recap).toMatchObject({ groupVolume: 400, groupDays: 1 });
 });
+
+test("rows saved before the per-person summary existed give the same recap", async () => {
+  const { t, admin, friend, groupId, day } = await group();
+  await day("2026-03-02", { Supino: { nina: [{ kg: 40, reps: 8 }], dani: [{ kg: 30, reps: 10 }] } });
+  await day("2026-11-30", { Supino: { nina: [{ kg: 50, reps: 5 }], dani: [{ kg: 34, reps: 10 }] }, Agachamento: { nina: [{ kg: 70, reps: 5 }] } });
+  const before = [await admin.query(api.recap.get, { groupId, ...YEAR }), await friend.query(api.recap.get, { groupId, ...YEAR })];
+
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("workoutTotals").collect()) {
+      expect(row.people?.length).toBeGreaterThan(0);
+      await ctx.db.replace("workoutTotals", row._id, { groupId: row.groupId, date: row.date, workoutId: row.workoutId, volumes: row.volumes });
+    }
+  });
+  expect([await admin.query(api.recap.get, { groupId, ...YEAR }), await friend.query(api.recap.get, { groupId, ...YEAR })]).toEqual(before);
+});

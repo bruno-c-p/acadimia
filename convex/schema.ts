@@ -71,6 +71,9 @@ export default defineSchema({
     date: v.string(),
     workoutId: v.id("workouts"),
     volumes: v.array(v.number()),
+    // Quanto cada pessoa do grupo levantou nesse treino. Opcional só até o
+    // totals:backfill preencher as linhas antigas.
+    people: v.optional(v.array(v.object({ userId: v.id("users"), volume: v.number() }))),
   })
     .index("by_group_date", ["groupId", "date"])
     .index("by_workout", ["workoutId"]),

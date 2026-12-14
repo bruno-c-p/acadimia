@@ -22,15 +22,33 @@ export const get = query({
       .query("workouts")
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).gte("date", args.from).lte("date", args.to))
       .collect();
-    const published = new Set(workouts.filter((workout) => workout.status === "published").map((workout) => workout._id as string));
+    const published = workouts.filter((workout) => workout.status === "published");
     const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
-    const inGroup = new Set(members.map((member) => member.userId as string));
-    const rows = (
-      await ctx.db
+    // Um resumo por treino (quem treinou e quanto) em vez de uma linha por
+    // pessoa e dia: o ano inteiro do grupo cabe em poucas centenas de leituras.
+    const summaries = new Map(
+      (
+        await ctx.db
+          .query("workoutTotals")
+          .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).gte("date", args.from).lte("date", args.to))
+          .collect()
+      ).map((row) => [row.workoutId as string, row]),
+    );
+    const rows: { userId: string; date: string; volume: number }[] = [];
+    if ([...summaries.values()].every((row) => row.people !== undefined)) {
+      for (const workout of published) {
+        for (const person of summaries.get(workout._id)?.people ?? []) if (person.volume > 0) rows.push({ ...person, date: workout.date });
+      }
+    } else {
+      // Resumos de antes do totals:backfill não têm as pessoas: lê o dia de cada uma.
+      const ids = new Set(published.map((workout) => workout._id as string));
+      const inGroup = new Set(members.map((member) => member.userId as string));
+      const dayRows = await ctx.db
         .query("dayTotals")
         .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).gte("date", args.from).lte("date", args.to))
-        .collect()
-    ).filter((row) => published.has(row.workoutId) && inGroup.has(row.userId) && row.volume > 0);
+        .collect();
+      for (const row of dayRows) if (ids.has(row.workoutId) && inGroup.has(row.userId) && row.volume > 0) rows.push(row);
+    }
 
     const people = new Map<string, { days: Set<string>; volume: number }>();
     const myDates = new Map<string, number>();

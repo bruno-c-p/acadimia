@@ -138,12 +138,14 @@ export function findViolations(t: Tables): string[] {
   for (const k of duplicates(t.workoutTotals, (row) => row.workoutId)) out.push(`DUPLICATE_WORKOUT_TOTAL ${k}`);
   const summaries = new Map(t.workoutTotals.map((row) => [row.workoutId as string, row]));
   for (const workout of t.workouts) {
-    const volumes = t.dayTotals
+    const people = t.dayTotals
       .filter((row) => row.workoutId === workout._id && memberships.has(memberKey(workout.groupId, row.userId)))
-      .map((row) => row.volume)
-      .sort((a, b) => b - a);
+      .map((row) => ({ userId: row.userId, volume: row.volume }))
+      .sort((a, b) => b.volume - a.volume || a.userId.localeCompare(b.userId));
+    const volumes = people.map((person) => person.volume);
     const summary = summaries.get(workout._id);
     if (JSON.stringify(summary?.volumes ?? []) !== JSON.stringify(volumes)) out.push(`WRONG_WORKOUT_TOTAL ${workout._id}`);
+    if (summary?.people !== undefined && JSON.stringify(summary.people) !== JSON.stringify(people)) out.push(`WRONG_WORKOUT_PEOPLE ${workout._id}`);
     if (summary !== undefined && (summary.groupId !== workout.groupId || summary.date !== workout.date)) out.push(`WORKOUT_TOTAL_WRONG_DAY ${summary._id}`);
   }
   for (const row of t.workoutTotals) if (!workouts.has(row.workoutId)) out.push(`STALE_WORKOUT_TOTAL ${row._id}`);
