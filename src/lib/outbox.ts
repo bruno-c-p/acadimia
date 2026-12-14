@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { convex } from './convex'
+import { hasDraft, saveDraft } from './drafts'
 import { getItem, listeners, readJSON, removeItem, setItem, writeJSON } from './storage'
 
 export type PendingSets = Record<string, ({ kg: number; reps: number } | null)[]>
@@ -15,6 +16,7 @@ const sending = new Set<string>()
 let pending = readJSON<PendingSets>(KEY, {})
 let rejected: string | null = null
 let confirmed: string | null = null
+let stalls = 0
 
 const RETRY_LATER = new Set(['NOT_SIGNED_IN'])
 
@@ -24,13 +26,29 @@ function write(next: PendingSets) {
   notify()
 }
 
+function forgetParked(owner: string, exerciseId: string, sets: PendingSets[string]) {
+  const parked = readJSON<PendingSets>(PARKED_KEY(owner), {})
+  if (parked[exerciseId] === undefined || JSON.stringify(parked[exerciseId]) !== JSON.stringify(sets)) return
+  const { [exerciseId]: _done, ...rest } = parked
+  if (Object.keys(rest).length === 0) removeItem(PARKED_KEY(owner))
+  else writeJSON(PARKED_KEY(owner), rest)
+}
+
+function keepAsDraft(owner: string, exerciseId: string, sets: PendingSets[string]) {
+  if (hasDraft(owner, exerciseId)) return
+  const rows = sets.map((set) => (set === null ? { kg: '', reps: '' } : { kg: String(set.kg).replace('.', ','), reps: String(set.reps) }))
+  if (rows.some((row) => row.kg !== '')) saveDraft(owner, exerciseId, rows)
+}
+
 async function send(exerciseId: string) {
-  if (confirmed === null || sending.has(exerciseId)) return
+  const owner = confirmed
+  if (owner === null || sending.has(exerciseId)) return
   const sets = pending[exerciseId]
   if (sets === undefined) return
   sending.add(exerciseId)
   try {
     await convex.mutation(api.sets.save, { exerciseId: exerciseId as Id<'exercises'>, sets })
+    forgetParked(owner, exerciseId, sets)
     if (pending[exerciseId] === sets) {
       const { [exerciseId]: _sent, ...rest } = pending
       write(rest)
@@ -39,13 +57,19 @@ async function send(exerciseId: string) {
     if (error instanceof ConvexError) {
       const code = typeof error.data === 'string' ? error.data : 'UNKNOWN'
       if (RETRY_LATER.has(code)) {
-        confirmed = null
+        if (confirmed === owner) {
+          confirmed = null
+          stalls++
+          notify()
+        }
         return
       }
       rejected = code
+      forgetParked(owner, exerciseId, sets)
       if (pending[exerciseId] === sets) {
         const { [exerciseId]: _dropped, ...rest } = pending
         write(rest)
+        if (confirmed === owner) keepAsDraft(owner, exerciseId, sets)
       }
     }
   } finally {
@@ -99,6 +123,12 @@ export function pendingSnapshot(): PendingSets {
 
 export function usePendingSets(): PendingSets {
   return useSyncExternalStore(subscribe, pendingSnapshot)
+}
+
+// Goes up each time the server says the session is gone while sets are waiting, so the
+// app can confirm who is signed in again instead of leaving the queue paused.
+export function useOutboxStalls(): number {
+  return useSyncExternalStore(subscribe, () => stalls)
 }
 
 export function useRejectedSave(): string | null {
