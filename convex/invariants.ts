@@ -182,12 +182,23 @@ async function groupTables(ctx: Pick<QueryCtx, "db">, group: Doc<"groups">): Pro
   return tables;
 }
 
+async function soloGroupsOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">) {
+  let count = 0;
+  for (const membership of await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", userId)).collect()) {
+    if ((await ctx.db.get("groups", membership.groupId))?.solo === true) count++;
+  }
+  return count;
+}
+
 export const check = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, args) => {
     const page = await ctx.db.query("groups").paginate({ cursor: args.cursor ?? null, numItems: 5 });
     const violations: string[] = [];
-    for (const group of page.page) violations.push(...findViolations(await groupTables(ctx, group)));
+    for (const group of page.page) {
+      violations.push(...findViolations(await groupTables(ctx, group)));
+      if (group.solo === true && (await soloGroupsOf(ctx, group.adminId)) > 1) violations.push(`TWO_SOLO ${group.adminId}`);
+    }
     return { groups: page.page.length, violations, cursor: page.continueCursor, done: page.isDone };
   },
 });

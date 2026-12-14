@@ -232,6 +232,8 @@ test("the checker catches a solo group that stopped being solo", async () => {
   });
   const found = findViolations(await snapshot(t)).map((line) => line.split(" ")[0]);
   expect(found).toEqual(expect.arrayContaining(["SOLO_NOT_ALONE", "SOLO_REQUEST", "SOLO_DRAFT", "TWO_SOLO"]));
+  const report = await t.query(internal.invariants.check, {});
+  expect(report.violations.map((line) => line.split(" ")[0])).toContain("TWO_SOLO");
 });
 
 test("calendar day keys", () => {
