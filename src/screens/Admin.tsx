@@ -249,7 +249,7 @@ export default function Admin({ groupId, initialDate, todayCount }: { groupId: I
 
       {removing !== null && (
         <div className="pointer-events-none fixed inset-x-0 bottom-above-nav z-40 flex justify-center px-4 lg:bottom-6">
-          <div role="status" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md bg-chalk p-1 pl-4 text-ink">
+          <div role="status" className="pointer-events-auto flex w-full max-w-column items-center gap-3 rounded-md bg-chalk p-1 pl-4 text-ink">
             <span className="min-w-0 flex-1 truncate text-base font-semibold">{removing.name} removido</span>
             <button type="button" onClick={undoRemoval} className="press h-11 shrink-0 rounded-sm bg-ink px-4 text-base font-semibold text-chalk">
               Desfazer

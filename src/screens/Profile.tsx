@@ -13,7 +13,7 @@ import { recapPeriods } from '../lib/recap'
 import { shareOfLeader, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
 import { intentHandlers, loadRecapSheet } from './loaders'
-import { CHEVRON, Empty, ErrorNote, Field, Header, Hero, Icon, IconButton, ROW, ROW_NAME, ROW_RANK, ROW_VALUE, SECONDARY, STRONG, SecondaryButton, SectionTitle, Stats, TabScreen, TextButton } from '../lib/ui'
+import { CHEVRON, Empty, ErrorNote, Field, Header, Hero, Icon, IconButton, ROW, ROW_NAME, ROW_RANK, ROW_VALUE, STRONG, SecondaryButton, SectionTitle, Stats, TabScreen, TextButton } from '../lib/ui'
 
 const RecapSheet = lazyScreen(loadRecapSheet)
 
@@ -143,19 +143,7 @@ function Numbers({ days, records, today, solo, recap }: { days: Data['days']; re
   const tallest = Math.max(0, ...history.map((item) => item.volume))
 
   if (days.length === 0) {
-    return (
-      <Empty
-        action={
-          solo && (
-            <a href="#/importar" className={SECONDARY}>
-              Importar do Hevy
-            </a>
-          )
-        }
-      >
-        Nenhum treino ainda.
-      </Empty>
-    )
+    return <Empty>Nenhum treino ainda.</Empty>
   }
 
   return (
@@ -180,10 +168,19 @@ function Numbers({ days, records, today, solo, recap }: { days: Data['days']; re
 
       {recap}
 
-      {records.length > 0 && (
+      {(stats.best !== null || records.length > 0) && (
         <>
           <SectionTitle>Recordes</SectionTitle>
           <ul>
+            {stats.best !== null && (
+              <li>
+                <a href={`#/dia/${stats.best.date}`} className={`press ${ROW}`}>
+                  <span className={`truncate ${ROW_NAME}`}>Melhor dia</span>
+                  <span className={ROW_VALUE}>{formatKg(stats.best.volume)} kg</span>
+                  <Icon d={CHEVRON} className="shrink-0 text-muted" />
+                </a>
+              </li>
+            )}
             {records.map((record) => (
               <li key={record.name}>
                 <a href={exerciseHref(record.name)} className={`press ${ROW}`}>

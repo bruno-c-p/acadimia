@@ -93,13 +93,3 @@ export function sameSet<T extends { kg: number; reps: number }>(sets: T[]): T | 
   const [first] = sets
   return first !== undefined && sets.every((set) => set.kg === first.kg && set.reps === first.reps) ? first : undefined
 }
-
-export function initials(name: string): string {
-  return name.slice(0, 2).toUpperCase()
-}
-
-export function nameList(names: string[]): string {
-  if (names.length <= 1) return names.join('')
-  if (names.length <= 3) return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
-  return `${names.slice(0, 2).join(', ')} e mais ${names.length - 2}`
-}

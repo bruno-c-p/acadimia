@@ -23,8 +23,8 @@ const Invite = lazyScreen(loadInvite)
 const Import = lazyScreen(loadImport)
 const Exercise = lazyScreen(loadExercise)
 
-// Aviso curto por cima do treino: sem sinal, série esperando pra subir.
-const NOTICE = 'max-w-full self-center rounded-md bg-surface px-3 py-2 text-center text-sm font-semibold text-chalk'
+// Aviso curto por cima do treino, logo acima da barra de abas: sem sinal, série esperando pra subir.
+const NOTICE = 'max-w-full rounded-md bg-surface px-3 py-2 text-center text-sm font-semibold text-chalk'
 
 type Props = {
   groupId: Id<'groups'>
@@ -146,9 +146,9 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   return (
     <>
       {/* Avisos por cima da tela, não no fluxo: entrando e saindo (conectou, subiu a série) eles
-          empurravam o treino do dia inteiro pra baixo e pra cima. */}
+          empurravam o treino do dia inteiro pra baixo e pra cima. Ficam embaixo pra não cobrir o título. */}
       {notices && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex w-full max-w-md flex-col gap-1 px-3 pt-safe-toast">
+        <div className="pointer-events-none fixed inset-x-0 bottom-above-nav z-20 mx-auto flex w-full max-w-column flex-col items-center gap-1 px-4 lg:bottom-6">
           {fresh === undefined && <p role="status" className={NOTICE}>{online ? 'Conectando…' : 'Sem sinal. Este é o último placar que chegou.'}</p>}
           {waitingCount > 0 && (
             <p role="status" className={NOTICE}>

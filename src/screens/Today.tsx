@@ -29,6 +29,8 @@ export default function Today({
   const [sharing, setSharing] = useState<Day | null>(null)
   const solo = day.group.solo === true
   const volume = `${formatKg(me?.volume ?? 0)} kg`
+  // Sempre tem uma linha embaixo do volume, pra o bloco não mudar de altura quando alguém passa a liderar.
+  const progress = `${done} de ${count(day.exercises.length, 'exercício', 'exercícios')}`
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin} solo={solo}>
@@ -93,7 +95,7 @@ export default function Today({
           )}
 
           {solo ? (
-            <Hero className="mt-4" title={volume} caption={`${done} de ${day.exercises.length} exercícios`} />
+            <Hero className="mt-4" title={volume} caption={progress} />
           ) : (
             <Hero
               className="mt-4"
@@ -101,12 +103,12 @@ export default function Today({
               title={volume}
               caption={
                 leader.volume <= 0
-                  ? undefined
+                  ? progress
                   : !leader.isMe
                     ? `${leader.nickname} lidera com ${formatKg(leader.volume)} kg`
                     : second !== undefined && second.volume > 0
                       ? `${formatKg(leader.volume - second.volume)} kg à frente de ${second.nickname}`
-                      : undefined
+                      : progress
               }
             />
           )}

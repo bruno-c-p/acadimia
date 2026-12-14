@@ -39,6 +39,16 @@ sobre/         landing page pra quem ainda não entrou
 convex/        backend: schema, consultas, mutações e testes
 ```
 
+## Visual
+
+Tudo que aparece na tela sai de poucos valores, declarados no `@theme` de `src/index.css`:
+
+- **5 cores:** fundo, superfície, giz (texto), apoio e lima. Lima preenchida é o ponto focal da tela, um por tela; texto em lima é "você".
+- **Espaço:** 4, 8, 12, 16, 24, 32 e 48 px. Controles têm 44 ou 56 px de altura.
+- **Texto:** Inter em 13 e 16 px; Barlow Condensed em 20, 28, 40 e 64 px pra número e título.
+
+O Tailwind fica restrito a essas escalas: uma classe fora delas não gera CSS, e `src/lib/tokens.test.ts` falha se alguma aparecer no código. As peças que as telas dividem (linha de lista, bloco de destaque, botões, campo, abas) estão em `src/lib/ui.tsx`.
+
 ## Internet fraca
 
 - O `index.html` já traz o CSS e o esqueleto da tela Hoje: aparece antes de

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dayStandings, exerciseStandings, exercisesDone, mySets, nameList, podiumHeight, rank, shareOfLeader, withPending, type Day } from './score'
+import { dayStandings, exerciseStandings, exercisesDone, mySets, podiumHeight, rank, shareOfLeader, withPending, type Day } from './score'
 
 const id = <T>(value: string) => value as unknown as T
 
@@ -66,13 +66,6 @@ test('exercises done counts each exercise once per member', () => {
   expect(done.get('eu')).toBe(2)
   expect(done.get('rafa')).toBe(1)
   expect(done.get('duda')).toBeUndefined()
-})
-
-test('name lists read naturally', () => {
-  expect(nameList(['Beto'])).toBe('Beto')
-  expect(nameList(['Beto', 'Zeca'])).toBe('Beto e Zeca')
-  expect(nameList(['Beto', 'Zeca', 'Lia'])).toBe('Beto, Zeca e Lia')
-  expect(nameList(['Beto', 'Zeca', 'Lia', 'Bia'])).toBe('Beto, Zeca e mais 2')
 })
 
 test('a set left undone on the phone is not counted and keeps the others in place', () => {

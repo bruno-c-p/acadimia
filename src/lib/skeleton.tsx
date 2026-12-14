@@ -4,7 +4,7 @@ export const PULSE = 'animate-pulse motion-reduce:animate-none'
 
 export function TextBone({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <span aria-hidden="true" className={`inline-block max-w-full self-start truncate rounded-sm bg-surface align-top text-transparent select-none ${PULSE} ${className}`}>
+    <span aria-hidden="true" className={`inline-block w-fit max-w-full truncate rounded-sm bg-surface align-top text-transparent select-none ${PULSE} ${className}`}>
       {children}
     </span>
   )

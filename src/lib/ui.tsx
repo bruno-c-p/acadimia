@@ -6,7 +6,7 @@ type Tab = 'today' | 'ranking' | 'admin' | 'profile'
 // Tela empilhada (tem voltar no topo). Com `current`, no notebook a coluna de abas continua à esquerda, com essa aba marcada.
 export function Screen({ current, isAdmin = false, solo = false, children }: { current?: Tab; isAdmin?: boolean; solo?: boolean; children: ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-safe pb-safe">
+    <div className="mx-auto flex min-h-full w-full max-w-column flex-col px-4 pt-safe pb-safe">
       {children}
       {current !== undefined && <TabBar current={current} isAdmin={isAdmin} solo={solo} railOnly />}
     </div>
@@ -146,7 +146,7 @@ export function PrimaryButton({ grow = false, ...props }: ButtonHTMLAttributes<H
 }
 
 const SECONDARY_BASE = `press flex items-center justify-center gap-2 rounded-md border-2 border-surface bg-surface px-4 text-base font-semibold text-chalk ${DISABLED}`
-export const SECONDARY = `${SECONDARY_BASE} h-11`
+const SECONDARY = `${SECONDARY_BASE} h-11`
 export const SECONDARY_TALL = `${SECONDARY_BASE} h-14`
 
 export function SecondaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -254,7 +254,7 @@ const TAB_ICONS = {
 
 // No celular é a barra de baixo. Do notebook pra cima vira a coluna da esquerda.
 const BAR = 'sticky bottom-0 -mx-4 mt-auto grid auto-cols-fr grid-flow-col border-t border-surface bg-ink px-2 pt-1 pb-safe-nav lg:mx-0 lg:border-t-0'
-const RAIL = 'tab-rail lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-3xs lg:flex-col lg:gap-1 lg:border-r lg:border-surface lg:bg-ink lg:px-4 lg:pt-6'
+const RAIL = 'tab-rail lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-rail lg:flex-col lg:gap-1 lg:border-r lg:border-surface lg:bg-ink lg:px-4 lg:pt-6'
 
 // railOnly: tela empilhada, que no celular não tem barra de abas e no notebook mantém a coluna.
 function TabBar({ current, isAdmin, solo, railOnly = false }: { current: Tab; isAdmin: boolean; solo: boolean; railOnly?: boolean }) {
@@ -286,7 +286,7 @@ function TabBar({ current, isAdmin, solo, railOnly = false }: { current: Tab; is
 
 export function TabScreen({ current, isAdmin, solo = false, children }: { current: Tab; isAdmin: boolean; solo?: boolean; children: ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-safe">
+    <div className="mx-auto flex min-h-full w-full max-w-column flex-col px-4 pt-safe">
       <div className="pb-8">{children}</div>
       <TabBar current={current} isAdmin={isAdmin} solo={solo} />
     </div>

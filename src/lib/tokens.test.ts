@@ -30,11 +30,13 @@ function offenders(pattern: RegExp, allowed: (match: RegExpExecArray) => boolean
   return screens.flatMap(({ path, text }) => [...text.matchAll(pattern)].filter((match) => !allowed(match)).map((match) => `${path}: ${match[0].trim()}`))
 }
 
-test('the theme has 5 colors, 7 spacing steps plus 2 control heights, 2 text sizes and 3 radii', () => {
+test('the theme has 5 colors, 7 spacing steps plus 2 control heights, 2 text sizes, 3 radii, 3 layout widths and 1 breakpoint', () => {
   expect(keys('color')).toEqual(COLORS)
   expect(keys('spacing').sort((a, b) => Number(a) - Number(b))).toEqual(SPACING)
   expect(keys('text')).toEqual(['sm', 'base'])
   expect(keys('radius')).toEqual(['sm', 'md', 'lg'])
+  expect(keys('container')).toEqual(['column', 'rail', 'sheet'])
+  expect(keys('breakpoint')).toEqual(['lg'])
   expect([...css.matchAll(/@utility (display-[a-z]+)/g)].map((match) => match[1])).toEqual(['display-sm', 'display-md', 'display-lg', 'display-xl'])
 })
 
@@ -55,6 +57,9 @@ test('no arbitrary values, alpha tints, shadows, gradients or blurs', () => {
 test('spacing and size classes use the scale', () => {
   const sized = /(?<![\w-])-?(?:m[trblxy]?|p[trblxy]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|w|h|size|min-w|min-h|max-w|max-h|basis|translate-[xy])-(\d+(?:\.\d+)?)(?![\w/.-])/g
   expect(offenders(sized, (match) => SPACING.includes(match[1]))).toEqual([])
+  expect(offenders(/(?<![\w-])(?:sm|md|xl|2xl):[a-z-]/g)).toEqual([])
+  // Named widths: only the ones the theme declares (max-w-column, w-rail), not Tailwind's own xs to 7xl.
+  expect(offenders(/(?<![\w-])(?:w|min-w|max-w|basis)-(?:\d?xs|sm|md|lg|\d?xl|prose|screen-[a-z0-9]+)(?![\w-])/g)).toEqual([])
 })
 
 test('type, radius and color classes use the scale', () => {

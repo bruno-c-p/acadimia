@@ -16,8 +16,8 @@ export default function RecordToast() {
   if (celebration === null) return null
 
   return (
-    <div id="record-toast" data-leaving={leaving ? '' : undefined} className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-safe-toast">
-      <button type="button" role="status" onClick={dismissCelebration} className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md bg-lime px-4 py-2 text-left text-ink">
+    <div id="record-toast" data-leaving={leaving ? '' : undefined} className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-2 pt-safe-toast">
+      <button type="button" role="status" onClick={dismissCelebration} className="pointer-events-auto flex w-full max-w-column items-center gap-3 rounded-md bg-chalk px-4 py-2 text-left text-ink">
         <span aria-hidden="true" className="display-lg">
           PR
         </span>

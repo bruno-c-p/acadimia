@@ -66,7 +66,7 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        className="sheet-body mx-auto flex max-h-dvh w-full max-w-md touch-none flex-col gap-3 rounded-t-lg bg-surface px-4 pt-3 pb-safe lg:rounded-lg"
+        className="sheet-body mx-auto flex max-h-dvh w-full max-w-column touch-none flex-col gap-3 rounded-t-lg bg-surface px-4 pt-3 pb-safe lg:rounded-lg"
       >
         <span aria-hidden="true" className="mx-auto h-1 w-8 rounded-full bg-muted lg:hidden" />
         <h2 id="share-title" className="display-md uppercase">

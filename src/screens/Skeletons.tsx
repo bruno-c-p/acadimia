@@ -109,7 +109,7 @@ function ImportSkeleton({ shape }: { shape: Shape }) {
     <Screen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
       <Loading className="flex flex-1 flex-col">
         <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Importar do Hevy" />
-        <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts</p>
+        <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts. O arquivo é o workout_data.csv.</p>
         <div className="mt-auto pt-8">
           <Bone className="h-14 rounded-md" />
         </div>

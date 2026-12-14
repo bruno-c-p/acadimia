@@ -81,7 +81,7 @@ export default function PastDay({ day, date, today, userId, groupId }: { day: Da
           <li className={`${ROW} border-b-0`}>
             <span className={`text-muted ${ROW_NAME}`}>Total</span>
             <span className={ROW_VALUE}>{formatKg(total)} kg</span>
-            {editable && <span className="w-6 shrink-0" />}
+            {editable && <Icon d={CHEVRON} className="invisible shrink-0" />}
           </li>
         </ul>
       )}

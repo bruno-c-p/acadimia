@@ -55,7 +55,7 @@ export default function Import({ groupId, isAdmin }: { groupId: Id<'groups'>; is
   return (
     <Screen current="profile" isAdmin={isAdmin} solo>
       <Header back={<BackLink href="#/perfil" label="Voltar para o perfil" />} title="Importar do Hevy" />
-      {step.name === 'pick' && <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts</p>}
+      {step.name === 'pick' && <p className="text-sm text-muted">No Hevy: Perfil › Configurações › Export &amp; Import Data › Export Workouts. O arquivo é o workout_data.csv.</p>}
 
       {(step.name === 'preview' || step.name === 'importing') && <Preview data={step.data} />}
 
@@ -72,7 +72,7 @@ export default function Import({ groupId, isAdmin }: { groupId: Id<'groups'>; is
         {step.name === 'pick' && (
           <label className={`cursor-pointer ${PRIMARY}`}>
             <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" />
-            Escolher workout_data.csv
+            Escolher arquivo
             <input type="file" accept=".csv,text/csv" onChange={(event) => void pick(event)} className="sr-only" />
           </label>
         )}

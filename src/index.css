@@ -46,6 +46,16 @@
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
 
+  /* Tela: uma quebra só. De 1024 pra cima (lg) é notebook: abas à esquerda, folhas no meio. */
+  --breakpoint-*: initial;
+  --breakpoint-lg: 64rem;
+
+  /* Largura: a coluna de conteúdo, a coluna de abas do notebook e a folha com o celular deitado. */
+  --container-*: initial;
+  --container-column: 28rem;
+  --container-rail: 16rem;
+  --container-sheet: 46rem;
+
   --shadow-*: initial;
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
@@ -158,8 +168,8 @@ input::placeholder {
   container-type: size;
 }
 /* Do notebook pra cima a folha vira uma janela no meio da tela. */
-@media (min-width: 64rem) {
-  .share-sheet {
+.share-sheet {
+  @variant lg {
     inset: 0;
     margin: auto;
     height: fit-content;
@@ -169,10 +179,10 @@ input::placeholder {
 @media (orientation: landscape) and (max-height: 540px) {
   .sheet-body {
     position: relative;
-    max-width: 46rem;
+    max-width: var(--container-sheet);
     gap: var(--spacing-2);
-    /* % no padding mede o dialog, não a folha limitada a 46rem: calcula a metade da largura real. */
-    padding-left: calc(min(100vw, 46rem) / 2 + var(--spacing-3));
+    /* % no padding mede o dialog, não a folha de largura limitada: calcula a metade da largura real. */
+    padding-left: calc(min(100vw, var(--container-sheet)) / 2 + var(--spacing-3));
     overflow-y: auto;
     touch-action: pan-y;
   }
@@ -271,8 +281,8 @@ input::placeholder {
   pointer-events: none;
 }
 /* No notebook a coluna de abas fica parada enquanto a tela desliza por baixo. */
-@media (min-width: 64rem) {
-  .tab-rail {
+.tab-rail {
+  @variant lg {
     view-transition-name: tab-rail;
   }
 }

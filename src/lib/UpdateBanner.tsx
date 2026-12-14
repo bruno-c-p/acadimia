@@ -7,8 +7,8 @@ export default function UpdateBanner() {
   if (!available) return null
 
   return (
-    <div id="update-banner" className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-safe-toast">
-      <div role="status" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md bg-chalk p-1 pl-4 text-ink">
+    <div id="update-banner" className="toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-2 pt-safe-toast">
+      <div role="status" className="pointer-events-auto flex w-full max-w-column items-center gap-3 rounded-md bg-chalk p-1 pl-4 text-ink">
         <p className="flex-1 text-base font-semibold">Nova versão</p>
         <button
           type="button"

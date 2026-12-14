@@ -8,7 +8,7 @@ import { forgetGroup, selectGroup } from '../lib/group'
 import { navigate } from '../lib/router'
 import { clearSnapshot } from '../lib/snapshot'
 import type { Day } from '../lib/score'
-import { BackLink, CHECK, CHEVRON, ErrorNote, Header, Icon, PRIMARY, ROW, ROW_ACTION, ROW_LINE, ROW_NAME, STRONG, Screen, SecondaryButton, SectionTitle, TEXT_ACTION, TextButton } from '../lib/ui'
+import { BackLink, CHECK, CHEVRON, ErrorNote, Header, Icon, ROW, ROW_ACTION, ROW_LINE, ROW_NAME, STRONG, Screen, SecondaryButton, SectionTitle, TEXT_ACTION, TextButton } from '../lib/ui'
 
 type Props = {
   day: Day
@@ -196,7 +196,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
       <div className="mt-auto flex flex-col gap-2 pt-8">
         {justCreated ? (
           <>
-            <a href="#/montar" className={PRIMARY}>
+            <a href="#/montar" className={STRONG}>
               Montar o primeiro treino
             </a>
             <a href="#/" className={TEXT_ACTION}>
