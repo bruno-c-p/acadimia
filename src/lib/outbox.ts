@@ -64,12 +64,13 @@ async function send(exerciseId: string) {
         }
         return
       }
+      if (confirmed !== owner) return
       rejected = code
       forgetParked(owner, exerciseId, sets)
       if (pending[exerciseId] === sets) {
         const { [exerciseId]: _dropped, ...rest } = pending
         write(rest)
-        if (confirmed === owner) keepAsDraft(owner, exerciseId, sets)
+        keepAsDraft(owner, exerciseId, sets)
       }
     }
   } finally {

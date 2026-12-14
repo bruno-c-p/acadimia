@@ -93,3 +93,19 @@ test('a lost session pauses the queue and tells the app, which can resume it', a
   await settle()
   expect(calls.map((call) => call.sets)).toEqual([[{ kg: 55, reps: 5 }]])
 })
+
+test('sets refused after their owner signed out stay parked and come back as a draft when they return', async () => {
+  const outbox = await import('./outbox')
+  const drafts = await import('./drafts')
+  outbox.setOutboxOwner('ana')
+  outbox.saveSets('e1', [{ kg: 50, reps: 5 }])
+  outbox.parkOutbox()
+  calls.shift()!.reject(new ConvexError('TOO_MANY_SETS'))
+  await settle()
+
+  outbox.setOutboxOwner('ana')
+  await settle()
+  calls.shift()!.reject(new ConvexError('TOO_MANY_SETS'))
+  await settle()
+  expect(drafts.loadDraft('ana', 'e1')).toEqual([{ kg: '50', reps: '5' }])
+})
