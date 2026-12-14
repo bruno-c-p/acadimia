@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from 'react'
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -33,7 +33,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 export function Title({ children }: { children: ReactNode }) {
-  return <h1 className="m-0 font-display text-[44px] leading-none font-bold uppercase">{children}</h1>
+  return <h1 tabIndex={-1} className="m-0 font-display text-[44px] leading-none font-bold uppercase">{children}</h1>
 }
 
 export function Heading({ eyebrow, title, children }: { eyebrow: ReactNode; title: ReactNode; children?: ReactNode }) {
@@ -56,18 +56,20 @@ export function Notice({ className = 'mt-5', children }: { className?: string; c
   return <p className={`rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted ${className}`}>{children}</p>
 }
 
-export function PrimaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function PrimaryButton({ className = '', buttonRef, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { buttonRef?: Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={buttonRef}
       {...props}
       className={`press flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted ${className}`}
     />
   )
 }
 
-export function TextButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function TextButton({ className = '', buttonRef, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { buttonRef?: Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={buttonRef}
       {...props}
       className={`press flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime disabled:text-muted ${className}`}
     />
@@ -79,14 +81,16 @@ export function Field({
   hint,
   id,
   className = '',
+  inputRef,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; id: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; id: string; inputRef?: Ref<HTMLInputElement> }) {
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
         {label}
       </label>
       <input
+        ref={inputRef}
         id={id}
         {...props}
         className={`h-14 rounded-2xl border border-line-strong bg-surface px-[18px] text-base text-chalk outline-none focus:border-2 focus:border-lime ${className}`}
@@ -130,7 +134,7 @@ function TabBar({ current, isAdmin, solo }: { current: Tab; isAdmin: boolean; so
           key={tab.id}
           href={tab.href}
           aria-current={tab.id === current ? 'page' : undefined}
-          className={`press flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
+          className={`press flex h-12 flex-col items-center justify-center gap-[3px] rounded-xl text-xs font-semibold no-underline ${tab.id === current ? 'text-lime' : 'text-muted'}`}
         >
           <Icon d={TAB_ICONS[tab.id]} size={22} />
           {tab.label}

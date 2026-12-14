@@ -28,7 +28,7 @@ export default function SignIn() {
         <div className="flex h-16 w-16 items-center justify-center rounded-[18px] bg-lime text-ink">
           <Icon d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" size={36} strokeWidth={2.2} />
         </div>
-        <h1 className="m-0 font-display text-7xl leading-[0.9] font-bold tracking-[0.01em] uppercase">Acadimia</h1>
+        <h1 tabIndex={-1} className="m-0 font-display text-7xl leading-[0.9] font-bold tracking-[0.01em] uppercase">Acadimia</h1>
         <p className="m-0 text-base leading-[1.45] text-muted">
           Um treino por dia, o mesmo pra todo mundo. Quem move mais peso, sobe no ranking.
         </p>

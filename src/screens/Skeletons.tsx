@@ -11,7 +11,7 @@ export function ScreenSkeleton({ route }: { route: Route }) {
     return (
       <Screen>
         <BackRow eyebrow="Evolução" href="#/perfil" />
-        <h1 className="m-0 mt-1 font-display text-[40px] leading-none font-bold uppercase">{route.exercise}</h1>
+        <h1 tabIndex={-1} className="m-0 mt-1 font-display text-[40px] leading-none font-bold uppercase">{route.exercise}</h1>
         <ExerciseSkeleton />
       </Screen>
     )

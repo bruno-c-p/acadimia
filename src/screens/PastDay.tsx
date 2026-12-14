@@ -35,7 +35,7 @@ export default function PastDay({ day, date, today, userId, groupId }: { day: Da
           <div className="mt-4 mb-2">
             <SectionLabel>Séries de quem</SectionLabel>
           </div>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+          <div className="-mx-5 -mt-1 flex gap-2 overflow-x-auto px-5 py-1">
             {people.map((member) => {
               const selected = member.userId === target?.userId
               return (

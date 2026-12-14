@@ -9,6 +9,7 @@ import { rememberNickname } from '../lib/nickname'
 import { exerciseHref } from '../lib/history'
 import { lazyScreen } from '../lib/lazy'
 import { profileStats } from '../lib/profile'
+import { useFocusLater, useFocusOnMount } from '../lib/focus'
 import { recapPeriods } from '../lib/recap'
 import { initials, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
@@ -29,6 +30,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
   const me = day.members.find((member) => member.isMe)
   const nickname = profile?.nickname ?? me?.nickname ?? ''
   const [editing, setEditing] = useState(false)
+  const focus = useFocusLater()
   const solo = day.group.solo === true
   const [recap, setRecap] = useState(false)
 
@@ -37,7 +39,14 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
       <Heading eyebrow={day.group.name} title="Perfil" />
 
       {editing ? (
-        <EditName groupId={groupId} current={nickname} onDone={() => setEditing(false)} />
+        <EditName
+          groupId={groupId}
+          current={nickname}
+          onDone={() => {
+            focus.later('edit')
+            setEditing(false)
+          }}
+        />
       ) : (
         <div className="mt-[18px] flex items-center gap-3.5">
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
@@ -51,6 +60,7 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
             </span>
           </div>
           <button
+            ref={focus.target('edit')}
             type="button"
             onClick={() => setEditing(true)}
             disabled={nickname === ''}
@@ -122,6 +132,7 @@ function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const trimmed = value.trim().replace(/\s+/g, ' ')
+  const input = useFocusOnMount<HTMLInputElement>()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -139,15 +150,15 @@ function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current
   }
 
   return (
-    <form onSubmit={submit} className="mt-[18px] flex flex-col gap-3">
+    <form onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && !saving && onDone()} className="mt-[18px] flex flex-col gap-3">
       <Field
         id="profile-nickname"
         label="Seu nome no grupo"
         hint="É assim que você aparece no ranking e nos cards deste grupo."
         value={value}
         onChange={(event) => setValue(event.target.value)}
+        inputRef={input}
         maxLength={16}
-        autoFocus
         autoComplete="nickname"
         enterKeyHint="done"
       />

@@ -134,7 +134,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       </div>
 
       <div className="mt-1 flex flex-col gap-1">
-        <h1 className="m-0 font-display text-[40px] leading-none font-bold uppercase">{exercise.name}</h1>
+        <h1 tabIndex={-1} className="m-0 font-display text-[40px] leading-none font-bold uppercase">{exercise.name}</h1>
         <span className="text-sm text-muted">
           {mine ? `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
         </span>

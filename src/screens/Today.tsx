@@ -132,7 +132,7 @@ export default function Today({
                         {exercise.sets} séries{solo ? '' : ` · ${rivalText}`}
                       </span>
                     </div>
-                    <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
+                    <a href={`#/registrar/${exercise.exerciseId}`} aria-label={`Registrar ${exercise.name}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
                       Registrar
                     </a>
                   </li>

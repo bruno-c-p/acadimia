@@ -4,6 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count } from '../lib/date'
 import { messageFor } from '../lib/errors'
+import { useFocusLater } from '../lib/focus'
 import { parseHevy, type HevyImport } from '../lib/hevy'
 import { BackLink, ErrorNote, Eyebrow, Icon, PrimaryButton, Screen, Title } from '../lib/ui'
 
@@ -19,6 +20,7 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
   const importWorkouts = useMutation(api.imports.workouts)
   const [step, setStep] = useState<Step>({ name: 'pick' })
   const [error, setError] = useState<string | null>(null)
+  const focus = useFocusLater()
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -28,7 +30,10 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
     try {
       const data = parseHevy(await file.text())
       if (data.days.length === 0) setError('Não achei nenhuma série com carga nesse arquivo.')
-      else setStep({ name: 'preview', data })
+      else {
+        focus.later('import')
+        setStep({ name: 'preview', data })
+      }
     } catch {
       setError('Esse arquivo não parece o export de treinos do Hevy (workout_data.csv).')
     }
@@ -45,9 +50,11 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
         imported += result.imported
         skipped += result.skipped
       }
+      focus.later('done')
       setStep({ name: 'done', imported, skipped })
     } catch (caught) {
       setError(`${messageFor(caught)} ${imported > 0 ? `${count(imported, 'dia entrou', 'dias entraram')}; mande o arquivo de novo pra continuar.` : ''}`)
+      focus.later('import')
       setStep({ name: 'preview', data })
     }
   }
@@ -67,10 +74,10 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
       </div>
 
       {step.name === 'pick' && (
-        <label className="mt-6 flex h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-[15px] font-semibold text-chalk">
+        <label className="mt-6 flex h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-[15px] font-semibold text-chalk has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-lime">
           <Icon d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" size={26} />
           Escolher o arquivo .csv
-          <input type="file" accept=".csv,text/csv" onChange={(event) => void pick(event)} className="sr-only" />
+          <input ref={focus.target('file')} type="file" accept=".csv,text/csv" onChange={(event) => void pick(event)} className="sr-only" />
         </label>
       )}
 
@@ -90,10 +97,16 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
         {error !== null && <ErrorNote>{error}</ErrorNote>}
         {step.name === 'preview' && (
           <>
-            <PrimaryButton type="button" onClick={() => void start(step.data)}>
+            <PrimaryButton buttonRef={focus.target('import')} type="button" onClick={() => void start(step.data)}>
               Importar {count(step.data.days.length, 'dia', 'dias')}
             </PrimaryButton>
-            <button type="button" onClick={() => setStep({ name: 'pick' })} className="h-12 text-[15px] font-semibold text-muted">
+            <button
+              type="button"
+              onClick={() => {
+                focus.later('file')
+                setStep({ name: 'pick' })
+              }}
+              className="h-12 text-[15px] font-semibold text-muted">
               Escolher outro arquivo
             </button>
           </>
@@ -104,7 +117,7 @@ export default function Import({ groupId }: { groupId: Id<'groups'> }) {
           </PrimaryButton>
         )}
         {step.name === 'done' && (
-          <a href="#/perfil" className="flex h-14 items-center justify-center rounded-2xl bg-chalk font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
+          <a ref={focus.target('done')} href="#/perfil" className="flex h-14 items-center justify-center rounded-2xl bg-chalk font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
             Ver meu perfil
           </a>
         )}

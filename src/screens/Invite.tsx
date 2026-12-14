@@ -4,6 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count } from '../lib/date'
 import { useAction } from '../lib/errors'
+import { useFocusLater } from '../lib/focus'
 import { forgetGroup, selectGroup } from '../lib/group'
 import { navigate } from '../lib/router'
 import { clearSnapshot } from '../lib/snapshot'
@@ -27,6 +28,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
   const leave = useMutation(api.groups.leave)
   const [openMember, setOpenMember] = useState<string | null>(null)
   const { busy, error, setError, run } = useAction()
+  const focus = useFocusLater()
   const [copied, setCopied] = useState(false)
   const link = `${window.location.origin}/?codigo=${day.group.code}`
   const canShare = typeof navigator.share === 'function'
@@ -72,7 +74,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
       {!solo && (
       <>
 
-      <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
+      <div className="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime [--focus-ring:var(--color-ink)] px-4 pt-5 pb-4 text-ink">
         <span className="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
         <span className="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">{day.group.code}</span>
         <button type="button" onClick={() => void copy()} className="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
@@ -120,7 +122,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
         </SectionLabel>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {day.members.map((member) => {
+        {day.members.map((member, index) => {
           const manageable = day.isAdmin && !member.isMe
           const open = manageable && openMember === member.userId
           const badge = (
@@ -142,6 +144,7 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
           return (
             <li key={member.userId} className="flex flex-col rounded-xl bg-surface">
               <button
+                ref={focus.target(`member-${member.userId}`)}
                 type="button"
                 aria-expanded={open}
                 aria-label={`Opções de ${member.nickname}`}
@@ -161,6 +164,8 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
                   })}
                   onRemove={() => run(async () => {
                     await removeMember({ groupId, userId: member.userId })
+                    const neighbor = day.members.slice(index + 1).find((other) => !other.isMe) ?? day.members.slice(0, index).reverse().find((other) => !other.isMe)
+                    if (neighbor !== undefined) focus.later(`member-${neighbor.userId}`)
                     setOpenMember(null)
                   })}
                 />
@@ -257,14 +262,19 @@ export default function Invite({ day, groupId, groups, waiting = [], requests = 
 
 function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: string; busy: boolean; onTransfer: () => void; onRemove: () => void }) {
   const [asking, setAsking] = useState<'admin' | 'remove' | null>(null)
+  const focus = useFocusLater()
+  function ask(next: 'admin' | 'remove' | null) {
+    focus.later(next === null ? (asking ?? 'admin') : 'cancel')
+    setAsking(next)
+  }
 
   if (asking === null) {
     return (
       <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
-        <button type="button" onClick={() => setAsking('admin')} className="h-11 rounded-[10px] border border-line-strong text-[13px] font-semibold text-chalk">
+        <button ref={focus.target('admin')} type="button" onClick={() => ask('admin')} className="h-11 rounded-[10px] border border-line-strong text-[13px] font-semibold text-chalk">
           Passar admin
         </button>
-        <button type="button" onClick={() => setAsking('remove')} className="h-11 rounded-[10px] border border-warn text-[13px] font-semibold text-warn">
+        <button ref={focus.target('remove')} type="button" onClick={() => ask('remove')} className="h-11 rounded-[10px] border border-warn text-[13px] font-semibold text-warn">
           Remover do grupo
         </button>
       </div>
@@ -280,7 +290,7 @@ function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: str
           : `${nickname} vira admin e passa a montar os treinos. Você continua no grupo, sem a aba Montar.`}
       </p>
       <div className="grid grid-cols-2 gap-1.5">
-        <button type="button" onClick={() => setAsking(null)} className="h-11 rounded-[10px] text-[13px] font-semibold text-muted">
+        <button ref={focus.target('cancel')} type="button" onClick={() => ask(null)} className="h-11 rounded-[10px] text-[13px] font-semibold text-muted">
           Cancelar
         </button>
         <button
@@ -298,10 +308,15 @@ function MemberActions({ nickname, busy, onTransfer, onRemove }: { nickname: str
 
 function LeaveGroup({ solo, name, blocked, alone, busy, onLeave }: { solo: boolean; name: string; blocked: boolean; alone: boolean; busy: boolean; onLeave: () => void }) {
   const [asking, setAsking] = useState(false)
+  const focus = useFocusLater()
+  function ask(next: boolean) {
+    focus.later(next ? 'stay' : 'leave')
+    setAsking(next)
+  }
 
   if (!asking) {
     return (
-      <TextButton type="button" onClick={() => setAsking(true)} className="text-warn">
+      <TextButton buttonRef={focus.target('leave')} type="button" onClick={() => ask(true)} className="text-warn">
         {solo ? 'Apagar treino solo' : 'Sair do grupo'}
       </TextButton>
     )
@@ -319,12 +334,12 @@ function LeaveGroup({ solo, name, blocked, alone, busy, onLeave }: { solo: boole
             : `Sair de ${name}? Você some do ranking. Pra voltar, é só pedir de novo com o código.`}
       </p>
       {blocked ? (
-        <button type="button" onClick={() => setAsking(false)} className="h-11 rounded-[10px] bg-surface-2 text-[13px] font-semibold text-chalk">
+        <button ref={focus.target('stay')} type="button" onClick={() => ask(false)} className="h-11 rounded-[10px] bg-surface-2 text-[13px] font-semibold text-chalk">
           Entendi
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-1.5">
-          <button type="button" onClick={() => setAsking(false)} className="h-11 rounded-[10px] text-[13px] font-semibold text-muted">
+          <button ref={focus.target('stay')} type="button" onClick={() => ask(false)} className="h-11 rounded-[10px] text-[13px] font-semibold text-muted">
             Ficar
           </button>
           <button type="button" disabled={busy} onClick={onLeave} className="h-11 rounded-[10px] bg-warn text-[13px] font-semibold text-ink disabled:opacity-60">

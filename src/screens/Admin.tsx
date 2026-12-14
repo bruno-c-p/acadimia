@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from 'convex/react'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type Ref } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
 import { suggestNames } from '../lib/exerciseNames'
 import { useAction } from '../lib/errors'
+import { useFocusLater, useFocusOnMount } from '../lib/focus'
 import { Bone, TextBone } from '../lib/skeleton'
 import { AdminListSkeleton, CopyListSkeleton, DAY_PENDING } from './Skeletons'
 import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from '../lib/ui'
@@ -30,12 +31,14 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
   const [name, setName] = useState('')
   const [sets, setSets] = useState(3)
   const { busy, error, setError, run } = useAction()
+  const focus = useFocusLater()
 
   function add(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
       await addExercise({ groupId, date, name, sets })
       setName('')
+      focus.later('name')
     })
   }
 
@@ -52,6 +55,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
         {days.map((item) => (
           <button
             key={item.key}
+            ref={focus.target(`day-${item.key}`)}
             type="button"
             aria-pressed={date === item.key}
             onClick={() => { setDate(item.key); setError(null); setEditing(null); setCopying(false) }}
@@ -90,10 +94,14 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
                 sets={exercise.sets}
                 usedNames={usedNames}
                 busy={busy}
-                onCancel={() => setEditing(null)}
+                onCancel={() => {
+                  focus.later(`edit-${exercise.exerciseId}`)
+                  setEditing(null)
+                }}
                 onSave={(newName, newSets) =>
                   void run(async () => {
                     await updateExercise({ exerciseId: exercise.exerciseId, name: newName, sets: newSets })
+                    focus.later(`edit-${exercise.exerciseId}`)
                     setEditing(null)
                   })
                 }
@@ -101,6 +109,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
             ) : (
               <li key={exercise.exerciseId} className="flex h-[60px] items-center rounded-[14px] bg-surface pr-1">
                 <button
+                  ref={focus.target(`edit-${exercise.exerciseId}`)}
                   type="button"
                   aria-label={`Editar ${exercise.name}`}
                   disabled={busy}
@@ -111,16 +120,25 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
                   <span className="text-xs text-muted">{exercise.sets} séries · toque pra editar</span>
                 </button>
                 <IconButton
+                  buttonRef={focus.target(`up-${exercise.exerciseId}`)}
                   label={`Subir ${exercise.name}`}
                   path="M6 15l6-6 6 6"
                   disabled={busy || index === 0}
-                  onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'up' }))}
+                  onClick={() => {
+                    // At the top "Subir" turns off, so keep the keyboard on the row's other arrow.
+                    focus.later(`${index === 1 ? 'down' : 'up'}-${exercise.exerciseId}`)
+                    void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'up' }))
+                  }}
                 />
                 <IconButton
+                  buttonRef={focus.target(`down-${exercise.exerciseId}`)}
                   label={`Descer ${exercise.name}`}
                   path="M6 9l6 6 6-6"
                   disabled={busy || index === exercises.length - 1}
-                  onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'down' }))}
+                  onClick={() => {
+                    focus.later(`${index === exercises.length - 2 ? 'up' : 'down'}-${exercise.exerciseId}`)
+                    void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'down' }))
+                  }}
                 />
                 <IconButton
                   label={`Remover ${exercise.name}`}
@@ -128,6 +146,8 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
                   disabled={busy}
                   onClick={() => {
                     if (hasEntries && !window.confirm(`Remover ${exercise.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.`)) return
+                    const neighbor = exercises[index + 1] ?? exercises[index - 1]
+                    focus.later(neighbor === undefined ? 'name' : `edit-${neighbor.exerciseId}`)
                     void run(() => removeExercise({ exerciseId: exercise.exerciseId }))
                   }}
                 />
@@ -141,7 +161,15 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
         <div className="mt-3.5 flex flex-col gap-2 rounded-2xl border border-line-strong p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Copiar de outro dia</span>
-            <button type="button" onClick={() => setCopying(false)} className="h-9 px-2 text-[13px] font-semibold text-muted">
+            <button
+              ref={focus.target('copy-close')}
+              type="button"
+              onClick={() => {
+                focus.later('copy-open')
+                setCopying(false)
+              }}
+              className="h-9 px-2 text-[13px] font-semibold text-muted"
+            >
               Fechar
             </button>
           </div>
@@ -158,6 +186,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
                 onClick={() =>
                   void run(async () => {
                     await copyFrom({ groupId, date, fromDate: item.date })
+                    focus.later('copy-open')
                     setCopying(false)
                   })
                 }
@@ -174,9 +203,10 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
         </div>
       ) : (
         <button
+          ref={focus.target('copy-open')}
           type="button"
           disabled={busy}
-          onClick={() => { setCopying(true); setEditing(null); setError(null) }}
+          onClick={() => { focus.later('copy-close'); setCopying(true); setEditing(null); setError(null) }}
           className="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
         >
           <Icon d="M9 9h11v11H9zM5 15H4V4h11v1" size={18} />
@@ -189,6 +219,7 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
           Novo exercício
         </label>
         <input
+          ref={focus.target('name')}
           id="novo-exercicio"
           type="text"
           value={name}
@@ -198,7 +229,14 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
           autoComplete="off"
           className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
-        <NameSuggestions typed={name} usedNames={usedNames} onPick={setName} />
+        <NameSuggestions
+          typed={name}
+          usedNames={usedNames}
+          onPick={(picked) => {
+            setName(picked)
+            focus.later('name')
+          }}
+        />
         <SetChoices choices={SET_CHOICES} value={sets} onChange={setSets} />
         <button type="submit" disabled={busy || name.trim() === ''} className="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
           Adicionar ao treino
@@ -216,9 +254,19 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
             </a>
           )
         ) : status === 'published' ? (
-          <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
+          <p role="status" className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
         ) : (
-          <PrimaryButton type="button" disabled={busy || exercises.length === 0} onClick={() => void run(() => publish({ groupId, date }))}>
+          <PrimaryButton
+            type="button"
+            disabled={busy || exercises.length === 0}
+            onClick={() =>
+              void run(async () => {
+                await publish({ groupId, date })
+                // The button turns into a note; the day's own button is the next useful stop.
+                focus.later(`day-${date}`)
+              })
+            }
+          >
             Publicar treino de {date === days[0].key ? 'hoje' : weekdayName(date)}
           </PrimaryButton>
         )}
@@ -227,9 +275,9 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
   )
 }
 
-function IconButton({ label, path, disabled, onClick }: { label: string; path: string; disabled: boolean; onClick: () => void }) {
+function IconButton({ label, path, disabled, onClick, buttonRef }: { label: string; path: string; disabled: boolean; onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex h-11 w-10 shrink-0 items-center justify-center text-muted disabled:opacity-30">
+    <button ref={buttonRef} type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex h-11 w-10 shrink-0 items-center justify-center text-muted disabled:opacity-30">
       <Icon d={path} />
     </button>
   )
@@ -292,6 +340,7 @@ function EditExercise({
 }) {
   const [name, setName] = useState(initialName)
   const [sets, setSets] = useState(initialSets)
+  const input = useFocusOnMount<HTMLInputElement>()
   const choices = SET_CHOICES.includes(initialSets) ? SET_CHOICES : [...SET_CHOICES, initialSets].sort((a, b) => a - b)
   return (
     <li className="m-0 list-none">
@@ -300,6 +349,7 @@ function EditExercise({
           event.preventDefault()
           onSave(name, sets)
         }}
+        onKeyDown={(event) => event.key === 'Escape' && onCancel()}
         className="flex flex-col gap-2.5 rounded-[14px] border-2 border-lime bg-surface p-3"
       >
         <label htmlFor="editar-exercicio" className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
@@ -311,11 +361,18 @@ function EditExercise({
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={40}
+          ref={input}
           autoComplete="off"
-          autoFocus
           className="h-12 rounded-xl border border-line-strong bg-ink px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
         />
-        <NameSuggestions typed={name === initialName ? '' : name} usedNames={usedNames} onPick={setName} />
+        <NameSuggestions
+          typed={name === initialName ? '' : name}
+          usedNames={usedNames}
+          onPick={(picked) => {
+            setName(picked)
+            input.current?.focus()
+          }}
+        />
         <SetChoices choices={choices} value={sets} onChange={setSets} />
         <span className="text-xs text-muted">As séries já lançadas continuam valendo.</span>
         <div className="grid grid-cols-2 gap-1.5">

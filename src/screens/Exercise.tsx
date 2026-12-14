@@ -33,7 +33,7 @@ export default function Exercise({ groupId, name, today }: { groupId: Id<'groups
         <Eyebrow>Evolução</Eyebrow>
         <span className="w-11" />
       </div>
-      <h1 className="m-0 mt-1 font-display text-[40px] leading-none font-bold uppercase">{data?.name ?? name}</h1>
+      <h1 tabIndex={-1} className="m-0 mt-1 font-display text-[40px] leading-none font-bold uppercase">{data?.name ?? name}</h1>
 
       {data === undefined ? (
         <ExerciseSkeleton />

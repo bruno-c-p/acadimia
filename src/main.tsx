@@ -10,6 +10,7 @@ import PullToRefresh from './lib/PullToRefresh'
 import RecordToast from './lib/RecordToast'
 import UpdateBanner from './lib/UpdateBanner'
 import { keepDocumentPinned } from './lib/viewport'
+import { keepFocus } from './lib/focus'
 
 const updateSW = registerSW({
   immediate: true,
@@ -25,6 +26,7 @@ const updateSW = registerSW({
 void updateSW
 
 keepDocumentPinned()
+keepFocus()
 
 const root = document.getElementById('root')!
 root.textContent = ''

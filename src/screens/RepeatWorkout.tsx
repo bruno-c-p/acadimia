@@ -4,6 +4,7 @@ import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { upcomingDays } from '../lib/date'
 import { useAction } from '../lib/errors'
+import { useFocusLater } from '../lib/focus'
 import { navigate } from '../lib/router'
 import { ErrorNote, Icon } from '../lib/ui'
 import { DAY_PENDING } from './Skeletons'
@@ -19,12 +20,17 @@ export default function RepeatWorkout({ groupId, fromDate }: { groupId: Id<'grou
   const withWorkout = new Set(planned?.map((workout) => workout.date))
   const copyFrom = useMutation(api.workouts.copyFrom)
   const { busy, error, run } = useAction()
+  const focus = useFocusLater()
 
   if (!open) {
     return (
       <button
+        ref={focus.target('open')}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          focus.later('close')
+          setOpen(true)
+        }}
         className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
       >
         <Icon d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" size={18} />
@@ -37,7 +43,14 @@ export default function RepeatWorkout({ groupId, fromDate }: { groupId: Id<'grou
     <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Repetir em qual dia?</span>
-        <button type="button" onClick={() => setOpen(false)} className="h-9 px-2 text-[13px] font-semibold text-muted">
+        <button
+          ref={focus.target('close')}
+          type="button"
+          onClick={() => {
+            focus.later('open')
+            setOpen(false)
+          }}
+          className="h-9 px-2 text-[13px] font-semibold text-muted">
           Fechar
         </button>
       </div>
