@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { lastSetsText, readRows, startRows, suggestedKg, suggestedSet } from './logging'
+import { readRows, startRows, suggestedKg, suggestedSet } from './logging'
 
 describe('suggestedKg', () => {
   const last = { date: '2026-11-25', kg: [40, null, 45] }
@@ -30,10 +30,6 @@ describe('reps from last time', () => {
   })
   test('an older server without reps still suggests the weight', () => {
     expect(suggestedSet({ date: '2026-11-25', kg: [40] }, 0)).toEqual({ kg: 40, reps: null })
-  })
-  test('the summary lists each set done as kg × reps', () => {
-    expect(lastSetsText(last)).toBe('40 kg × 10 · 42,5 kg × 8')
-    expect(lastSetsText({ date: '2026-11-25', kg: [40] })).toBe('40 kg')
   })
 })
 

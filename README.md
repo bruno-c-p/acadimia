@@ -13,7 +13,7 @@ séries de todos os exercícios.
 
 - **Treino do dia:** o admin do grupo monta os exercícios e o número de séries; dá pra reordenar, editar sem perder o que já foi lançado e copiar o treino de outro dia. Enquanto digita o nome, o app sugere os exercícios que o grupo já usou, pra manter recordes e histórico juntos.
 - **Registrar séries rápido:** a carga já vem com o peso da última vez, e salvar leva direto pro próximo exercício que falta. Também dá pra corrigir séries de dias passados.
-- **Ranking por volume:** hoje, semana e geral, com pódio e barras proporcionais ao volume de cada um.
+- **Ranking por volume:** hoje, semana e geral.
 - **Perfil:** volume total, melhor dia, sequência de treinos e recordes por exercício.
 - **Compartilhar:** gera a imagem do treino ou do ranking em formato quadrado ou de Stories.
 - **Retrospectiva:** no Perfil, um card do mês ou do ano com volume total, exercício favorito, maior carga, recordes batidos e quem mais treinou no grupo (no solo, o melhor dia).

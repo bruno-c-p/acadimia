@@ -5,8 +5,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { recapPeriods } from '../lib/recap'
 import { drawRecapCard } from '../lib/recapCard'
 import { SHARE_FORMATS, canShareFiles, renderCard, shareImage, type ShareFormat } from '../lib/shareCard'
-import { ErrorNote } from '../lib/ui'
-import { BottomSheet, CardPreview, Choices, SheetActions } from './BottomSheet'
+import { ErrorNote, Segmented } from '../lib/ui'
+import { BottomSheet, CardPreview, SheetActions } from './BottomSheet'
 
 type Rendered = { blob: Blob; url: string; key: string }
 
@@ -59,8 +59,8 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
 
   return (
     <BottomSheet title="Retrospectiva" onClose={onClose}>
-      <Choices label="Período" options={periods.map((item) => ({ value: item.id, label: item.label }))} value={period.id} onChange={setPeriodId} />
-      <Choices label="Formato da imagem" options={SHARE_FORMATS} value={format} onChange={setFormat} tone="surface" />
+      <Segmented on="surface" label="Período" options={periods.map((item) => ({ value: item.id, label: item.label }))} value={period.id} onChange={setPeriodId} />
+      <Segmented on="surface" label="Formato da imagem" options={SHARE_FORMATS} value={format} onChange={setFormat} />
       <CardPreview
         format={format}
         url={current?.url}
@@ -70,7 +70,7 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
       />
       {failed && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
       {note !== null && (
-        <span role="status" className="text-center text-[13px] font-semibold text-lime">
+        <span role="status" className="text-center text-sm font-semibold text-muted">
           {note}
         </span>
       )}

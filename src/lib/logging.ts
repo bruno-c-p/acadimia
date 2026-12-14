@@ -1,5 +1,4 @@
 import { cleanVolume } from '../../convex/volume'
-import { formatKg } from './date'
 import type { DraftRow } from './drafts'
 
 export type LastLoad = { date: string; kg: (number | null)[]; reps?: (number | null)[] }
@@ -32,16 +31,6 @@ export function suggestedRow(last: LastLoad | undefined, i: number): DraftRow | 
 
 export function untouched(row: DraftRow): boolean {
   return (row.auto === true || row.kg.trim() === '') && (row.autoReps === true || row.reps.trim() === '')
-}
-
-export function lastSetsText(last: LastLoad): string {
-  return last.kg
-    .flatMap((kg, i) => {
-      if (kg == null) return []
-      const reps = last.reps?.[i]
-      return [reps == null ? `${formatKg(kg)} kg` : `${formatKg(kg)} kg × ${reps}`]
-    })
-    .join(' · ')
 }
 
 export function kgText(kg: number): string {

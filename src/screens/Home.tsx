@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react'
 import { Suspense, useEffect, useMemo } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { longDate, todayKey } from '../lib/date'
+import { shortDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { flushOutbox, usePendingSets, useRejectedSave } from '../lib/outbox'
 import { dayHref, useRoute, type Route } from '../lib/router'
@@ -108,7 +108,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   if (route.name === 'profile') {
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
-        <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
+        <Profile day={day} groupId={groupId} onSignOut={onSignOut} />
       </Suspense>
     )
   }
@@ -136,18 +136,17 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
   return (
     <>
       {fresh === undefined && (
-        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          {online ? 'Conectando… este é o placar da última vez que o app conectou.' : 'Sem sinal: este é o placar da última vez que o app conectou.'}
+        <p role="status" className="mx-auto mb-0 w-full max-w-md px-4 pt-3 text-center text-sm text-muted">
+          {online ? 'Conectando…' : 'Sem sinal. Placar da última conexão.'}
         </p>
       )}
       {waitingCount > 0 && (
-        <p role="status" className="mx-auto mb-0 w-full max-w-md px-5 pt-3 text-center text-[13px] font-semibold text-warn">
-          {waitingCount === 1 ? '1 exercício seu ainda não subiu' : `${waitingCount} exercícios seus ainda não subiram`} pro servidor. Ficam salvos no celular e
-          sobem sozinhos: só não apague o app nem saia da conta.
+        <p role="status" className="mx-auto mb-0 w-full max-w-md px-4 pt-3 text-center text-sm text-muted">
+          {waitingCount === 1 ? '1 exercício ainda não subiu' : `${waitingCount} exercícios ainda não subiram`}. Não saia da conta até ter sinal.
         </p>
       )}
       {rejected !== null && (
-        <div className="mx-auto w-full max-w-md px-5 pt-3">
+        <div className="mx-auto w-full max-w-md px-4 pt-3">
           <ErrorNote>Uma série não foi aceita pelo servidor: {messageFor(rejected)}</ErrorNote>
         </div>
       )}
@@ -185,7 +184,7 @@ function OtherDay({ route, groupId, today, connected, current }: { route: DayRou
   const pending = usePendingSets()
   if (fresh === undefined) {
     if (route.name === 'fix') return <LogSkeleton href={dayHref(route.date, route.userId)} />
-    return <PastDayScreenSkeleton group={current.group.name} date={longDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
+    return <PastDayScreenSkeleton date={route.date === today ? 'Hoje' : shortDate(route.date)} people={current.isAdmin ? current.members.length : 0} />
   }
   if (fresh === null) {
     return (

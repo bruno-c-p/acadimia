@@ -63,32 +63,14 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        className="mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
-        <h2 id="share-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
+        className="mx-auto flex max-h-dvh w-full max-w-md touch-none flex-col gap-4 rounded-t-lg bg-surface px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-muted/40" />
+        <h2 id="share-title" className="m-0 font-display text-xl font-bold uppercase">
           {title}
         </h2>
         {children}
       </div>
     </dialog>
-  )
-}
-
-export function Choices<T extends string>({ label, options, value, onChange, tone = 'chalk' }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; tone?: 'chalk' | 'surface' }) {
-  return (
-    <div role="group" aria-label={label} className={`grid gap-1 rounded-2xl bg-ink p-1 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-          className={`h-11 rounded-xl text-sm font-semibold transition-colors duration-150 ${option.value === value ? (tone === 'chalk' ? 'bg-chalk text-ink' : 'bg-surface-2 text-chalk') : 'text-muted'}`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -98,16 +80,16 @@ export function CardPreview({ format, url, alt, failed, empty }: { format: Share
     <div className="relative min-h-0 shrink grow-0 basis-[46dvh]">
       <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
         <div
-          className="relative overflow-hidden rounded-2xl border border-line bg-ink"
+          className="relative overflow-hidden rounded-lg bg-ink"
           style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, ${(width / height) * 100}cqh)` }}
         >
           {empty !== undefined ? (
-            <span className="absolute inset-0 flex items-center justify-center p-5 text-center text-sm leading-snug text-muted">{empty}</span>
+            <span className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted">{empty}</span>
           ) : url !== undefined ? (
             <img src={url} alt={alt} draggable={false} className="block h-full w-full select-none" />
           ) : (
             !failed && (
-              <span role="status" className="absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none">
+              <span role="status" className="absolute inset-0 animate-pulse bg-ink motion-reduce:animate-none">
                 <span className="sr-only">Gerando imagem…</span>
               </span>
             )
@@ -124,7 +106,7 @@ export function SheetActions({ ready, sharable, onShare }: { ready: boolean; sha
       <PrimaryButton type="button" disabled={!ready} onClick={onShare}>
         {sharable ? 'Compartilhar' : 'Baixar imagem'}
       </PrimaryButton>
-      <TextButton type="button" className="h-10" onClick={(event) => event.currentTarget.closest('dialog')?.close()}>
+      <TextButton type="button" tone="muted" onClick={(event) => event.currentTarget.closest('dialog')?.close()}>
         Fechar
       </TextButton>
     </>

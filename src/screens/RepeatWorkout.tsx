@@ -5,8 +5,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { upcomingDays } from '../lib/date'
 import { useAction } from '../lib/errors'
 import { navigate } from '../lib/router'
-import { ErrorNote, Icon } from '../lib/ui'
-import { DAY_PENDING } from './Skeletons'
+import { ErrorNote, Icon, SecondaryButton, Section } from '../lib/ui'
+import { DayPicker } from './DayPicker'
 
 /**
  * Admin (or someone training alone): copies the exercises of a past day into
@@ -22,48 +22,32 @@ export default function RepeatWorkout({ groupId, fromDate }: { groupId: Id<'grou
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
-      >
+      <SecondaryButton type="button" onClick={() => setOpen(true)} className="mt-6">
         <Icon d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" size={18} />
         Repetir este treino
-      </button>
+      </SecondaryButton>
     )
   }
 
   return (
-    <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Repetir em qual dia?</span>
-        <button type="button" onClick={() => setOpen(false)} className="h-9 px-2 text-[13px] font-semibold text-muted">
-          Fechar
-        </button>
-      </div>
-      <div role="group" aria-label="Dia pra repetir o treino" className="grid grid-cols-5 gap-1.5">
-        {days.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await copyFrom({ groupId, date: item.key, fromDate })
-                navigate(`#/montar/${item.key}`)
-              })
-            }
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-chalk' : 'border border-dashed border-line-strong text-chalk'}`}
-          >
-            <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
-            <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
-          </button>
-        ))}
-      </div>
-      <span className="text-xs text-muted">
-        Só os exercícios e o número de séries são copiados. Se o dia já tiver treino, eles entram depois dos que já estão lá.
-      </span>
-      {error !== null && <ErrorNote>{error}</ErrorNote>}
-    </div>
+    <Section title="Repetir em qual dia?" aside={<button type="button" onClick={() => setOpen(false)} className="text-sm font-semibold text-muted">Fechar</button>} className="mt-6">
+      <DayPicker
+        label="Dia pra repetir o treino"
+        days={days}
+        disabled={busy}
+        planned={planned === undefined ? undefined : withWorkout}
+        onPick={(key) =>
+          void run(async () => {
+            await copyFrom({ groupId, date: key, fromDate })
+            navigate(`#/montar/${key}`)
+          })
+        }
+      />
+      {error !== null && (
+        <div className="mt-2">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
+    </Section>
   )
 }

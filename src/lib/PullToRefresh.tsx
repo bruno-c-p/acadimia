@@ -69,7 +69,7 @@ export default function PullToRefresh() {
       className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center pt-[env(safe-area-inset-top)]"
       style={{ transform: `translateY(${offset - 48}px)` }}
     >
-      <div className="flex items-center gap-2 rounded-full border border-line-strong bg-surface-2 px-4 py-2 text-sm font-semibold text-chalk shadow-lg shadow-black/40">
+      <div className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-chalk shadow-lg">
         <svg
           aria-hidden="true"
           width="18"

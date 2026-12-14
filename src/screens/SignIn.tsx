@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
-import { ErrorNote, Field, Icon, PrimaryButton, Screen } from '../lib/ui'
+import { ErrorNote, Field, PrimaryButton, Screen } from '../lib/ui'
 
 export default function SignIn() {
   const { signIn, pending } = useSignInWithUsernamePasskey(api.auth)
@@ -24,24 +24,14 @@ export default function SignIn() {
 
   return (
     <Screen>
-      <div className="flex flex-col gap-3.5 pt-12">
-        <div className="flex h-16 w-16 items-center justify-center rounded-[18px] bg-lime text-ink">
-          <Icon d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" size={36} strokeWidth={2.2} />
-        </div>
-        <h1 className="m-0 font-display text-7xl leading-[0.9] font-bold tracking-[0.01em] uppercase">Acadimia</h1>
-        <p className="m-0 text-base leading-[1.45] text-muted">
-          Um treino por dia, o mesmo pra todo mundo. Quem move mais peso, sobe no ranking.
-        </p>
-      </div>
+      <h1 className="m-0 mt-12 font-display text-2xl font-bold uppercase">Acadimia</h1>
 
-      <form onSubmit={submit} className="mt-10 flex flex-col gap-5">
+      <form onSubmit={submit} className="mt-auto flex flex-col gap-4 pt-12">
         <Field
           id="apelido"
           label="Seu apelido"
-          hint="Apelido novo cria sua conta. Se já for seu, você entra com a passkey deste aparelho."
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
-          placeholder="Como te chamam na academia"
           autoComplete="username webauthn"
           autoCapitalize="none"
           maxLength={16}
@@ -53,10 +43,6 @@ export default function SignIn() {
           {pending ? 'Confirme no aparelho…' : 'Entrar com passkey'}
         </PrimaryButton>
       </form>
-
-      <p className="mt-auto mb-0 rounded-[14px] bg-surface px-4 py-3.5 text-[13px] leading-[1.4] text-muted">
-        Sem senha: você confirma com digital, rosto ou o bloqueio de tela do celular.
-      </p>
     </Screen>
   )
 }

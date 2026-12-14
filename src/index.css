@@ -1,16 +1,47 @@
 @import './fonts/app.css';
 @import 'tailwindcss';
 
+/*
+ * Design tokens. The UI uses only these: src/lib/tokens.test.ts fails on any
+ * other color, font size, radius or one-off pixel value in a className.
+ *
+ * Color (5): ink = background, surface = anything raised (rows, inputs,
+ * sheets), chalk = text, muted = secondary text and idle icons, lime = the one
+ * accent (primary action, you, first place). No gradients.
+ *
+ * Type (6): xs 12 labels, sm 14 secondary, base 16 body, lg 20 numbers in
+ * rows and buttons, xl 32 titles and stats, 2xl 56 the one hero number.
+ *
+ * Space: Tailwind's 4px unit, used only at 1 2 3 4 6 8 12 (4 8 12 16 24 32 48).
+ * Radius: lg (12px) for everything rectangular, full for pills and dots.
+ */
 @theme {
+  --color-*: initial;
   --color-ink: #0f100d;
-  --color-surface: #1a1c17;
-  --color-surface-2: #24271f;
-  --color-line: #2f3329;
-  --color-line-strong: #4a4f40;
+  --color-surface: #1c1e19;
   --color-chalk: #f3f1e7;
   --color-muted: #a3a698;
   --color-lime: #c6f135;
-  --color-warn: #ff9a62;
+
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 2rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 3.5rem;
+  --text-2xl--line-height: 1;
+
+  --radius-*: initial;
+  --radius-lg: 0.75rem;
+
+  --tracking-label: 0.08em;
+
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Barlow Condensed', 'Inter', sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -44,7 +75,7 @@ body {
 }
 
 input::placeholder {
-  color: #8b8e80;
+  color: var(--color-muted);
 }
 
 .share-sheet {
@@ -56,7 +87,7 @@ input::placeholder {
     opacity 200ms ease;
 }
 .share-sheet::backdrop {
-  background: rgb(0 0 0 / 0.65);
+  background: color-mix(in srgb, var(--color-ink) 80%, transparent);
 }
 @starting-style {
   .share-sheet[open] {

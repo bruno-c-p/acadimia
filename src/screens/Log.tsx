@@ -2,17 +2,17 @@ import { useMutation } from 'convex/react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { formatKg, longDate, shortDate } from '../lib/date'
+import { formatKg, shortDate } from '../lib/date'
 import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
+import { canSaveRows, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
 import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
-import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
+import { BackLink, CHEVRON, ErrorNote, Header, Icon, PrimaryButton, Screen, TextButton } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
 
 type Props = {
@@ -25,8 +25,7 @@ type Props = {
 }
 
 export default function Log({ day, exerciseId, userId, past, lastLoad: load, record }: Props) {
-  const index = day.exercises.findIndex((item) => item.exerciseId === exerciseId)
-  const exercise = day.exercises[index]
+  const exercise = day.exercises.find((item) => item.exerciseId === exerciseId)
   const me = day.members.find((member) => member.isMe)
   const targetId = userId ?? me?.userId
   const target = day.members.find((member) => member.userId === targetId)
@@ -74,9 +73,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   }
 
   const read = readRows(rows)
-  const { parsed, half, skipped, total } = read
+  const { parsed, half, total } = read
   const done = read.complete
-  const hasAuto = rows.some(untouched)
   const hadSaved = setsOf(day, exerciseId, target.userId).length > 0
   const canSave = canSaveRows(read, hadSaved)
   const deleting = done === 0 && hadSaved
@@ -123,144 +121,94 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
     }
   }
 
+  const status = solo
+    ? null
+    : !mine
+      ? above !== undefined
+        ? `${formatKg(above.volume - total)} kg atrás de ${above.isMe ? 'você' : above.nickname}`
+        : total > 0
+          ? 'Lidera este exercício'
+          : null
+      : above !== undefined
+        ? `Faltam ${formatKg(above.volume - total)} kg pra ${above.nickname}`
+        : total > 0 && othersHaveVolume
+          ? 'Você lidera'
+          : null
+
   return (
     <Screen>
-      <div className="-mt-2 flex items-center justify-between">
-        <BackLink href={backHref} label={past === undefined ? 'Voltar para o treino do dia' : 'Voltar para o dia'} />
-        <Eyebrow>
-          {past !== undefined && `${shortDate(past.date)} · `}Exercício {index + 1} de {day.exercises.length}
-        </Eyebrow>
-        <span className="w-11" />
+      <Header back={<BackLink href={backHref} label={past === undefined ? 'Voltar para o treino do dia' : 'Voltar para o dia'} />} title={exercise.name} />
+      {(past !== undefined || !mine) && (
+        <p className="m-0 text-sm text-muted">
+          {!mine && `${target.nickname} · `}
+          {past !== undefined && shortDate(past.date)}
+        </p>
+      )}
+      {mine && (
+        <a href={exerciseHref(exercise.name)} className="flex h-8 items-center gap-1 self-start text-sm font-semibold text-muted no-underline">
+          {logging && record !== undefined ? `Recorde ${formatKg(record.kg)} kg × ${record.reps}` : 'Evolução'}
+          <Icon d={CHEVRON} size={14} />
+        </a>
+      )}
+
+      <div className="mt-6 flex items-baseline justify-between gap-4">
+        <span className="font-display text-2xl font-bold">{formatKg(total)} kg</span>
+        {status !== null && <span className={`text-right text-sm font-semibold ${above === undefined ? 'text-lime' : 'text-muted'}`}>{status}</span>}
       </div>
 
-      <div className="mt-1 flex flex-col gap-1">
-        <h1 className="m-0 font-display text-[40px] leading-none font-bold uppercase">{exercise.name}</h1>
-        <span className="text-sm text-muted">
-          {mine ? `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
-        </span>
-        {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
-          <span className="text-sm text-lime">
-            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{hasAuto && ' Digite as reps de hoje pra contar.'}
-          </span>
-        )}
-        {mine && (
-          <a href={exerciseHref(exercise.name)} className="flex items-center gap-1 text-sm font-semibold text-chalk no-underline">
-            {logging && record !== undefined ? `Recorde: ${formatKg(record.kg)} kg × ${record.reps}` : 'Seu histórico'}
-            <span className="text-muted">· ver evolução ›</span>
-          </a>
-        )}
-      </div>
-
-      <div className="mt-3.5 flex flex-col gap-1.5 rounded-[20px] bg-surface px-[18px] py-3.5">
-        <Eyebrow>{mine ? 'Seu volume até agora' : `Volume de ${target.nickname}`}</Eyebrow>
-        <div className="flex items-baseline gap-2">
-          <span className="font-display text-[64px] leading-[0.9] font-bold">{formatKg(total)}</span>
-          <span className="font-display text-2xl font-semibold text-muted uppercase">kg</span>
-        </div>
-        <span className={`text-sm font-semibold ${above === undefined ? 'text-lime' : 'text-warn'}`}>
-          {solo
-            ? total > 0
-              ? 'Somando as séries deste exercício'
-              : 'Preencha as séries'
-            : !mine
-            ? above !== undefined
-              ? `${formatKg(above.volume - total)} kg atrás de ${above.isMe ? 'você' : above.nickname}`
-              : total > 0
-                ? `Lidera em ${exercise.name.toLowerCase()}`
-                : 'Sem séries neste exercício'
-            : above !== undefined
-              ? `Faltam ${formatKg(above.volume - total)} kg pra alcançar ${above.nickname}`
-              : total > 0 && othersHaveVolume
-                ? `Você lidera em ${exercise.name.toLowerCase()}`
-                : total > 0
-                  ? 'Você abre o placar deste exercício'
-                  : 'Preencha as séries pra entrar no placar'}
-        </span>
-      </div>
-
-      <div className="mt-4 flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted uppercase">
-          <span className="w-[26px]">Nº</span>
-          <span className="w-[104px]">Carga (kg)</span>
-          <span className="w-3" />
-          <span className="w-[84px]">Reps</span>
-          <span className="flex-1 text-right">Volume</span>
-        </div>
+      <div className="mt-6 flex flex-col gap-2">
         {rows.map((row, i) => {
           const set = parsed[i]
           const done = set.kg !== null && set.reps !== null
           const blank = set.kg === null && set.reps === null
+          // Last time's numbers show as placeholders: they count once you type in the row.
+          const idle = untouched(row)
+          const cell = 'h-14 rounded-lg border-2 bg-surface px-2 text-center font-display text-xl font-bold text-chalk outline-none focus:border-lime'
           return (
             <div key={i} className="flex items-center gap-2">
-              <span className="w-[26px] font-display text-xl font-bold text-muted">{i + 1}ª</span>
               <input
                 type="text"
                 inputMode="decimal"
                 aria-label={`Carga em kg da ${i + 1}ª série`}
-                placeholder="kg"
-                value={row.kg}
+                placeholder={idle && row.kg !== '' ? row.kg : 'kg'}
+                value={idle ? '' : row.kg}
                 onChange={(event) => update(i, 'kg', event)}
                 {...selectOnFocus}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`w-24 ${cell} ${set.kg === null && !blank ? 'border-chalk' : 'border-transparent'}`}
               />
-              <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
+              <span aria-hidden="true" className="w-4 text-center text-muted">×</span>
               <input
                 type="text"
                 inputMode="numeric"
                 aria-label={`Repetições da ${i + 1}ª série`}
-                placeholder="reps"
-                value={row.reps}
+                placeholder={idle && row.reps !== '' ? row.reps : 'reps'}
+                value={idle ? '' : row.reps}
                 onChange={(event) => update(i, 'reps', event)}
                 {...selectOnFocus}
-                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`w-20 ${cell} ${set.reps === null && !blank ? 'border-chalk' : 'border-transparent'}`}
               />
-              <span className={`flex-1 text-right font-display text-[22px] font-bold ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
-                {done ? formatKg(set.kg! * set.reps!) : blank ? '–' : 'falta'}
+              <span className={`flex-1 text-right font-display text-lg font-bold ${done ? '' : 'text-muted'}`}>
+                {done ? formatKg(set.kg! * set.reps!) : blank ? '' : 'falta'}
               </span>
             </div>
           )
         })}
       </div>
 
-      {!solo && (
-      <>
-      <div className="mt-[18px] mb-2">
-        <SectionLabel>
-          {past === undefined ? 'Placar ao vivo' : 'Placar do dia'} · {exercise.name}
-        </SectionLabel>
-      </div>
-      <ol className="m-0 flex list-none flex-col gap-1 p-0">
-        {board.map((member, at) => (
-          <li key={member.userId} className={`flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${member.userId === target.userId ? 'bg-lime text-ink' : 'bg-surface'}`}>
-            <span className="w-7 font-display text-lg font-bold">{member.position ?? at + 1}º</span>
-            <span className="flex-1 text-sm font-semibold">{member.isMe ? 'Você' : member.nickname}</span>
-            <span className="font-display text-xl font-bold">{formatKg(member.volume)} kg</span>
-          </li>
-        ))}
-      </ol>
-      </>
-      )}
-
-      <div className="mt-auto flex flex-col gap-2 pt-6">
-        {half > 0 ? (
-          <span role="status" className="text-center text-[13px] font-semibold text-warn">
-            {half === 1
-              ? 'Uma série tem só carga ou só reps. Complete ou apague pra salvar.'
-              : `${half} séries têm só carga ou só reps. Complete ou apague pra salvar.`}
+      <div className="mt-auto flex flex-col gap-2 pt-8">
+        {half > 0 && (
+          <span role="status" className="text-center text-sm font-semibold text-chalk">
+            {half === 1 ? 'Uma série está incompleta.' : `${half} séries estão incompletas.`}
           </span>
-        ) : done > 0 && skipped > 0 ? (
-          <span role="status" className="text-center text-[13px] font-semibold text-muted">
-            {skipped === 1 ? 'A série em branco fica como não feita.' : `As ${skipped} séries em branco ficam como não feitas.`}
-          </span>
-        ) : null}
+        )}
         {error !== null && <ErrorNote>{error}</ErrorNote>}
         {savedHere && (
-          <span role="status" className="text-center text-[13px] font-semibold text-muted">
+          <span role="status" className="text-center text-sm font-semibold text-muted">
             Salvo.
           </span>
         )}
         <PrimaryButton type="button" disabled={!canSave || sending} onClick={() => save(false)}>
-          {sending ? 'Salvando…' : deleting ? 'Apagar séries' : 'Salvar e voltar pra lista'}
+          {sending ? 'Salvando…' : deleting ? 'Apagar séries' : 'Salvar e voltar'}
         </PrimaryButton>
         {!deleting && (
           <TextButton type="button" disabled={!canSave || sending} onClick={() => save(true)}>

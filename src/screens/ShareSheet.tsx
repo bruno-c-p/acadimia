@@ -6,8 +6,8 @@ import { weekRange } from '../lib/date'
 import { rank } from '../lib/score'
 import type { Day } from '../lib/score'
 import { canShareFiles, renderShareImage, shareImage, rankingCard, SHARE_FORMATS as FORMATS, summarize, type RankingCard, type ShareFormat, type ShareKind } from '../lib/shareCard'
-import { ErrorNote } from '../lib/ui'
-import { BottomSheet, CardPreview, Choices, SheetActions } from './BottomSheet'
+import { ErrorNote, Segmented } from '../lib/ui'
+import { BottomSheet, CardPreview, SheetActions } from './BottomSheet'
 
 type Rendered = { blob: Blob; url: string }
 type Key = `${ShareKind}-${ShareFormat}`
@@ -102,8 +102,8 @@ export default function ShareSheet({
 
   return (
     <BottomSheet title="Compartilhar" onClose={onClose}>
-      <Choices label="O que compartilhar" options={kinds} value={kind} onChange={setKind} />
-      <Choices label="Formato da imagem" options={FORMATS} value={format} onChange={setFormat} tone="surface" />
+      <Segmented on="surface" label="O que compartilhar" options={kinds} value={kind} onChange={setKind} />
+      <Segmented on="surface" label="Formato da imagem" options={FORMATS} value={format} onChange={setFormat} />
       <CardPreview
         format={format}
         url={current?.url}
@@ -112,7 +112,7 @@ export default function ShareSheet({
       />
       {failed && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
       {note !== null && (
-        <span role="status" className="text-center text-[13px] font-semibold text-lime">
+        <span role="status" className="text-center text-sm font-semibold text-muted">
           {note}
         </span>
       )}

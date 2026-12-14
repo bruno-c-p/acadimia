@@ -25,13 +25,13 @@ export default function RecordToast() {
         type="button"
         role="status"
         onClick={dismissCelebration}
-        className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-lime py-3 pr-4 pl-4 text-left text-ink shadow-lg shadow-black/40"
+        className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-lg bg-lime px-4 py-3 text-left text-ink shadow-lg"
       >
-        <span aria-hidden="true" className="font-display text-[34px] leading-none font-bold">PR</span>
+        <span aria-hidden="true" className="font-display text-xl font-bold">PR</span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-semibold">Recorde novo em {celebration.name.toLowerCase()}!</span>
-          <span className="text-[13px]">
-            {formatKg(celebration.kg)} kg × {celebration.reps}. Antes: {formatKg(celebration.previous.kg)} kg × {celebration.previous.reps}.
+          <span className="truncate text-base font-semibold">Recorde em {celebration.name.toLowerCase()}</span>
+          <span className="text-sm">
+            {formatKg(celebration.kg)} kg × {celebration.reps} · antes {formatKg(celebration.previous.kg)} kg × {celebration.previous.reps}
           </span>
         </span>
       </button>

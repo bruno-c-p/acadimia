@@ -3,27 +3,26 @@ import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
+import { formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
 import { messageFor } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { exerciseHref } from '../lib/history'
 import { lazyScreen } from '../lib/lazy'
 import { profileStats } from '../lib/profile'
 import { recapPeriods } from '../lib/recap'
-import { initials, type Day } from '../lib/score'
+import type { Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
-import { ErrorNote, Field, Heading, Icon, Notice, PrimaryButton, SectionLabel, TabScreen, TextButton } from '../lib/ui'
+import { CHEVRON, ErrorNote, Field, Header, Icon, LIST, Notice, PrimaryButton, ROUND, ROW, RowText, Section, TabScreen, TextButton } from '../lib/ui'
 
 const RecapSheet = lazyScreen(() => import('./RecapSheet'))
 
 type Props = {
   day: Day
   groupId: Id<'groups'>
-  groups?: { groupId: Id<'groups'>; name: string }[]
   onSignOut: () => void
 }
 
-export default function Profile({ day, groupId, groups, onSignOut }: Props) {
+export default function Profile({ day, groupId, onSignOut }: Props) {
   const today = todayKey()
   const profile = useQuery(api.profile.mine, { groupId, today })
   const me = day.members.find((member) => member.isMe)
@@ -34,35 +33,16 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
 
   return (
     <TabScreen current="profile" isAdmin={day.isAdmin} solo={solo}>
-      <Heading eyebrow={day.group.name} title="Perfil" />
-
       {editing ? (
         <EditName groupId={groupId} current={nickname} onDone={() => setEditing(false)} />
       ) : (
-        <div className="mt-[18px] flex items-center gap-3.5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
-            {initials(nickname)}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
-            <span className="flex items-center gap-2 text-[13px] text-muted">
-              {day.isAdmin && !solo && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
-              {solo ? 'treino solo' : groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${count(day.members.length, 'pessoa', 'pessoas')} no grupo`}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            disabled={nickname === ''}
-            aria-label="Editar nome"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk disabled:text-muted"
-          >
+        <Header title={nickname}>
+          <button type="button" onClick={() => setEditing(true)} disabled={nickname === ''} aria-label="Editar nome" className={`${ROUND} disabled:text-muted`}>
             <Icon d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4" size={18} />
           </button>
-        </div>
+        </Header>
       )}
 
-      {profile != null && profile.days.some((item) => item.volume > 0) && <RecapButton onClick={() => setRecap(true)} />}
       {recap && (
         <Suspense fallback={null}>
           <RecapSheet groupId={groupId} onClose={() => setRecap(false)} />
@@ -75,25 +55,36 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
         <Numbers days={profile.days} records={profile.records} today={today} solo={solo} />
       )}
 
-      <div className="mt-6 flex flex-col gap-1">
-        <a
-          href={`#/dia/${today}`}
-          className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline"
-        >
-          {day.isAdmin && !solo ? 'Corrigir séries (suas ou do grupo)' : 'Corrigir séries de outro dia'}
-        </a>
-        {solo && (
-          <a href="#/importar" className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">
-            Importar treinos do Hevy
-          </a>
+      <ul className={`mt-8 ${LIST}`}>
+        {profile != null && profile.days.some((item) => item.volume > 0) && (
+          <li>
+            <RecapButton onClick={() => setRecap(true)} />
+          </li>
         )}
-        <a href="#/convidar" className="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">
-          {solo ? 'Grupos' : 'Grupos e convites'}
-        </a>
-        <TextButton type="button" onClick={onSignOut} className="text-muted">
-          Sair desta conta
-        </TextButton>
-      </div>
+        <li>
+          <a href={`#/dia/${today}`} className={ROW}>
+            <RowText title="Corrigir séries" />
+            <Icon d={CHEVRON} size={16} className="shrink-0 text-muted" />
+          </a>
+        </li>
+        {solo && (
+          <li>
+            <a href="#/importar" className={ROW}>
+              <RowText title="Importar do Hevy" />
+              <Icon d={CHEVRON} size={16} className="shrink-0 text-muted" />
+            </a>
+          </li>
+        )}
+        <li>
+          <a href="#/convidar" className={ROW}>
+            <RowText title={solo ? 'Grupos' : 'Grupos e convites'} />
+            <Icon d={CHEVRON} size={16} className="shrink-0 text-muted" />
+          </a>
+        </li>
+      </ul>
+      <TextButton type="button" onClick={onSignOut} tone="muted" className="mt-4">
+        Sair desta conta
+      </TextButton>
     </TabScreen>
   )
 }
@@ -105,13 +96,9 @@ function RecapButton({ onClick }: { onClick: () => void }) {
     return period.kind === 'year' ? period.label : period.label.toLowerCase()
   })
   return (
-    <button type="button" onClick={onClick} className="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Retrospectiva</span>
-        <span className="font-display text-[26px] leading-none font-bold">Seu {label} num card</span>
-        <span className="text-[13px] leading-[1.35] text-muted">Volume, exercício favorito, maior carga e recordes, pronto pros Stories.</span>
-      </span>
-      <Icon d="M9 5l7 7-7 7" size={18} className="shrink-0 text-muted" />
+    <button type="button" onClick={onClick} className={ROW}>
+      <RowText title={`Retrospectiva ${label}`} />
+      <Icon d={CHEVRON} size={16} className="shrink-0 text-muted" />
     </button>
   )
 }
@@ -139,11 +126,10 @@ function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current
   }
 
   return (
-    <form onSubmit={submit} className="mt-[18px] flex flex-col gap-3">
+    <form onSubmit={submit} className="flex flex-col gap-3">
       <Field
         id="profile-nickname"
         label="Seu nome no grupo"
-        hint="É assim que você aparece no ranking e nos cards deste grupo."
         value={value}
         onChange={(event) => setValue(event.target.value)}
         maxLength={16}
@@ -155,7 +141,7 @@ function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current
       <PrimaryButton type="submit" disabled={saving || trimmed === ''}>
         {saving ? 'Salvando…' : 'Salvar'}
       </PrimaryButton>
-      <TextButton type="button" onClick={onDone} disabled={saving} className="text-muted">
+      <TextButton type="button" onClick={onDone} disabled={saving} tone="muted">
         Cancelar
       </TextButton>
     </form>
@@ -174,13 +160,13 @@ function Numbers({ days, records, today, solo }: { days: Data['days']; records: 
 
   if (days.length === 0) {
     return (
-      <Notice className="mt-6">
+      <Notice>
         {solo ? (
           <>
-            Nenhum treino ainda. Monte o de hoje na aba Montar ou <a href="#/importar" className="font-semibold text-lime">importe seu histórico do Hevy</a>.
+            Nenhum treino ainda. <a href="#/importar" className="font-semibold text-lime">Importar do Hevy</a>
           </>
         ) : (
-          'Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.'
+          'Nenhum treino publicado ainda.'
         )}
       </Notice>
     )
@@ -188,106 +174,85 @@ function Numbers({ days, records, today, solo }: { days: Data['days']; records: 
 
   return (
     <>
-      <div className="mt-5 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
-        <span className="text-xs font-semibold tracking-[0.08em] uppercase">{solo ? 'Volume total' : 'Volume total no grupo'}</span>
-        <span className="font-display text-[56px] leading-[0.95] font-bold">{formatKg(stats.total)} kg</span>
-        <span className="text-[13px] leading-[1.35]">
-          {stats.best === null ? 'Nada registrado ainda.' : `Melhor dia: ${formatKg(stats.best.volume)} kg em ${shortDate(stats.best.date)}.`}
-        </span>
+      <div className="mt-6 flex flex-col">
+        <span className="font-display text-2xl font-bold">{formatKg(stats.total)} kg</span>
+        {stats.best !== null && (
+          <span className="text-sm text-muted">
+            Melhor dia {formatKg(stats.best.volume)} kg · {shortDate(stats.best.date)}
+          </span>
+        )}
       </div>
 
-      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+      <div className="mt-6 grid grid-cols-3 gap-4">
         {solo ? (
           <>
-            <Stat value={`${stats.trained}`} label={stats.trained === 1 ? 'treino' : 'treinos'} />
-            <Stat value={`${week}`} label="nos últimos 7 dias" highlight={week >= 3} />
-            <Stat value={`${records.length}`} label={records.length === 1 ? 'exercício' : 'exercícios'} />
+            <Stat value={stats.trained} label={stats.trained === 1 ? 'treino' : 'treinos'} />
+            <Stat value={week} label="em 7 dias" />
+            <Stat value={records.length} label={records.length === 1 ? 'exercício' : 'exercícios'} />
           </>
         ) : (
           <>
-        <Stat value={`${stats.trained}`} label={`de ${stats.workouts} treinos`} />
-        <Stat value={`${stats.streak}`} label={stats.streak === 1 ? 'treino seguido' : 'seguidos'} highlight={stats.streak >= 3} />
-          <Stat value={`${stats.wins}`} label={stats.wins === 1 ? 'vez em 1º' : 'vezes em 1º'} highlight={stats.wins > 0} />
+            <Stat value={stats.trained} label={`de ${stats.workouts} treinos`} />
+            <Stat value={stats.streak} label={stats.streak === 1 ? 'seguido' : 'seguidos'} />
+            <Stat value={stats.wins} label={stats.wins === 1 ? 'vez em 1º' : 'vezes em 1º'} />
           </>
         )}
       </div>
 
-      <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-        <SectionLabel>Últimos treinos</SectionLabel>
-        {!solo && <span className="text-xs text-muted">lima = 1º lugar</span>}
-      </div>
-      <div className="flex h-[96px] items-end gap-1.5 rounded-2xl bg-surface px-3 pt-3 pb-2" role="img" aria-label="Volume nos últimos treinos">
-        {recent.map((item) => (
-          <div key={item.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <div
-              className={`w-full rounded-t-md ${item.volume <= 0 ? 'bg-line' : item.position === 1 ? 'bg-lime' : 'bg-line-strong'}`}
-              style={{ height: item.volume <= 0 ? 3 : `${Math.max(6, (item.volume / tallest) * 100)}%` }}
-            />
-            <span className="text-[10px] leading-none text-muted">{Number(item.date.slice(8))}</span>
-          </div>
-        ))}
-      </div>
+      <Section title="Últimos treinos">
+        <div className="flex h-24 items-end gap-1" role="img" aria-label="Volume nos últimos treinos">
+          {recent.map((item) => (
+            <div key={item.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+              <div
+                className={`w-full ${item.volume > 0 && item.position === 1 && !solo ? 'bg-lime' : 'bg-muted/30'}`}
+                style={{ height: item.volume <= 0 ? 2 : `${Math.max(6, (item.volume / tallest) * 100)}%` }}
+              />
+              <span className="text-xs text-muted">{Number(item.date.slice(8))}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
 
       {records.length > 0 && (
-        <>
-          <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-            <SectionLabel>Recordes</SectionLabel>
-            <span className="text-xs text-muted">toque pra ver a evolução</span>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <Section title="Recordes">
+          <ul className={LIST}>
             {records.map((record) => (
               <li key={record.name}>
-                <a href={exerciseHref(record.name)} className="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[15px] font-semibold">{record.name}</span>
-                  <span className="text-xs text-muted">{shortDate(record.date)}</span>
-                </span>
-                <span className="font-display text-[22px] font-bold">
-                  {formatKg(record.kg)} kg <span className="text-muted">× {record.reps}</span>
-                </span>
-                <Icon d="M9 5l7 7-7 7" size={16} className="shrink-0 text-muted" />
+                <a href={exerciseHref(record.name)} className={ROW}>
+                  <RowText title={record.name} meta={shortDate(record.date)} />
+                  <span className="font-display text-lg font-bold">
+                    {formatKg(record.kg)} kg <span className="text-muted">× {record.reps}</span>
+                  </span>
                 </a>
               </li>
             ))}
           </ul>
-        </>
+        </Section>
       )}
 
       {history.length > 0 && (
-        <>
-          <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-            <SectionLabel>Histórico</SectionLabel>
-            <span className="text-xs text-muted">toque pra corrigir</span>
-          </div>
-          <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <Section title="Histórico">
+          <ol className={LIST}>
             {history.map((item) => (
               <li key={item.date}>
-                <a href={`#/dia/${item.date}`} className="flex h-[52px] items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
-                  {!solo && <span className={`w-9 font-display text-xl font-bold ${item.position === 1 ? 'text-lime' : ''}`}>{item.position}º</span>}
-                  <span className="flex flex-1 flex-col">
-                    <span className="text-[15px] font-semibold">{item.date === today ? 'Hoje' : shortDate(item.date)}</span>
-                    {!solo && (
-                      <span className="text-xs text-muted">
-                        de {count(item.people, 'pessoa', 'pessoas')}
-                      </span>
-                    )}
-                  </span>
-                  <span className="font-display text-[22px] font-bold">{formatKg(item.volume)} kg</span>
+                <a href={`#/dia/${item.date}`} className={ROW}>
+                  <RowText title={item.date === today ? 'Hoje' : shortDate(item.date)} meta={solo ? undefined : `${item.position}º de ${item.people}`} />
+                  <span className="font-display text-lg font-bold">{formatKg(item.volume)} kg</span>
                 </a>
               </li>
             ))}
           </ol>
-        </>
+        </Section>
       )}
     </>
   )
 }
 
-function Stat({ value, label, highlight = false }: { value: string; label: string; highlight?: boolean }) {
+function Stat({ value, label }: { value: number; label: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-surface px-3.5 py-3">
-      <span className={`font-display text-[34px] leading-none font-bold ${highlight ? 'text-lime' : ''}`}>{value}</span>
-      <span className="text-xs leading-tight text-muted">{label}</span>
+    <div className="flex flex-col">
+      <span className="font-display text-xl font-bold">{value}</span>
+      <span className="text-xs text-muted">{label}</span>
     </div>
   )
 }

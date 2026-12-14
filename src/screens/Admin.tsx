@@ -2,12 +2,13 @@ import { useMutation, useQuery } from 'convex/react'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
-import { count, longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
+import { longDate, shortDate, upcomingDays, weekdayName } from '../lib/date'
 import { suggestNames } from '../lib/exerciseNames'
 import { useAction } from '../lib/errors'
 import { Bone, TextBone } from '../lib/skeleton'
-import { AdminListSkeleton, CopyListSkeleton, DAY_PENDING } from './Skeletons'
-import { ErrorNote, Heading, Icon, PrimaryButton, SectionLabel, TabScreen } from '../lib/ui'
+import { AdminListSkeleton, CopyListSkeleton } from './Skeletons'
+import { DayPicker } from './DayPicker'
+import { ErrorNote, Header, Icon, INPUT, LIST, Notice, PRIMARY, PrimaryButton, ROW, RowText, SecondaryButton, Section, Segmented, TabScreen } from '../lib/ui'
 
 const SET_CHOICES = [2, 3, 4, 5]
 
@@ -46,146 +47,86 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
 
   return (
     <TabScreen current="admin" isAdmin solo={solo}>
-      <Heading eyebrow={day === undefined ? <TextBone>Só o admin vê esta aba</TextBone> : solo ? 'Treino solo' : 'Só o admin vê esta aba'} title="Montar treino" />
+      <Header title="Montar" />
 
-      <div role="group" aria-label="Dia do treino" className="mt-4 grid grid-cols-5 gap-1.5">
-        {days.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={date === item.key}
-            onClick={() => { setDate(item.key); setError(null); setEditing(null); setCopying(false) }}
-            className={`flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl ${date === item.key ? 'bg-chalk text-ink' : planned === undefined ? DAY_PENDING : withWorkout.has(item.key) ? 'bg-surface text-muted' : 'border border-dashed border-line-strong text-muted'}`}
-          >
-            <span className="text-[11px] font-semibold uppercase">{item.weekday}</span>
-            <span className="font-display text-[22px] leading-none font-bold">{item.day}</span>
-          </button>
-        ))}
+      <div className="mt-6">
+        <DayPicker
+          label="Dia do treino"
+          days={days}
+          selected={date}
+          planned={planned === undefined ? undefined : withWorkout}
+          onPick={(key) => { setDate(key); setError(null); setEditing(null); setCopying(false) }}
+        />
       </div>
 
-      <div className="mt-5 mb-2.5">
-        <SectionLabel>
-          {day === undefined ? (
-            <TextBone>{longDate(date)} · 4 exercícios</TextBone>
-          ) : (
-            <>
-              {longDate(date)} · {count(exercises.length, 'exercício', 'exercícios')}
-              {solo ? '' : status === 'published' ? ' · publicado' : status === 'draft' ? ' · rascunho' : ''}
-            </>
-          )}
-        </SectionLabel>
-      </div>
-
-      {day === undefined ? (
-        <AdminListSkeleton />
-      ) : exercises.length === 0 ? (
-        <p className="m-0 rounded-[14px] bg-surface px-4 py-3.5 text-sm text-muted">Nenhum exercício neste dia ainda. Adicione o primeiro abaixo.</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {exercises.map((exercise, index) =>
-            editing === exercise.exerciseId ? (
-              <EditExercise
-                key={exercise.exerciseId}
-                name={exercise.name}
-                sets={exercise.sets}
-                usedNames={usedNames}
-                busy={busy}
-                onCancel={() => setEditing(null)}
-                onSave={(newName, newSets) =>
-                  void run(async () => {
-                    await updateExercise({ exerciseId: exercise.exerciseId, name: newName, sets: newSets })
-                    setEditing(null)
-                  })
-                }
-              />
-            ) : (
-              <li key={exercise.exerciseId} className="flex h-[60px] items-center rounded-[14px] bg-surface pr-1">
-                <button
-                  type="button"
-                  aria-label={`Editar ${exercise.name}`}
-                  disabled={busy}
-                  onClick={() => { setEditing(exercise.exerciseId); setError(null) }}
-                  className="flex h-full min-w-0 flex-1 flex-col items-start justify-center gap-0.5 pl-4 text-left"
-                >
-                  <span className="w-full truncate text-base font-semibold">{exercise.name}</span>
-                  <span className="text-xs text-muted">{exercise.sets} séries · toque pra editar</span>
-                </button>
-                <IconButton
-                  label={`Subir ${exercise.name}`}
-                  path="M6 15l6-6 6 6"
-                  disabled={busy || index === 0}
-                  onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'up' }))}
+      <Section
+        title={longDate(date)}
+        aside={day === undefined ? <TextBone>publicado</TextBone> : solo ? undefined : status === 'published' ? 'publicado' : status === 'draft' ? 'rascunho' : undefined}
+        className="mt-6"
+      >
+        {day === undefined ? (
+          <AdminListSkeleton />
+        ) : exercises.length === 0 ? (
+          <Notice className="">Nenhum exercício ainda.</Notice>
+        ) : (
+          <ul className={LIST}>
+            {exercises.map((exercise, index) =>
+              editing === exercise.exerciseId ? (
+                <EditExercise
+                  key={exercise.exerciseId}
+                  name={exercise.name}
+                  sets={exercise.sets}
+                  usedNames={usedNames}
+                  busy={busy}
+                  onCancel={() => setEditing(null)}
+                  onSave={(newName, newSets) =>
+                    void run(async () => {
+                      await updateExercise({ exerciseId: exercise.exerciseId, name: newName, sets: newSets })
+                      setEditing(null)
+                    })
+                  }
                 />
-                <IconButton
-                  label={`Descer ${exercise.name}`}
-                  path="M6 9l6 6 6-6"
-                  disabled={busy || index === exercises.length - 1}
-                  onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'down' }))}
-                />
-                <IconButton
-                  label={`Remover ${exercise.name}`}
-                  path="M6 6l12 12M18 6L6 18"
-                  disabled={busy}
-                  onClick={() => {
-                    if (hasEntries && !window.confirm(`Remover ${exercise.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.`)) return
-                    void run(() => removeExercise({ exerciseId: exercise.exerciseId }))
-                  }}
-                />
-              </li>
-            ),
-          )}
-        </ul>
-      )}
+              ) : (
+                <li key={exercise.exerciseId} className="flex min-h-14 items-center pr-1">
+                  <button
+                    type="button"
+                    aria-label={`Editar ${exercise.name}`}
+                    disabled={busy}
+                    onClick={() => { setEditing(exercise.exerciseId); setError(null) }}
+                    className="flex min-h-14 min-w-0 flex-1 items-center py-2 pl-4 text-left text-chalk"
+                  >
+                    <RowText title={exercise.name} meta={`${exercise.sets} séries`} />
+                  </button>
+                  <IconButton
+                    label={`Subir ${exercise.name}`}
+                    path="M6 15l6-6 6 6"
+                    disabled={busy || index === 0}
+                    onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'up' }))}
+                  />
+                  <IconButton
+                    label={`Descer ${exercise.name}`}
+                    path="M6 9l6 6 6-6"
+                    disabled={busy || index === exercises.length - 1}
+                    onClick={() => void run(() => moveExercise({ exerciseId: exercise.exerciseId, direction: 'down' }))}
+                  />
+                  <IconButton
+                    label={`Remover ${exercise.name}`}
+                    path="M6 6l12 12M18 6L6 18"
+                    disabled={busy}
+                    onClick={() => {
+                      if (hasEntries && !window.confirm(`Remover ${exercise.name}? As séries já registradas nele são apagadas.`)) return
+                      void run(() => removeExercise({ exerciseId: exercise.exerciseId }))
+                    }}
+                  />
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+      </Section>
 
-      {copying ? (
-        <div className="mt-3.5 flex flex-col gap-2 rounded-2xl border border-line-strong p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">Copiar de outro dia</span>
-            <button type="button" onClick={() => setCopying(false)} className="h-9 px-2 text-[13px] font-semibold text-muted">
-              Fechar
-            </button>
-          </div>
-          {recent === undefined ? (
-            <CopyListSkeleton />
-          ) : recent.length === 0 ? (
-            <p className="m-0 text-sm text-muted">Nenhum treino antes deste dia pra copiar.</p>
-          ) : (
-            recent.map((item) => (
-              <button
-                key={item.date}
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await copyFrom({ groupId, date, fromDate: item.date })
-                    setCopying(false)
-                  })
-                }
-                className="flex flex-col items-start gap-0.5 rounded-xl bg-surface px-3.5 py-2.5 text-left"
-              >
-                <span className="text-sm font-semibold">{shortDate(item.date)} · {count(item.exercises.length, 'exercício', 'exercícios')}</span>
-                <span className="line-clamp-2 text-xs text-muted">{item.exercises.map((e) => e.name).join(', ')}</span>
-              </button>
-            ))
-          )}
-          {exercises.length > 0 && (recent?.length ?? 0) > 0 && (
-            <span className="text-xs text-muted">Os exercícios entram depois dos que já estão aqui.</span>
-          )}
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => { setCopying(true); setEditing(null); setError(null) }}
-          className="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
-        >
-          <Icon d="M9 9h11v11H9zM5 15H4V4h11v1" size={18} />
-          Copiar de outro dia
-        </button>
-      )}
-
-      <form onSubmit={add} className="mt-3.5 flex flex-col gap-2.5 rounded-2xl border border-dashed border-line-strong p-3.5">
-        <label htmlFor="novo-exercicio" className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
+      <form onSubmit={add} className="mt-4 flex flex-col gap-2">
+        <label htmlFor="novo-exercicio" className="sr-only">
           Novo exercício
         </label>
         <input
@@ -193,31 +134,68 @@ export default function Admin({ groupId, initialDate }: { groupId: Id<'groups'>;
           type="text"
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Ex.: Supino reto"
+          placeholder="Novo exercício"
           maxLength={40}
           autoComplete="off"
-          className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
+          className={INPUT}
         />
         <NameSuggestions typed={name} usedNames={usedNames} onPick={setName} />
-        <SetChoices choices={SET_CHOICES} value={sets} onChange={setSets} />
-        <button type="submit" disabled={busy || name.trim() === ''} className="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">
-          Adicionar ao treino
-        </button>
+        {name.trim() !== '' && (
+          <>
+            <SetChoices choices={SET_CHOICES} value={sets} onChange={setSets} />
+            <SecondaryButton type="submit" disabled={busy}>
+              Adicionar
+            </SecondaryButton>
+          </>
+        )}
       </form>
 
-      <div className="mt-4 flex flex-col gap-2">
+      {copying ? (
+        <Section title="Copiar de outro dia" aside={<button type="button" onClick={() => setCopying(false)} className="text-sm font-semibold text-muted">Fechar</button>} className="mt-6">
+          {recent === undefined ? (
+            <CopyListSkeleton />
+          ) : recent.length === 0 ? (
+            <Notice className="">Nenhum treino antes deste dia.</Notice>
+          ) : (
+            <ul className={LIST}>
+              {recent.map((item) => (
+                <li key={item.date}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await copyFrom({ groupId, date, fromDate: item.date })
+                        setCopying(false)
+                      })
+                    }
+                    className={ROW}
+                  >
+                    <RowText title={shortDate(item.date)} meta={item.exercises.map((e) => e.name).join(', ')} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      ) : (
+        <SecondaryButton type="button" disabled={busy} onClick={() => { setCopying(true); setEditing(null); setError(null) }} className="mt-2">
+          <Icon d="M9 9h11v11H9zM5 15H4V4h11v1" size={18} />
+          Copiar de outro dia
+        </SecondaryButton>
+      )}
+
+      <div className="mt-8 flex flex-col gap-2">
         {error !== null && <ErrorNote>{error}</ErrorNote>}
         {day === undefined ? (
-          <Bone className="h-14 rounded-2xl" />
+          <Bone className="h-14 rounded-lg" />
         ) : solo ? (
           exercises.length > 0 && (
-            <a href="#/" className="flex h-14 items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">
+            <a href="#/" className={PRIMARY}>
               {date === days[0].key ? 'Bora treinar' : 'Pronto'}
             </a>
           )
-        ) : status === 'published' ? (
-          <p className="m-0 text-center text-[13px] text-muted">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>
-        ) : (
+        ) : status === 'published' ? null : (
           <PrimaryButton type="button" disabled={busy || exercises.length === 0} onClick={() => void run(() => publish({ groupId, date }))}>
             Publicar treino de {date === days[0].key ? 'hoje' : weekdayName(date)}
           </PrimaryButton>
@@ -239,39 +217,25 @@ function NameSuggestions({ typed, usedNames, onPick }: { typed: string; usedName
   const suggestions = suggestNames(typed, usedNames)
   if (suggestions.length === 0) return null
   return (
-    <div role="group" aria-label="Nomes que você já usou" className="flex flex-col gap-1.5">
-      <span className="text-xs text-muted">Já usou um destes? Escolha pra juntar o histórico.</span>
-      <div className="flex flex-wrap gap-1.5">
-        {suggestions.map((suggestion) => (
-          <button
-            key={suggestion}
-            type="button"
-            onClick={() => onPick(suggestion)}
-            className="h-10 max-w-full truncate rounded-full border border-line-strong bg-surface-2 px-3.5 text-sm font-semibold text-chalk"
-          >
-            {suggestion}
-          </button>
-        ))}
-      </div>
+    <div role="group" aria-label="Nomes que você já usou" className="flex flex-wrap gap-2">
+      {suggestions.map((suggestion) => (
+        <button key={suggestion} type="button" onClick={() => onPick(suggestion)} className="h-10 max-w-full truncate rounded-full bg-surface px-4 text-sm font-semibold text-chalk">
+          {suggestion}
+        </button>
+      ))}
     </div>
   )
 }
 
-function SetChoices({ choices, value, onChange }: { choices: number[]; value: number; onChange: (sets: number) => void }) {
+function SetChoices({ choices, value, onChange, on }: { choices: number[]; value: number; onChange: (sets: number) => void; on?: 'ink' | 'surface' }) {
   return (
-    <div role="group" aria-label="Número de séries" className="grid auto-cols-fr grid-flow-col gap-1.5">
-      {choices.map((choice) => (
-        <button
-          key={choice}
-          type="button"
-          aria-pressed={value === choice}
-          onClick={() => onChange(choice)}
-          className={`h-11 rounded-[10px] text-[13px] font-semibold ${value === choice ? 'bg-lime text-ink' : 'border border-line-strong text-chalk'}`}
-        >
-          {choice} séries
-        </button>
-      ))}
-    </div>
+    <Segmented
+      on={on}
+      label="Número de séries"
+      options={choices.map((choice) => ({ value: String(choice), label: `${choice} séries` }))}
+      value={String(value)}
+      onChange={(choice) => onChange(Number(choice))}
+    />
   )
 }
 
@@ -300,10 +264,10 @@ function EditExercise({
           event.preventDefault()
           onSave(name, sets)
         }}
-        className="flex flex-col gap-2.5 rounded-[14px] border-2 border-lime bg-surface p-3"
+        className="flex flex-col gap-2 p-2"
       >
-        <label htmlFor="editar-exercicio" className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">
-          Editar exercício
+        <label htmlFor="editar-exercicio" className="sr-only">
+          Nome do exercício
         </label>
         <input
           id="editar-exercicio"
@@ -313,19 +277,18 @@ function EditExercise({
           maxLength={40}
           autoComplete="off"
           autoFocus
-          className="h-12 rounded-xl border border-line-strong bg-ink px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime"
+          className="h-14 w-full rounded-lg border-2 border-transparent bg-ink px-4 text-base text-chalk outline-none focus:border-lime"
         />
         <NameSuggestions typed={name === initialName ? '' : name} usedNames={usedNames} onPick={setName} />
-        <SetChoices choices={choices} value={sets} onChange={setSets} />
-        <span className="text-xs text-muted">As séries já lançadas continuam valendo.</span>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button type="button" onClick={onCancel} className="h-11 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk">
+        <SetChoices choices={choices} value={sets} onChange={setSets} on="surface" />
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onCancel} className="h-12 rounded-lg text-sm font-semibold text-muted">
             Cancelar
           </button>
           <button
             type="submit"
             disabled={busy || name.trim() === '' || (name.trim() === initialName && sets === initialSets)}
-            className="h-11 rounded-[10px] bg-lime text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted"
+            className="h-12 rounded-lg bg-lime text-sm font-semibold text-ink disabled:bg-ink disabled:text-muted"
           >
             Salvar
           </button>
