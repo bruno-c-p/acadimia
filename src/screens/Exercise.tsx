@@ -7,7 +7,7 @@ import { count, formatKg, shortDate } from '../lib/date'
 import { chartPoints } from '../lib/history'
 import { dayHref } from '../lib/router'
 import { ExerciseSkeleton } from './Skeletons'
-import { BackLink, Eyebrow, ErrorNote, Icon, Notice, Screen, SectionLabel } from '../lib/ui'
+import { BackLink, Eyebrow, ErrorNote, Notice, Screen, SectionLabel } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
 
 const WIDTH = 320
@@ -23,13 +23,7 @@ export default function Exercise({ groupId, name, today }: { groupId: Id<'groups
   return (
     <Screen>
       <div className="-mt-2 flex items-center justify-between">
-        {window.history.length > 1 ? (
-          <button type="button" onClick={() => window.history.back()} aria-label="Voltar" className="-ml-2 flex h-11 w-11 items-center justify-center text-chalk">
-            <Icon d="M15 5l-7 7 7 7" size={24} />
-          </button>
-        ) : (
-          <BackLink href="#/perfil" label="Voltar para o perfil" />
-        )}
+        <BackLink href="#/perfil" label="Voltar" anywhere />
         <Eyebrow>Evolução</Eyebrow>
         <span className="w-11" />
       </div>

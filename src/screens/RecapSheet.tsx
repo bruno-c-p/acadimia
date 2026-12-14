@@ -5,10 +5,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import { recapPeriods } from '../lib/recap'
 import { drawRecapCard } from '../lib/recapCard'
 import { SHARE_FORMATS, canShareFiles, renderCard, shareImage, type ShareFormat } from '../lib/shareCard'
-import { ErrorNote } from '../lib/ui'
-import { BottomSheet, CardPreview, Choices, SheetActions } from './BottomSheet'
+import { BottomSheet, CardPreview, Choices, SheetActions, type CardImage } from './BottomSheet'
 
-type Rendered = { blob: Blob; url: string; key: string }
 
 export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>; onClose: () => void }) {
   const [{ periods, initial }] = useState(() => recapPeriods())
@@ -16,8 +14,7 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
   const period = periods.find((item) => item.id === periodId) ?? periods[0]
   const [format, setFormat] = useState<ShareFormat>('story')
   const recap = useQuery(api.recap.get, { groupId, from: period.from, to: period.to })
-  const [image, setImage] = useState<Rendered | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [image, setImage] = useState<{ key: string; image: CardImage } | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [sharable] = useState(canShareFiles)
   const key = `${period.id}-${format}`
@@ -32,10 +29,9 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
         if (shown.current !== null) URL.revokeObjectURL(shown.current)
         const url = URL.createObjectURL(blob)
         shown.current = url
-        setImage({ blob, url, key })
-        setFailed(false)
+        setImage({ key, image: { status: 'ready', blob, url } })
       })
-      .catch(() => !cancelled && setFailed(true))
+      .catch(() => !cancelled && setImage({ key, image: { status: 'failed' } }))
     return () => {
       cancelled = true
     }
@@ -47,7 +43,8 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
     [],
   )
 
-  const current = image !== null && image.key === key ? image : undefined
+  const shownImage = image !== null && image.key === key ? image.image : undefined
+  const current = shownImage?.status === 'ready' ? shownImage : undefined
   const empty = recap === null ? 'Não deu pra carregar a retrospectiva.' : recap !== undefined && recap.days === 0 ? `Nenhum treino ${period.phrase} ainda.` : undefined
 
   async function share() {
@@ -63,12 +60,10 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
       <Choices label="Formato da imagem" options={SHARE_FORMATS} value={format} onChange={setFormat} tone="surface" />
       <CardPreview
         format={format}
-        url={current?.url}
-        failed={failed}
+        image={shownImage}
         empty={empty}
         alt={`Prévia da retrospectiva de ${period.kind === 'year' ? period.label : period.label.toLowerCase()} ${format === 'story' ? 'para Stories' : 'em formato quadrado'}`}
       />
-      {failed && <ErrorNote>Não deu pra gerar a imagem neste navegador.</ErrorNote>}
       {note !== null && (
         <span role="status" className="text-center text-[13px] font-semibold text-lime">
           {note}
