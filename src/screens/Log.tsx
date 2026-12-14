@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, longDate, shortDate } from '../lib/date'
-import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
-import { messageFor } from '../lib/errors'
+import { clearDraft, loadDraft, saveDraft, savedKey, type DraftRow } from '../lib/drafts'
+import { useAction } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
-import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
-import { navigate } from '../lib/router'
+import { canSaveRows, editRow, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
+import { bestOf, celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
+import { heavier } from '../../convex/volume'
+import { back } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
@@ -35,12 +36,12 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const lastLoad = logging ? load : undefined
   const backHref = past?.backHref ?? '#/'
   const saveOther = useMutation(api.sets.save)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy: sending, error, run } = useAction()
   const [savedHere, setSavedHere] = useState(false)
+  const [base] = useState(() => savedKey(exercise === undefined ? [] : setsOf(day, exerciseId, targetId)))
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
-    const draft = mine ? loadDraft(exerciseId) : undefined
+    const draft = mine && targetId !== undefined ? loadDraft(targetId, exerciseId, base) : undefined
     return startRows(exercise?.sets ?? 0, saved, draft, lastLoad)
   })
 
@@ -91,36 +92,30 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
-    const next = rows.map((row, at) => (at === i ? { ...row, [field]: clean, auto: field === 'kg' ? false : row.auto, autoReps: field === 'reps' ? false : row.autoReps } : row))
+    const next = rows.map((row, at) => (at === i ? editRow(row, field, clean) : row))
     setRows(next)
     setSavedHere(false)
-    if (mine) saveDraft(exerciseId, next)
+    if (mine) saveDraft(target!.userId, exerciseId, next, base)
   }
 
   async function save(stay: boolean) {
     if (!canSave || sending || target === undefined) return
     const { sets } = read
     if (mine) {
-      const beaten = logging ? newRecord(sets, record) : null
-      if (beaten !== null && record !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous: record })
+      const earlier = bestOf(setsOf(day, exerciseId, target.userId))
+      const previous = record !== undefined && earlier !== null && heavier(earlier, record) ? { ...earlier, date: record.date } : record
+      const beaten = logging ? newRecord(sets, previous) : null
+      if (beaten !== null && previous !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous })
       saveSets(exerciseId, sets)
-      clearDraft(exerciseId)
+      clearDraft(target.userId, exerciseId)
       if (stay) setSavedHere(true)
-      else navigate(backHref)
+      else back(backHref)
       return
     }
-    setSending(true)
-    setError(null)
-    try {
-      await saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets })
-      if (stay) {
-        setSavedHere(true)
-        setSending(false)
-      } else navigate(backHref)
-    } catch (caught) {
-      setError(messageFor(caught))
-      setSending(false)
-    }
+    const saved = await run(() => saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets }))
+    if (!saved) return
+    if (stay) setSavedHere(true)
+    else back(backHref)
   }
 
   return (
@@ -136,7 +131,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       <div className="mt-1 flex flex-col gap-1">
         <h1 className="m-0 font-display text-[40px] leading-none font-bold uppercase">{exercise.name}</h1>
         <span className="text-sm text-muted">
-          {mine ? `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
+          {mine ? exercise.sets === 1 ? 'Volume = carga × reps.' : `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
         </span>
         {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
           <span className="text-sm text-lime">
@@ -144,7 +139,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
           </span>
         )}
         {mine && (
-          <a href={exerciseHref(exercise.name)} className="flex items-center gap-1 text-sm font-semibold text-chalk no-underline">
+          <a href={exerciseHref(exercise.name)} className="-my-3 flex items-center gap-1 py-3 text-sm font-semibold text-chalk no-underline">
             {logging && record !== undefined ? `Recorde: ${formatKg(record.kg)} kg × ${record.reps}` : 'Seu histórico'}
             <span className="text-muted">· ver evolução ›</span>
           </a>
@@ -241,7 +236,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       </>
       )}
 
-      <div className="mt-auto flex flex-col gap-2 pt-6">
+      {/* Fica preso no pé da tela: com o placar ao vivo, o botão sumia abaixo da dobra e cada exercício pedia uma rolagem. */}
+      <div className="sticky bottom-0 z-10 -mx-5 mt-auto flex flex-col gap-2 bg-ink px-5 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-16px_16px_-4px_var(--color-ink)]">
         {half > 0 ? (
           <span role="status" className="text-center text-[13px] font-semibold text-warn">
             {half === 1
@@ -262,6 +258,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
         <PrimaryButton type="button" disabled={!canSave || sending} onClick={() => save(false)}>
           {sending ? 'Salvando…' : deleting ? 'Apagar séries' : 'Salvar e voltar pra lista'}
         </PrimaryButton>
+      </div>
+      <div className="flex flex-col">
         {!deleting && (
           <TextButton type="button" disabled={!canSave || sending} onClick={() => save(true)}>
             Salvar

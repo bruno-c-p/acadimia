@@ -2,7 +2,7 @@ import { Suspense, useState } from 'react'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shortDate } from '../lib/date'
 import { dayStandings, exerciseStandings, mySets, nameList, sameSet, type Day } from '../lib/score'
-import { Heading, Icon, Notice, SectionLabel, TabScreen } from '../lib/ui'
+import { Heading, Icon, Notice, Parts, SectionLabel, TabScreen } from '../lib/ui'
 import { lazyScreen } from '../lib/lazy'
 import { ShareButton } from './ShareButton'
 import { loadShareSheet } from './loaders'
@@ -31,7 +31,7 @@ export default function Today({
 
   return (
     <TabScreen current="today" isAdmin={day.isAdmin} solo={solo}>
-      <Heading eyebrow={`${shortDate(date)} · ${day.group.name}`} title="Treino do dia">
+      <Heading eyebrow={<Parts items={[shortDate(date), day.group.name]} />} title="Treino do dia" fit>
         <div className="flex shrink-0 gap-2">
           <ShareButton label={day.workout !== null ? 'Compartilhar treino' : 'Compartilhar ranking'} onClick={() => setSharing(day)} />
           <a
@@ -106,11 +106,11 @@ export default function Today({
           </div>
           )}
 
-          <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
+          <div className="mt-[22px] mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <SectionLabel>
-              {count(day.exercises.length, 'exercício', 'exercícios')} · {count(done, 'feito', 'feitos')}
+              <Parts items={[count(day.exercises.length, 'exercício', 'exercícios'), count(done, 'feito', 'feitos')]} />
             </SectionLabel>
-            <span className="text-xs text-muted">volume = carga × reps</span>
+            <span className="text-xs whitespace-nowrap text-muted">volume = carga × reps</span>
           </div>
 
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
@@ -130,7 +130,7 @@ export default function Today({
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
-                        {exercise.sets} séries{solo ? '' : ` · ${rivalText}`}
+                        <Parts items={solo ? [count(exercise.sets, 'série', 'séries')] : [count(exercise.sets, 'série', 'séries'), rivalText]} />
                       </span>
                     </div>
                     <a href={`#/registrar/${exercise.exerciseId}`} className="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">
@@ -154,7 +154,13 @@ export default function Today({
                     <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       <span className="text-base font-semibold">{exercise.name}</span>
                       <span className="text-xs text-muted">
-                        {sets.length < exercise.sets ? `${sets.length} de ${exercise.sets}` : sets.length} séries{same ? ` · ${formatKg(same.kg)} kg × ${same.reps}` : ''} · editar
+                        <Parts
+                          items={[
+                            sets.length < exercise.sets ? `${sets.length} de ${exercise.sets} séries` : count(sets.length, 'série', 'séries'),
+                            ...(same ? [`${formatKg(same.kg)} kg × ${same.reps}`] : []),
+                            'editar',
+                          ]}
+                        />
                       </span>
                     </div>
                     <div className="flex flex-col items-end gap-0.5">

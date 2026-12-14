@@ -14,7 +14,6 @@ import type * as history from "../history.js";
 import type * as imports from "../imports.js";
 import type * as invariants from "../invariants.js";
 import type * as lib from "../lib.js";
-import type * as maintenance from "../maintenance.js";
 import type * as profile from "../profile.js";
 import type * as ranking from "../ranking.js";
 import type * as recap from "../recap.js";
@@ -37,7 +36,6 @@ declare const fullApi: ApiFromModules<{
   imports: typeof imports;
   invariants: typeof invariants;
   lib: typeof lib;
-  maintenance: typeof maintenance;
   profile: typeof profile;
   ranking: typeof ranking;
   recap: typeof recap;

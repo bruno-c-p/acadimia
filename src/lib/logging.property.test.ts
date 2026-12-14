@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { DraftRow } from './drafts'
-import { canSaveRows, readRows, startRows, suggestedKg, type LastLoad } from './logging'
+import { canSaveRows, editRow, readRows, startRows, suggestedKg, suggestedRow, type LastLoad } from './logging'
 
 const kg = fc.integer({ min: 1, max: 4000 }).map((quarter) => quarter / 4)
 const reps = fc.integer({ min: 1, max: 999 })
@@ -121,6 +121,52 @@ describe("last time's weights (PR #21)", () => {
         if (load.kg.every((value) => value === null)) expect(suggestion).toBeNull()
         else expect(load.kg).toContain(suggestion)
         if (i < load.kg.length && load.kg[i] !== null) expect(suggestion).toBe(load.kg[i])
+      }),
+    )
+  })
+})
+
+describe("last time's reps (PR #46, PR #48)", () => {
+  const lastWithReps: fc.Arbitrary<LastLoad> = fc
+    .array(fc.option(fc.tuple(kg, fc.option(reps, { nil: null })), { nil: null }), { minLength: 1, maxLength: 8 })
+    .map((sets) => ({ date: '2026-11-25', kg: sets.map((set) => set?.[0] ?? null), reps: sets.map((set) => set?.[1] ?? null) }))
+  const typed = fc.oneof(fc.constant(''), kgText, reps.map(String))
+  const edit = fc.record({ field: fc.constantFrom('kg' as const, 'reps' as const), value: typed })
+  const own = (value: string, auto: boolean | undefined) => value.trim() !== '' && auto !== true
+
+  test('a row counts as blank until something is typed in it, and is half only when one side is missing', () => {
+    fc.assert(
+      fc.property(lastWithReps, fc.nat(9), fc.array(edit, { maxLength: 6 }), (last, i, edits) => {
+        const start = suggestedRow(last, i) ?? { kg: '', reps: '' }
+        const row = edits.reduce((r, e) => editRow(r, e.field, e.value), start)
+        const read = readRows([row])
+        const typedSomething = own(row.kg, row.auto) || own(row.reps, row.autoReps)
+        const hasKg = row.kg.trim() !== ''
+        const hasReps = row.reps.trim() !== ''
+        if (!typedSomething) expect(read.skipped).toBe(1)
+        else if (hasKg && hasReps) expect(read.complete).toBe(1)
+        else expect(read.half).toBe(1)
+      }),
+    )
+  })
+
+  test('clearing the weight of a row with last time\'s reps never blocks saving', () => {
+    fc.assert(
+      fc.property(lastWithReps, fc.nat(9), fc.boolean(), (last, i, hadSaved) => {
+        const start = suggestedRow(last, i)
+        fc.pre(start !== null && start.autoReps === true)
+        const read = readRows([editRow(start!, 'kg', '')])
+        expect(read.half).toBe(0)
+        expect(canSaveRows(read, hadSaved)).toBe(hadSaved)
+      }),
+    )
+  })
+
+  test('an untouched suggestion is never saved as a set', () => {
+    fc.assert(
+      fc.property(lastWithReps, fc.integer({ min: 1, max: 10 }), (last, count) => {
+        const { sets } = readRows(startRows(count, [], undefined, last))
+        expect(sets.every((set) => set === null)).toBe(true)
       }),
     )
   })

@@ -26,7 +26,7 @@ function TodaySkeleton() {
   return (
     <TabScreen current="today" isAdmin={false}>
       <Loading>
-        <Heading eyebrow={<TextBone>qua · 2 dez · Grupo da academia</TextBone>} title="Treino do dia">
+        <Heading eyebrow={<TextBone>qua · 2 dez · Grupo da academia</TextBone>} title="Treino do dia" fit>
           <div className="flex shrink-0 gap-2">
             <Bone className="h-11 w-11 rounded-full" />
             <Bone className="h-11 w-11 rounded-full" />
@@ -41,11 +41,11 @@ function TodaySkeleton() {
           </div>
         </div>
 
-        <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
+        <div className="mt-[22px] mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <SectionLabel>
             <TextBone>4 exercícios · 0 feitos</TextBone>
           </SectionLabel>
-          <span className="text-xs text-muted">volume = carga × reps</span>
+          <span className="text-xs whitespace-nowrap text-muted">volume = carga × reps</span>
         </div>
 
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">

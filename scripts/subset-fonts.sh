@@ -7,8 +7,9 @@ UNICODES="U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304
 for font in inter-latin-400 inter-latin-500 inter-latin-600 barlow-condensed-latin-600 barlow-condensed-latin-700 barlow-condensed-latin-800; do
   src=$(ls "$tmp"/node_modules/@fontsource/*/files/"$font"-normal.woff2)
   pyftsubset "$src" --unicodes="$UNICODES" --layout-features="kern,liga,calt,ccmp,locl,mark,mkmk" \
-    --flavor=woff2 --output-file="src/fonts/$font.woff2"
+    --flavor=woff2 --output-file="src/fonts/source/$font.woff2"
 done
 cp "$tmp"/node_modules/@fontsource/inter/LICENSE src/fonts/LICENSE-Inter.txt
 cp "$tmp"/node_modules/@fontsource/barlow-condensed/LICENSE src/fonts/LICENSE-BarlowCondensed.txt
 rm -rf "$tmp"
+python3 scripts/split-fonts.py

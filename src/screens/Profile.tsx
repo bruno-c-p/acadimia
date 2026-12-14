@@ -4,7 +4,7 @@ import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
-import { messageFor } from '../lib/errors'
+import { useAction } from '../lib/errors'
 import { rememberNickname } from '../lib/nickname'
 import { exerciseHref } from '../lib/history'
 import { lazyScreen } from '../lib/lazy'
@@ -120,23 +120,14 @@ function RecapButton({ onClick }: { onClick: () => void }) {
 function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current: string; onDone: () => void }) {
   const rename = useMutation(api.groups.rename)
   const [value, setValue] = useState(current)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy: saving, error, run } = useAction()
   const trimmed = value.trim().replace(/\s+/g, ' ')
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (trimmed === current) return onDone()
-    setSaving(true)
-    setError(null)
-    try {
-      const result = await rename({ groupId, nickname: trimmed })
-      rememberNickname(result.nickname)
-      onDone()
-    } catch (caught) {
-      setError(messageFor(caught))
-      setSaving(false)
-    }
+    const saved = await run(async () => rememberNickname((await rename({ groupId, nickname: trimmed })).nickname))
+    if (saved) onDone()
   }
 
   return (
