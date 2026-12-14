@@ -3,12 +3,13 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, longDate, shortDate } from '../lib/date'
-import { clearDraft, loadDraft, saveDraft, type DraftRow } from '../lib/drafts'
+import { clearDraft, loadDraft, saveDraft, savedKey, type DraftRow } from '../lib/drafts'
 import { messageFor } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
 import { canSaveRows, editRow, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
-import { celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
+import { bestOf, celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
+import { heavier } from '../../convex/volume'
 import { navigate } from '../lib/router'
 import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
@@ -38,9 +39,10 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedHere, setSavedHere] = useState(false)
+  const [base] = useState(() => savedKey(exercise === undefined ? [] : setsOf(day, exerciseId, targetId)))
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
-    const draft = mine ? loadDraft(exerciseId) : undefined
+    const draft = mine && targetId !== undefined ? loadDraft(targetId, exerciseId, base) : undefined
     return startRows(exercise?.sets ?? 0, saved, draft, lastLoad)
   })
 
@@ -94,17 +96,19 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
     const next = rows.map((row, at) => (at === i ? editRow(row, field, clean) : row))
     setRows(next)
     setSavedHere(false)
-    if (mine) saveDraft(exerciseId, next)
+    if (mine) saveDraft(target!.userId, exerciseId, next, base)
   }
 
   async function save(stay: boolean) {
     if (!canSave || sending || target === undefined) return
     const { sets } = read
     if (mine) {
-      const beaten = logging ? newRecord(sets, record) : null
-      if (beaten !== null && record !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous: record })
+      const earlier = bestOf(setsOf(day, exerciseId, target.userId))
+      const previous = record !== undefined && earlier !== null && heavier(earlier, record) ? { ...earlier, date: record.date } : record
+      const beaten = logging ? newRecord(sets, previous) : null
+      if (beaten !== null && previous !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous })
       saveSets(exerciseId, sets)
-      clearDraft(exerciseId)
+      clearDraft(target.userId, exerciseId)
       if (stay) setSavedHere(true)
       else navigate(backHref)
       return
