@@ -51,7 +51,10 @@ test("alone, an exercise added is ready to log at once, and the day can be empti
   expect(day?.workout?.status).toBe("published");
   await me.mutation(api.sets.save, { exerciseId, sets: [{ kg: 40, reps: 10 }] });
   await me.mutation(api.workouts.removeExercise, { exerciseId });
-  expect((await me.query(api.workouts.forDate, { groupId, date: DATE }))?.exercises).toEqual([]);
+  const emptied = await me.query(api.workouts.forDate, { groupId, date: DATE });
+  expect(emptied?.exercises).toEqual([]);
+  expect(emptied?.workout).toBeNull();
+  expect((await me.query(api.profile.mine, { groupId, today: DATE }))?.days).toEqual([]);
 });
 
 test("importing creates logged days with totals, skips days already there, and only works in a solo group", async () => {

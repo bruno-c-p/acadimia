@@ -24,12 +24,14 @@ export const get = query({
       .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).gte("date", args.from).lte("date", args.to))
       .collect();
     const published = new Set(workouts.filter((workout) => workout.status === "published").map((workout) => workout._id as string));
+    const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
+    const inGroup = new Set(members.map((member) => member.userId as string));
     const rows = (
       await ctx.db
         .query("dayTotals")
         .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).gte("date", args.from).lte("date", args.to))
         .collect()
-    ).filter((row) => published.has(row.workoutId) && row.volume > 0);
+    ).filter((row) => published.has(row.workoutId) && inGroup.has(row.userId) && row.volume > 0);
 
     const people = new Map<string, { days: Set<string>; volume: number }>();
     const myDates = new Map<string, number>();
@@ -84,7 +86,6 @@ export const get = query({
     let bestDay: { date: string; volume: number } | null = null;
     for (const [date, volume] of myDates) if (bestDay === null || volume > bestDay.volume) bestDay = { date, volume: cleanVolume(volume) };
 
-    const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     const ranking = members
       .map((member) => {
         const person = people.get(member.userId);

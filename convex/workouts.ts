@@ -100,10 +100,9 @@ export const removeExercise = mutation({
     if ((await ctx.db.get("exercises", args.exerciseId)) === null) return null;
     const { workout } = await requireExerciseAdmin(ctx, args.exerciseId);
     const solo = (await ctx.db.get("groups", workout.groupId))?.solo === true;
-    if (workout.status === "published" && !solo) {
-      const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
-      if (siblings.length <= 1) throw new ConvexError("LAST_EXERCISE");
-    }
+    const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
+    const last = siblings.length <= 1;
+    if (workout.status === "published" && !solo && last) throw new ConvexError("LAST_EXERCISE");
 
     const entries = await ctx.db
       .query("setEntries")
@@ -111,6 +110,7 @@ export const removeExercise = mutation({
       .collect();
     for (const entry of entries) await ctx.db.delete("setEntries", entry._id);
     await ctx.db.delete("exercises", args.exerciseId);
+    if (solo && last) await ctx.db.delete("workouts", workout._id);
     await refreshWorkoutTotals(ctx, workout._id);
     return null;
   },

@@ -99,3 +99,15 @@ test("solo works the same, with the imported history counting as before", async 
   const recap = await me.query(api.recap.get, { groupId, from: "2026-01-01", to: "2026-01-31" });
   expect(recap).toMatchObject({ solo: true, days: 3, volume: 915, records: 1, heaviest: { kg: 105, date: "2026-01-12" }, members: [{ nickname: "Bruno", isMe: true, days: 3 }] });
 });
+
+test("someone who left counts neither in the group's total nor in its ranking", async () => {
+  const { admin, groupId, day } = await group();
+  await day("2026-11-30", { Supino: { nina: [{ kg: 40, reps: 10 }], dani: [{ kg: 30, reps: 10 }] } });
+  await day("2026-12-01", { Remada: { dani: [{ kg: 50, reps: 10 }] } });
+  const dani = (await admin.query(api.workouts.forDate, { groupId, date: "2026-12-01" }))!.members.find((member) => !member.isMe)!.userId;
+  await admin.mutation(api.groups.removeMember, { groupId, userId: dani });
+
+  const recap = await admin.query(api.recap.get, { groupId, ...YEAR });
+  expect(recap?.members.map((member) => member.nickname)).toEqual(["Nina"]);
+  expect(recap).toMatchObject({ groupVolume: 400, groupDays: 1 });
+});
