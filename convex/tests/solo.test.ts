@@ -51,10 +51,7 @@ test("alone, an exercise added is ready to log at once, and the day can be empti
   expect(day?.workout?.status).toBe("published");
   await me.mutation(api.sets.save, { exerciseId, sets: [{ kg: 40, reps: 10 }] });
   await me.mutation(api.workouts.removeExercise, { exerciseId });
-  const emptied = await me.query(api.workouts.forDate, { groupId, date: DATE });
-  expect(emptied?.exercises).toEqual([]);
-  expect(emptied?.workout).toBeNull();
-  expect((await me.query(api.profile.mine, { groupId, today: DATE }))?.days).toEqual([]);
+  expect((await me.query(api.workouts.forDate, { groupId, date: DATE }))?.exercises).toEqual([]);
 });
 
 test("importing creates logged days with totals, skips days already there, and only works in a solo group", async () => {
@@ -89,4 +86,14 @@ test("a bad row stops the whole batch before anything is written", async () => {
   ];
   expect(await code(me.mutation(api.imports.workouts, { groupId, days }))).toBe("BAD_KG");
   expect((await me.query(api.workouts.forDate, { groupId, date: "2026-12-01" }))?.workout).toBeNull();
+});
+
+test("removing the last exercise of a solo day removes the day, so it doesn't count as a workout", async () => {
+  const { t, me, groupId } = await setup();
+  const exerciseId = await me.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 2 });
+  await me.mutation(api.sets.save, { exerciseId, sets: [{ kg: 40, reps: 10 }] });
+  await me.mutation(api.workouts.removeExercise, { exerciseId });
+  expect((await me.query(api.profile.mine, { groupId, today: DATE }))?.days).toEqual([]);
+  expect(await t.run(async (ctx) => [await ctx.db.query("workouts").collect(), await ctx.db.query("dayTotals").collect(), await ctx.db.query("workoutTotals").collect()])).toEqual([[], [], []]);
+  expect((await me.query(api.ranking.totals, { groupId }))?.[0].volume).toBe(0);
 });

@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
 import { cleanName, getMembership, groupByCode, isGroupAdmin, requireAdmin, requireMember, requireUser } from "./lib";
-import { refreshGroupRows, refreshWorkoutTotals } from "./totals";
+import { refreshMemberRows, refreshWorkoutTotals } from "./totals";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -14,6 +14,12 @@ function randomCode(): string {
   return code;
 }
 
+async function unusedCode(ctx: MutationCtx): Promise<string> {
+  let code = randomCode();
+  while ((await groupByCode(ctx, code)) !== null) code = randomCode();
+  return code;
+}
+
 export const create = mutation({
   args: { name: v.string(), nickname: v.string() },
   handler: async (ctx, args) => {
@@ -21,9 +27,7 @@ export const create = mutation({
     const name = cleanName(args.name, 24);
     const nickname = cleanName(args.nickname, 16);
 
-    let code = randomCode();
-    while ((await groupByCode(ctx, code)) !== null) code = randomCode();
-
+    const code = await unusedCode(ctx);
     const groupId = await ctx.db.insert("groups", { name, code, adminId: userId });
     await ctx.db.insert("members", { groupId, userId, nickname });
     return { groupId, code };
@@ -41,8 +45,7 @@ export const createSolo = mutation({
       if (group?.solo === true) return { groupId: group._id };
     }
 
-    let code = randomCode();
-    while ((await groupByCode(ctx, code)) !== null) code = randomCode();
+    const code = await unusedCode(ctx);
     const groupId = await ctx.db.insert("groups", { name: "Treino solo", code, adminId: userId, solo: true });
     await ctx.db.insert("members", { groupId, userId, nickname });
     return { groupId };
@@ -130,7 +133,7 @@ export const answer = mutation({
     await requireAdmin(ctx, request.groupId);
     if (args.accept && (await getMembership(ctx, request.groupId, request.userId)) === null) {
       await ctx.db.insert("members", { groupId: request.groupId, userId: request.userId, nickname: request.nickname });
-      await refreshGroupRows(ctx, request.groupId);
+      await refreshMemberRows(ctx, request.groupId, request.userId);
     }
     await ctx.db.delete("joinRequests", request._id);
     return null;
@@ -179,7 +182,7 @@ export const leave = mutation({
     if (group.adminId === userId && members.length > 1) throw new ConvexError("ADMIN_MUST_TRANSFER");
     await ctx.db.delete("members", membership._id);
     if (members.length > 1) {
-      await refreshGroupRows(ctx, args.groupId);
+      await refreshMemberRows(ctx, args.groupId, userId);
       return { deleted: false };
     }
 
@@ -209,7 +212,7 @@ export const removeMember = mutation({
     const target = await getMembership(ctx, args.groupId, args.userId);
     if (target === null) throw new ConvexError("MEMBER_NOT_FOUND");
     await ctx.db.delete("members", target._id);
-    await refreshGroupRows(ctx, args.groupId);
+    await refreshMemberRows(ctx, args.groupId, args.userId);
     return null;
   },
 });

@@ -3,8 +3,8 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { cleanName, exercisesOf, getMembership, isDateKey, isGroupAdmin, requireAdmin } from "./lib";
-import { exerciseKey } from "./sets";
 import { refreshWorkoutTotals } from "./totals";
+import { exerciseKey } from "./volume";
 
 function checkDate(date: string) {
   if (!isDateKey(date)) throw new ConvexError("BAD_DATE");
@@ -100,9 +100,10 @@ export const removeExercise = mutation({
     if ((await ctx.db.get("exercises", args.exerciseId)) === null) return null;
     const { workout } = await requireExerciseAdmin(ctx, args.exerciseId);
     const solo = (await ctx.db.get("groups", workout.groupId))?.solo === true;
-    const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
-    const last = siblings.length <= 1;
-    if (workout.status === "published" && !solo && last) throw new ConvexError("LAST_EXERCISE");
+    if (workout.status === "published" && !solo) {
+      const siblings = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).take(2);
+      if (siblings.length <= 1) throw new ConvexError("LAST_EXERCISE");
+    }
 
     const entries = await ctx.db
       .query("setEntries")
@@ -110,7 +111,9 @@ export const removeExercise = mutation({
       .collect();
     for (const entry of entries) await ctx.db.delete("setEntries", entry._id);
     await ctx.db.delete("exercises", args.exerciseId);
-    if (solo && last) await ctx.db.delete("workouts", workout._id);
+    if (solo && (await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", workout._id)).first()) === null) {
+      await ctx.db.delete("workouts", workout._id);
+    }
     await refreshWorkoutTotals(ctx, workout._id);
     return null;
   },

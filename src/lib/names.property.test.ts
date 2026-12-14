@@ -1,20 +1,12 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { exerciseKey } from '../../convex/sets'
-import { nameKey, suggestNames } from './exerciseNames'
+import { exerciseKey as nameKey } from '../../convex/volume'
+import { suggestNames } from './exerciseNames'
 import { exerciseHref } from './history'
 import { recapBars, recapPeriods } from './recap'
 import { parse } from './router'
 
 const text = fc.oneof(fc.string({ unit: 'grapheme', maxLength: 40 }), fc.constantFrom('Elevação  lateral', ' ELEVACAO lateral', 'Supino/inclinado 45%', 'Rosca Scott', 'İ', 'ß'))
-
-test('the phone and the server group exercise names the same way', () => {
-  fc.assert(
-    fc.property(text, (name) => {
-      expect(nameKey(name)).toBe(exerciseKey(name))
-    }),
-  )
-})
 
 test("an exercise's page link opens that exercise", () => {
   fc.assert(
