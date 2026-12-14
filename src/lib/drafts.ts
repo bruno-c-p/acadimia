@@ -5,31 +5,60 @@ import { readJSON, removeItem, writeJSON } from './storage'
 // A row where nothing was typed yet counts as blank.
 export type DraftRow = { kg: string; reps: string; auto?: boolean; autoReps?: boolean }
 
-type Drafts = { date: string; rows: Record<string, DraftRow[]> }
+// base: the saved sets the draft started from. If they change before the draft is
+// saved (another phone, the admin fixing them), the draft is stale and is dropped.
+type Entry = { date: string; base?: string; rows: DraftRow[] }
+
+type Drafts = { owner: string; entries: Record<string, Entry> }
 
 const KEY = 'acadimia.drafts'
+const KEEP_DAYS = 1
 
-function read(): Drafts {
-  const today = todayKey()
-  const stored = readJSON<Drafts | null>(KEY, null)
-  return stored?.date === today && typeof stored.rows === 'object' ? stored : { date: today, rows: {} }
+function oldestKept(): string {
+  const now = new Date()
+  return todayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - KEEP_DAYS))
 }
 
-export function loadDraft(exerciseId: string): DraftRow[] | undefined {
-  return read().rows[exerciseId]
+function read(owner: string): Record<string, Entry> {
+  const stored = readJSON<Partial<Drafts> | null>(KEY, null)
+  if (stored?.owner !== owner || typeof stored.entries !== 'object' || stored.entries === null) return {}
+  const oldest = oldestKept()
+  return Object.fromEntries(Object.entries(stored.entries).filter(([, entry]) => typeof entry?.date === 'string' && entry.date >= oldest))
 }
 
-export function saveDraft(exerciseId: string, rows: DraftRow[]) {
-  const drafts = read()
-  writeJSON(KEY, { ...drafts, rows: { ...drafts.rows, [exerciseId]: rows } })
+function write(owner: string, entries: Record<string, Entry>) {
+  writeJSON(KEY, { owner, entries } satisfies Drafts)
 }
 
-export function clearDraft(exerciseId: string) {
-  const drafts = read()
-  const { [exerciseId]: _cleared, ...rest } = drafts.rows
-  writeJSON(KEY, { ...drafts, rows: rest })
+export function loadDraft(owner: string, exerciseId: string, base?: string): DraftRow[] | undefined {
+  const entry = read(owner)[exerciseId]
+  if (entry === undefined) return undefined
+  if (base !== undefined && entry.base !== undefined && entry.base !== base) {
+    clearDraft(owner, exerciseId)
+    return undefined
+  }
+  return entry.rows
+}
+
+export function hasDraft(owner: string, exerciseId: string): boolean {
+  return read(owner)[exerciseId] !== undefined
+}
+
+export function saveDraft(owner: string, exerciseId: string, rows: DraftRow[], base?: string) {
+  const entries = read(owner)
+  const kept = entries[exerciseId]?.base
+  write(owner, { ...entries, [exerciseId]: { date: todayKey(), base: kept ?? base, rows } })
+}
+
+export function clearDraft(owner: string, exerciseId: string) {
+  const { [exerciseId]: _cleared, ...rest } = read(owner)
+  write(owner, rest)
 }
 
 export function clearDrafts() {
   removeItem(KEY)
+}
+
+export function savedKey(saved: { setIndex: number; kg: number; reps: number }[]): string {
+  return JSON.stringify([...saved].sort((a, b) => a.setIndex - b.setIndex).map((set) => [set.setIndex, set.kg, set.reps]))
 }
