@@ -1,13 +1,17 @@
 import { todayKey } from './date'
 import { readJSON, removeItem, writeJSON } from './storage'
 
-// auto: the weight came from last time and was not typed. autoReps: same for the reps.
-// A row where nothing was typed yet counts as blank.
-export type DraftRow = { kg: string; reps: string; auto?: boolean; autoReps?: boolean }
+export type DraftRow = { kg: string; reps: string }
+
+type StoredRow = DraftRow & { auto?: boolean; autoReps?: boolean }
+
+function typedOnly(row: StoredRow): DraftRow {
+  return { kg: row.auto === true ? '' : row.kg, reps: row.autoReps === true ? '' : row.reps }
+}
 
 // base: the saved sets the draft started from. If they change before the draft is
 // saved (another phone, the admin fixing them), the draft is stale and is dropped.
-type Entry = { date: string; base?: string; rows: DraftRow[] }
+type Entry = { date: string; base?: string; rows: StoredRow[] }
 
 type Drafts = { owner: string; entries: Record<string, Entry> }
 
@@ -37,7 +41,7 @@ export function loadDraft(owner: string, exerciseId: string, base?: string): Dra
     clearDraft(owner, exerciseId)
     return undefined
   }
-  return entry.rows
+  return entry.rows.map(typedOnly)
 }
 
 export function hasDraft(owner: string, exerciseId: string): boolean {
