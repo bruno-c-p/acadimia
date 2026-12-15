@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { isDateKey } from "./lib";
-import { cleanVolume } from "./volume";
+import { cleanVolume, volumeOf } from "./volume";
 
 export type Tables = {
   groups: Doc<"groups">[];
@@ -17,14 +17,12 @@ export type Tables = {
 };
 
 function expectedTotal(entries: Doc<"setEntries">[]) {
-  let volume = 0;
   const bests = new Map<string, { kg: number; reps: number }>();
   for (const entry of entries) {
-    volume += entry.kg * entry.reps;
     const best = bests.get(entry.exerciseId);
     if (best === undefined || entry.kg > best.kg || (entry.kg === best.kg && entry.reps > best.reps)) bests.set(entry.exerciseId, { kg: entry.kg, reps: entry.reps });
   }
-  return { volume: cleanVolume(volume), bests };
+  return { volume: volumeOf(entries), bests };
 }
 
 export const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;

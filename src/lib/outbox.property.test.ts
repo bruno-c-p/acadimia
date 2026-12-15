@@ -1,3 +1,4 @@
+import { setImmediate as settle } from 'node:timers/promises'
 import fc from 'fast-check'
 import { ConvexError } from 'convex/values'
 import { expect, test, vi } from 'vitest'
@@ -12,8 +13,6 @@ vi.mock('./convex', () => ({
       new Promise((resolve, reject) => inflight.push({ ...args, resolve, reject })),
   },
 }))
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 type Answer = 'ok' | 'offline' | 'signedOut' | 'refused'
 type Step = { kind: 'save'; exercise: number; undone: boolean } | { kind: 'flush' } | { kind: 'answer'; call: number; answer: Answer }

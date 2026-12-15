@@ -3,7 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { getMembership } from "./lib";
-import { cleanVolume, exerciseKey, heavier } from "./volume";
+import { exerciseKey, heavier, volumeOf } from "./volume";
 
 const SESSIONS = 12;
 
@@ -80,7 +80,7 @@ export const exercise = query({
         .withIndex("by_exercise_user_set", (q) => q.eq("exerciseId", point.exerciseId).eq("userId", userId))
         .collect();
       const sets = entries.sort((a, b) => a.setIndex - b.setIndex).map((entry) => ({ kg: entry.kg, reps: entry.reps }));
-      sessions.push({ date: point.date, sets, volume: cleanVolume(sets.reduce((sum, set) => sum + set.kg * set.reps, 0)) });
+      sessions.push({ date: point.date, sets, volume: volumeOf(sets) });
     }
 
     return {

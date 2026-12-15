@@ -3,7 +3,7 @@ import { api } from '../../convex/_generated/api'
 import { prefetch } from '../lib/convex'
 import { count, formatKg, longDate, shiftDay } from '../lib/date'
 import { dayHref, fixHref } from '../lib/router'
-import { cleanVolume } from '../../convex/volume'
+import { volumeOf } from '../../convex/volume'
 import { sameSet, setsOf, sumVolumes, type Day } from '../lib/score'
 import RepeatWorkout from './RepeatWorkout'
 import type { Id } from '../../convex/_generated/dataModel'
@@ -77,7 +77,7 @@ export default function PastDay({ day, date, today, userId, groupId }: { day: Da
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {day.exercises.map((exercise) => {
               const sets = setsOf(day, exercise.exerciseId, target.userId)
-              const volume = cleanVolume(sets.reduce((sum, set) => sum + set.kg * set.reps, 0))
+              const volume = volumeOf(sets)
               const same = sameSet(sets)
               return (
                 <li key={exercise.exerciseId}>

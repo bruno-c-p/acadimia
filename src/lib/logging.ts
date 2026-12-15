@@ -1,4 +1,4 @@
-import { cleanVolume } from '../../convex/volume'
+import { volumeOf } from '../../convex/volume'
 import type { DraftRow } from './drafts'
 
 export type LastLoad = { date: string; kg: (number | null)[]; reps?: (number | null)[] }
@@ -64,8 +64,7 @@ export function readRows(rows: DraftRow[], hints: readonly (LastSet | null)[] = 
   const sets = parsed.map((set) => (set.kg !== null && set.reps !== null ? { kg: set.kg, reps: Math.round(set.reps) } : null))
   const complete = sets.filter((set) => set !== null).length
   const half = parsed.filter((set) => (set.kg === null) !== (set.reps === null)).length
-  const total = cleanVolume(parsed.reduce((sum, set) => (set.kg !== null && set.reps !== null ? sum + set.kg * set.reps : sum), 0))
-  return { parsed, sets, complete, half, skipped: parsed.length - complete - half, total }
+  return { parsed, sets, complete, half, skipped: parsed.length - complete - half, total: volumeOf(sets) }
 }
 
 export function canSaveRows(read: ReadRows, hadSaved: boolean): boolean {
