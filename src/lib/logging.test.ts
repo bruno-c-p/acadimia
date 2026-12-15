@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { lastSetsText, readRows, startRows, suggestedKg, suggestedSet } from './logging'
+import { hintsFor, readRows, sameAsLast, startRows, suggestedKg, suggestedSet } from './logging'
 
 describe('suggestedKg', () => {
   const last = { date: '2026-11-25', kg: [40, null, 45] }
@@ -31,37 +31,39 @@ describe('reps from last time', () => {
   test('an older server without reps still suggests the weight', () => {
     expect(suggestedSet({ date: '2026-11-25', kg: [40] }, 0)).toEqual({ kg: 40, reps: null })
   })
-  test('the summary lists each set done as kg × reps', () => {
-    expect(lastSetsText(last)).toBe('40 kg × 10 · 42,5 kg × 8')
-    expect(lastSetsText({ date: '2026-11-25', kg: [40] })).toBe('40 kg')
-  })
 })
 
-describe('reps prefilled from last time', () => {
+describe('last time as grey hints (PR #46, #48, #49 and f98af6f, redone)', () => {
   const last = { date: '2026-11-25', kg: [40, 45], reps: [10, 8] }
-  test('come in the field, like the weight', () => {
-    expect(startRows(2, [], undefined, last)).toEqual([
-      { kg: '40', reps: '10', auto: true, autoReps: true },
-      { kg: '45', reps: '8', auto: true, autoReps: true },
+  const hints = hintsFor(2, last)
+  test('the fields start empty: last time is only a hint', () => {
+    expect(startRows(2, [], undefined)).toEqual([
+      { kg: '', reps: '' },
+      { kg: '', reps: '' },
     ])
   })
   test('a row nobody typed in does not count', () => {
-    expect(readRows(startRows(2, [], undefined, last)).sets).toEqual([null, null])
+    expect(readRows(startRows(2, [], undefined), hints).sets).toEqual([null, null])
   })
   test('typing either field makes the row count with the other one from last time', () => {
-    const rows = startRows(2, [], undefined, last)
-    expect(readRows([{ ...rows[0], reps: '12', autoReps: false }, { ...rows[1], kg: '50', auto: false }]).sets).toEqual([
+    expect(readRows([{ kg: '', reps: '12' }, { kg: '50', reps: '' }], hints).sets).toEqual([
       { kg: 40, reps: 12 },
       { kg: 50, reps: 8 },
     ])
   })
-  test('clearing the weight to skip a set leaves the row blank', () => {
-    const [row] = startRows(1, [], undefined, last)
-    const read = readRows([{ ...row, kg: '', auto: false }])
+  test('clearing what was typed leaves the row blank, never half', () => {
+    const read = readRows([{ kg: '', reps: '' }], hints)
     expect(read.sets).toEqual([null])
     expect(read.half).toBe(0)
   })
-  test('without reps from the server, only the weight comes', () => {
-    expect(startRows(1, [], undefined, { date: '2026-11-25', kg: [40] })).toEqual([{ kg: '40', reps: '', auto: true }])
+  test('Igual copies last time into the row, as if typed', () => {
+    expect(sameAsLast(hints[1])).toEqual({ kg: '45', reps: '8' })
+    expect(sameAsLast({ kg: 42.5, reps: 8 })).toEqual({ kg: '42,5', reps: '8' })
+  })
+  test('without reps from the server there is nothing to repeat, and typing reps uses the weight', () => {
+    const only = hintsFor(1, { date: '2026-11-25', kg: [40] })
+    expect(sameAsLast(only[0])).toBeNull()
+    expect(readRows([{ kg: '', reps: '9' }], only).sets).toEqual([{ kg: 40, reps: 9 }])
+    expect(readRows([{ kg: '50', reps: '' }], only).half).toBe(1)
   })
 })

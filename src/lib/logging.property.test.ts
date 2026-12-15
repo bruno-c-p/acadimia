@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { DraftRow } from './drafts'
-import { canSaveRows, editRow, readRows, startRows, suggestedKg, suggestedRow, type LastLoad } from './logging'
+import { canSaveRows, hintsFor, readRows, startRows, suggestedKg, type LastLoad } from './logging'
 
 const kg = fc.integer({ min: 1, max: 4000 }).map((quarter) => quarter / 4)
 const reps = fc.integer({ min: 1, max: 999 })
@@ -12,12 +12,10 @@ const row: fc.Arbitrary<DraftRow> = fc.oneof(
   fc.constant({ kg: '', reps: '' }),
   fc.record({ kg: kgText, reps: fc.constant('') }),
   fc.record({ kg: fc.constant(''), reps: reps.map(String) }),
-  fc.record({ kg: kgText, reps: fc.constant(''), auto: fc.constant(true) }),
-  fc.record({ kg: kgText, reps: reps.map(String), auto: fc.constant(true) }),
 )
 const rows = fc.array(row, { minLength: 1, maxLength: 10 })
 
-const blank = (r: DraftRow) => r.reps === '' && (r.kg === '' || r.auto === true)
+const blank = (r: DraftRow) => r.reps === '' && r.kg === ''
 const done = (r: DraftRow) => r.kg !== '' && r.reps !== ''
 const half = (r: DraftRow) => !blank(r) && !done(r)
 
@@ -47,17 +45,6 @@ describe('reading the typed rows (PR #6, PR #21)', () => {
     )
   })
 
-  test("last time's weight left untouched never blocks saving", () => {
-    const autoOnly = fc.record({ kg: kgText, reps: fc.constant(''), auto: fc.constant(true as const) })
-    fc.assert(
-      fc.property(fc.array(fc.oneof(autoOnly, fc.record({ kg: kgText, reps: reps.map(String) })), { minLength: 1 }), (typed) => {
-        const read = readRows(typed)
-        expect(read.half).toBe(0)
-        expect(read.sets.filter((set) => set !== null)).toHaveLength(typed.filter((r) => r.reps !== '').length)
-      }),
-    )
-  })
-
   test('the volume shown is the volume saved', () => {
     fc.assert(
       fc.property(rows, (typed) => {
@@ -78,8 +65,8 @@ describe('opening the log screen (PR #5)', () => {
 
   test('whatever was typed and not saved comes back exactly as typed', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 1, max: 10 }), saved, fc.array(row, { maxLength: 10 }), lastLoad, (count, sets, draft, last) => {
-        const start = startRows(count, sets, draft, last)
+      fc.property(fc.integer({ min: 1, max: 10 }), saved, fc.array(row, { maxLength: 10 }), (count, sets, draft) => {
+        const start = startRows(count, sets, draft)
         expect(start).toHaveLength(count)
         for (let i = 0; i < Math.min(count, draft.length); i++) expect(start[i]).toBe(draft[i])
       }),
@@ -89,9 +76,9 @@ describe('opening the log screen (PR #5)', () => {
   test('with nothing typed, saved sets come back in their own row', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 10 }), saved, lastLoad, (count, sets, last) => {
-        const start = startRows(count, sets, undefined, last)
+        const start = startRows(count, sets, undefined)
         for (const set of sets.filter((item) => item.setIndex < count)) {
-          expect(readRows([start[set.setIndex]]).sets[0]).toEqual({ kg: set.kg, reps: set.reps })
+          expect(readRows([start[set.setIndex]], [hintsFor(count, last)[set.setIndex]]).sets[0]).toEqual({ kg: set.kg, reps: set.reps })
         }
       }),
     )
@@ -100,7 +87,7 @@ describe('opening the log screen (PR #5)', () => {
   test('a screen opened and saved untouched changes nothing', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 10 }), saved, lastLoad, (count, sets, last) => {
-        const { sets: out } = readRows(startRows(count, sets, undefined, last))
+        const { sets: out } = readRows(startRows(count, sets, undefined), hintsFor(count, last))
         const expected = Array.from({ length: count }, (_, i) => {
           const set = sets.find((item) => item.setIndex === i)
           return set === undefined ? null : { kg: set.kg, reps: set.reps }
@@ -126,46 +113,44 @@ describe("last time's weights (PR #21)", () => {
   })
 })
 
-describe("last time's reps (PR #46, PR #48)", () => {
+describe("last time's hints (PR #46, PR #48, f98af6f)", () => {
   const lastWithReps: fc.Arbitrary<LastLoad> = fc
     .array(fc.option(fc.tuple(kg, fc.option(reps, { nil: null })), { nil: null }), { minLength: 1, maxLength: 8 })
     .map((sets) => ({ date: '2026-11-25', kg: sets.map((set) => set?.[0] ?? null), reps: sets.map((set) => set?.[1] ?? null) }))
   const typed = fc.oneof(fc.constant(''), kgText, reps.map(String))
   const edit = fc.record({ field: fc.constantFrom('kg' as const, 'reps' as const), value: typed })
-  const own = (value: string, auto: boolean | undefined) => value.trim() !== '' && auto !== true
 
-  test('a row counts as blank until something is typed in it, and is half only when one side is missing', () => {
+  test('a row is blank while empty, and half only when a side is missing from both the typing and the hint', () => {
     fc.assert(
       fc.property(lastWithReps, fc.nat(9), fc.array(edit, { maxLength: 6 }), (last, i, edits) => {
-        const start = suggestedRow(last, i) ?? { kg: '', reps: '' }
-        const row = edits.reduce((r, e) => editRow(r, e.field, e.value), start)
-        const read = readRows([row])
-        const typedSomething = own(row.kg, row.auto) || own(row.reps, row.autoReps)
-        const hasKg = row.kg.trim() !== ''
-        const hasReps = row.reps.trim() !== ''
-        if (!typedSomething) expect(read.skipped).toBe(1)
+        const hint = hintsFor(i + 1, last)[i]
+        const row = edits.reduce<DraftRow>((r, e) => ({ ...r, [e.field]: e.value }), { kg: '', reps: '' })
+        const read = readRows([row], [hint])
+        const hasKg = row.kg !== '' || (row.reps !== '' && hint !== null)
+        const hasReps = row.reps !== '' || (row.kg !== '' && hint?.reps != null)
+        if (row.kg === '' && row.reps === '') expect(read.skipped).toBe(1)
         else if (hasKg && hasReps) expect(read.complete).toBe(1)
         else expect(read.half).toBe(1)
       }),
     )
   })
 
-  test('clearing the weight of a row with last time\'s reps never blocks saving', () => {
+  test('erasing everything typed in a row never blocks saving', () => {
     fc.assert(
-      fc.property(lastWithReps, fc.nat(9), fc.boolean(), (last, i, hadSaved) => {
-        const start = suggestedRow(last, i)
-        fc.pre(start !== null && start.autoReps === true)
-        const read = readRows([editRow(start!, 'kg', '')])
+      fc.property(lastWithReps, fc.nat(9), fc.array(edit, { maxLength: 6 }), fc.boolean(), (last, i, edits, hadSaved) => {
+        const hint = hintsFor(i + 1, last)[i]
+        const row = edits.reduce<DraftRow>((r, e) => ({ ...r, [e.field]: e.value }), { kg: '', reps: '' })
+        const read = readRows([{ ...row, kg: '', reps: '' }], [hint])
         expect(read.half).toBe(0)
         expect(canSaveRows(read, hadSaved)).toBe(hadSaved)
       }),
     )
   })
 
-  test('an untouched suggestion is never saved as a set', () => {
+  test('a screen opened with hints and saved untouched saves nothing', () => {
     fc.assert(
       fc.property(lastWithReps, fc.integer({ min: 1, max: 10 }), (last, count) => {
-        const { sets } = readRows(startRows(count, [], undefined, last))
+        const { sets } = readRows(startRows(count, [], undefined), hintsFor(count, last))
         expect(sets.every((set) => set === null)).toBe(true)
       }),
     )

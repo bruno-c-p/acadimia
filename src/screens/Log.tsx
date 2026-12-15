@@ -1,5 +1,5 @@
 import { useMutation } from 'convex/react'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { formatKg, longDate, shortDate } from '../lib/date'
@@ -7,11 +7,10 @@ import { clearDraft, loadDraft, saveDraft, savedKey, type DraftRow } from '../li
 import { useAction } from '../lib/errors'
 import { saveSets } from '../lib/outbox'
 import { cleanInput } from '../lib/cleanInput'
-import { canSaveRows, editRow, lastSetsText, readRows, startRows, suggestedRow, untouched, type LastLoad } from '../lib/logging'
+import { canSaveRows, hintsFor, kgText, readRows, sameAsLast, startRows, type LastLoad } from '../lib/logging'
 import { bestOf, celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { heavier } from '../../convex/volume'
 import { back } from '../lib/router'
-import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
@@ -42,20 +41,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
     const draft = mine && targetId !== undefined ? loadDraft(targetId, exerciseId, base) : undefined
-    return startRows(exercise?.sets ?? 0, saved, draft, lastLoad)
+    return startRows(exercise?.sets ?? 0, saved, draft)
   })
-
-  const filled = useRef(lastLoad !== undefined)
-  useEffect(() => {
-    if (lastLoad === undefined || filled.current) return
-    filled.current = true
-    setRows((current) =>
-      current.map((row, i) => {
-        const suggestion = suggestedRow(lastLoad, i)
-        return row.kg === '' && row.reps === '' && suggestion !== null ? suggestion : row
-      }),
-    )
-  }, [lastLoad])
 
   useEffect(() => {
     scrollAppToTop()
@@ -74,10 +61,10 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
     )
   }
 
-  const read = readRows(rows)
+  const hints = hintsFor(rows.length, lastLoad)
+  const read = readRows(rows, hints)
   const { parsed, half, skipped, total } = read
   const done = read.complete
-  const hasAuto = rows.some(untouched)
   const hadSaved = setsOf(day, exerciseId, target.userId).length > 0
   const canSave = canSaveRows(read, hadSaved)
   const deleting = done === 0 && hadSaved
@@ -92,7 +79,15 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
 
   function update(i: number, field: 'kg' | 'reps', event: ChangeEvent<HTMLInputElement>) {
     const clean = cleanInput(event, (value) => value.replace(field === 'kg' ? /[^0-9.,]/g : /[^0-9]/g, '').slice(0, 6))
-    const next = rows.map((row, at) => (at === i ? editRow(row, field, clean) : row))
+    change(rows.map((row, at) => (at === i ? { ...row, [field]: clean } : row)))
+  }
+
+  function repeat(i: number) {
+    const row = sameAsLast(hints[i])
+    if (row !== null) change(rows.map((current, at) => (at === i ? row : current)))
+  }
+
+  function change(next: DraftRow[]) {
     setRows(next)
     setSavedHere(false)
     if (mine) saveDraft(target!.userId, exerciseId, next, base)
@@ -133,13 +128,9 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
         <span className="text-sm text-muted">
           {mine ? exercise.sets === 1 ? 'Volume = carga × reps.' : `Volume = carga × reps, somando as ${exercise.sets} séries.` : `Corrigindo as séries de ${target.nickname}.`}
         </span>
-        {lastLoad !== undefined && lastSetsText(lastLoad) !== '' && (
+        {lastLoad !== undefined && hints.some((hint) => hint !== null) && (
           <span className="text-sm text-lime">
-            Última vez ({longDate(lastLoad.date)}): {lastSetsText(lastLoad)}.{' '}
-            {/* Some sem sair do lugar: tirar a frase encurtava o parágrafo e a tela subia no meio da digitação. */}
-            <span aria-hidden={!hasAuto} className={`transition-opacity duration-200 ${hasAuto ? '' : 'opacity-0'}`}>
-              Digite as reps de hoje pra contar.
-            </span>
+            Em cinza, a última vez ({longDate(lastLoad.date)}). Digite só o que mudou{hints.some((hint) => sameAsLast(hint) !== null) ? ' ou toque em Igual' : ''}.
           </span>
         )}
         {mine && (
@@ -189,6 +180,8 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
           const set = parsed[i]
           const done = set.kg !== null && set.reps !== null
           const blank = set.kg === null && set.reps === null
+          const hint = hints[i]
+          const same = blank ? sameAsLast(hint) : null
           return (
             <div key={i} className="flex items-center gap-2">
               <span className="w-[26px] font-display text-xl font-bold text-muted">{i + 1}ª</span>
@@ -196,26 +189,37 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
                 type="text"
                 inputMode="decimal"
                 aria-label={`Carga em kg da ${i + 1}ª série`}
-                placeholder="kg"
+                placeholder={hint === null ? 'kg' : kgText(hint.kg)}
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event)}
-                {...selectOnFocus}
-                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none placeholder:text-muted focus:border-lime ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
               <input
                 type="text"
                 inputMode="numeric"
                 aria-label={`Repetições da ${i + 1}ª série`}
-                placeholder="reps"
+                placeholder={hint?.reps == null ? 'reps' : String(hint.reps)}
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event)}
-                {...selectOnFocus}
-                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold outline-none focus:border-lime ${untouched(row) ? 'text-muted' : 'text-chalk'} ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
+                className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none placeholder:text-muted focus:border-lime ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />
-              <span className={`flex-1 text-right font-display text-[22px] font-bold tabular-nums ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
-                {done ? formatKg(set.kg! * set.reps!) : blank ? '–' : 'falta'}
-              </span>
+              {same !== null ? (
+                <span className="flex flex-1 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => repeat(i)}
+                    aria-label={`Repetir na ${i + 1}ª série ${same.kg} kg × ${same.reps}, como da última vez`}
+                    className="press h-11 rounded-xl border border-line-strong px-3 text-sm font-semibold text-lime"
+                  >
+                    Igual
+                  </button>
+                </span>
+              ) : (
+                <span className={`flex-1 text-right font-display text-[22px] font-bold tabular-nums ${done ? '' : blank ? 'text-muted' : 'text-warn'}`}>
+                  {done ? formatKg(set.kg! * set.reps!) : blank ? '–' : 'falta'}
+                </span>
+              )}
             </div>
           )
         })}
