@@ -6,6 +6,7 @@ import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import schema from "../schema";
 import { dayStandings } from "../../src/lib/score";
+import { readRows } from "../../src/lib/logging";
 
 vi.mock("@convex-dev/auth/server", async (original) => ({
   ...(await original<typeof import("@convex-dev/auth/server")>()),
@@ -483,4 +484,23 @@ test("volumes that read the same on screen tie everywhere: 33,3 kg x 3 and 99,9 
   }
   const day = await admin.query(api.workouts.forDate, { groupId, date: DATE });
   expect(dayStandings(day!).map((row) => row.position)).toEqual([1, 1]);
+});
+
+test("identical lifts in different orders tie on the entry screen, today, history and saved rankings", async () => {
+  const { admin, friend, groupId } = await setup();
+  const exerciseId = await admin.mutation(api.workouts.addExercise, { groupId, date: DATE, name: "Supino", sets: 3 });
+  await admin.mutation(api.workouts.publish, { groupId, date: DATE });
+  const lifts = [20.125, 10.1, 7.7];
+  for (const [person, order] of [[admin, lifts], [friend, [...lifts].reverse()]] as const) {
+    const read = readRows(order.map((kg) => ({ kg: String(kg).replace(".", ","), reps: "1" })));
+    expect.soft(read.total).toBe(37.93);
+    await person.mutation(api.sets.save, { exerciseId, sets: read.sets });
+    const history = await person.query(api.history.exercise, { groupId, name: "Supino", today: DATE });
+    expect.soft(history?.sessions[0].volume).toBe(37.93);
+  }
+  const day = await admin.query(api.workouts.forDate, { groupId, date: DATE });
+  expect.soft(dayStandings(day!).map((row) => row.position)).toEqual([1, 1]);
+  const ranking = await admin.query(api.ranking.totals, { groupId });
+  expect.soft(ranking?.map((row) => row.volume)).toEqual([37.93, 37.93]);
+  expect((await admin.query(internal.invariants.check, {})).violations).toEqual([]);
 });

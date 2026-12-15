@@ -37,7 +37,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
   const saveOther = useMutation(api.sets.save)
   const { busy: sending, error, run } = useAction()
   const [savedHere, setSavedHere] = useState(false)
-  const [base] = useState(() => savedKey(exercise === undefined ? [] : setsOf(day, exerciseId, targetId)))
+  const [base, setBase] = useState(() => savedKey(exercise === undefined ? [] : setsOf(day, exerciseId, targetId)))
   const [rows, setRows] = useState<DraftRow[]>(() => {
     const saved = exercise === undefined ? [] : setsOf(day, exerciseId, targetId)
     const draft = mine && targetId !== undefined ? loadDraft(targetId, exerciseId, base) : undefined
@@ -103,8 +103,10 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
       if (beaten !== null && previous !== undefined && exercise !== undefined) celebrate({ name: exercise.name, ...beaten, previous })
       saveSets(exerciseId, sets)
       clearDraft(target.userId, exerciseId)
-      if (stay) setSavedHere(true)
-      else back(backHref)
+      if (stay) {
+        setBase(savedKey(sets.flatMap((set, setIndex) => set === null ? [] : [{ ...set, setIndex }])))
+        setSavedHere(true)
+      } else back(backHref)
       return
     }
     const saved = await run(() => saveOther({ exerciseId: exerciseId as Id<'exercises'>, userId: target.userId as Id<'users'>, sets }))

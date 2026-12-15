@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '../../convex/_generated/api'
-import { cleanVolume } from '../../convex/volume'
+import { volumeOf } from '../../convex/volume'
 import type { PendingSets } from './outbox'
 
 export type Day = NonNullable<FunctionReturnType<typeof api.workouts.forDate>>
@@ -50,12 +50,13 @@ export function shareOfLeader(volume: number, leader: number): number {
 }
 
 export function sumVolumes(entries: Entry[]): Map<string, number> {
-  const volumes = new Map<string, number>()
+  const sets = new Map<string, Entry[]>()
   for (const entry of entries) {
-    volumes.set(entry.userId, (volumes.get(entry.userId) ?? 0) + entry.kg * entry.reps)
+    const existing = sets.get(entry.userId)
+    if (existing) existing.push(entry)
+    else sets.set(entry.userId, [entry])
   }
-  for (const [userId, volume] of volumes) volumes.set(userId, cleanVolume(volume))
-  return volumes
+  return new Map([...sets].map(([userId, rows]) => [userId, volumeOf(rows)]))
 }
 
 export function dayStandings(day: Day): Standing[] {

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { cleanVolume, heavier } from "./volume";
+import { cleanVolume, heavier, volumeOf } from "./volume";
 
 type Best = { exerciseId: Id<"exercises">; name: string; kg: number; reps: number };
 
@@ -11,11 +11,9 @@ async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, use
     .query("setEntries")
     .withIndex("by_workout_user", (q) => q.eq("workoutId", workoutId).eq("userId", userId))
     .collect();
-  let volume = 0;
   const bests: Best[] = [];
   const names = new Map<string, string>();
   for (const entry of entries) {
-    volume += entry.kg * entry.reps;
     const best = bests.find((item) => item.exerciseId === entry.exerciseId);
     if (best === undefined) {
       let name = names.get(entry.exerciseId);
@@ -26,7 +24,7 @@ async function compute(ctx: Pick<QueryCtx, "db">, workoutId: Id<"workouts">, use
       bests.push({ exerciseId: entry.exerciseId, name, kg: entry.kg, reps: entry.reps });
     } else if (heavier(entry, best)) Object.assign(best, { kg: entry.kg, reps: entry.reps });
   }
-  return { volume: cleanVolume(volume), bests, sets: entries.length };
+  return { volume: volumeOf(entries), bests, sets: entries.length };
 }
 
 export async function sumMemberVolume(ctx: Pick<QueryCtx, "db">, groupId: Id<"groups">, userId: Id<"users">) {
