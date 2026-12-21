@@ -25,3 +25,6 @@ dist-ssr
 
 # Convex local deployment state
 .convex
+
+# Índice local do CodeGraph (recriado a cada sessão cloud)
+.codegraph/
