@@ -1,3 +1,4 @@
+import { validKg, validReps } from '../../convex/volume'
 type ImportSet = { kg: number; reps: number }
 type ImportExercise = { name: string; sets: ImportSet[] }
 type ImportDay = { date: string; exercises: ImportExercise[] }
@@ -210,7 +211,7 @@ export function parseHevy(text: string): HevyImport {
     const kgValue = at.kg >= 0 && row[at.kg] !== '' ? Number(row[at.kg]) : Number(row[at.lbs]) * LB_TO_KG
     const kg = Math.round(kgValue * 100) / 100
     const reps = Math.round(Number(row[at.reps]))
-    if (!(kg > 0 && kg <= 1000) || !(reps > 0 && reps <= 999)) {
+    if (!validKg(kg) || !validReps(reps)) {
       skipped.noWeight++
       continue
     }
