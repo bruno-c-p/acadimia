@@ -26,7 +26,7 @@ séries de todos os exercícios.
 
 - Componentes escritos em [React](https://react.dev) e rodando em [Preact](https://preactjs.com) (`preact/compat`, um décimo do tamanho do react-dom), com [Vite](https://vite.dev) e [Tailwind CSS 4](https://tailwindcss.com), instalável como PWA ([vite-plugin-pwa](https://vite-pwa-org.netlify.app))
 - [Convex](https://convex.dev) como backend e banco, com [Convex Auth](https://labs.convex.dev/auth) e passkeys
-- [Vitest](https://vitest.dev), [convex-test](https://www.npmjs.com/package/convex-test) e [fast-check](https://fast-check.dev) para testes, incluindo testes de propriedade
+- [Vitest](https://vitest.dev), [convex-test](https://www.npmjs.com/package/convex-test), [fast-check](https://fast-check.dev) e [happy-dom](https://github.com/capricorn86/happy-dom) para testes, incluindo testes de propriedade
 - [oxlint](https://oxc.rs) e TypeScript no CI
 
 ## Estrutura

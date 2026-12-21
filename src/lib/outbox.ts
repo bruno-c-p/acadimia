@@ -40,6 +40,10 @@ function keepAsDraft(owner: string, exerciseId: string, sets: PendingSets[string
   if (rows.some((row) => row.kg !== '')) saveDraft(owner, exerciseId, rows)
 }
 
+function same(a: PendingSets[string] | undefined, b: PendingSets[string]): boolean {
+  return a === b || (a !== undefined && JSON.stringify(a) === JSON.stringify(b))
+}
+
 async function send(exerciseId: string) {
   const owner = confirmed
   if (owner === null || sending.has(exerciseId)) return
@@ -49,7 +53,7 @@ async function send(exerciseId: string) {
   try {
     await convex.mutation(api.sets.save, { exerciseId: exerciseId as Id<'exercises'>, sets })
     forgetParked(owner, exerciseId, sets)
-    if (pending[exerciseId] === sets) {
+    if (same(pending[exerciseId], sets)) {
       const { [exerciseId]: _sent, ...rest } = pending
       write(rest)
     }
@@ -67,7 +71,7 @@ async function send(exerciseId: string) {
       if (confirmed !== owner) return
       rejected = code
       forgetParked(owner, exerciseId, sets)
-      if (pending[exerciseId] === sets) {
+      if (same(pending[exerciseId], sets)) {
         const { [exerciseId]: _dropped, ...rest } = pending
         write(rest)
         keepAsDraft(owner, exerciseId, sets)
@@ -75,7 +79,7 @@ async function send(exerciseId: string) {
     }
   } finally {
     sending.delete(exerciseId)
-    if (pending[exerciseId] !== undefined && pending[exerciseId] !== sets) void send(exerciseId)
+    if (pending[exerciseId] !== undefined && !same(pending[exerciseId], sets)) void send(exerciseId)
   }
 }
 

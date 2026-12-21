@@ -41,3 +41,11 @@ export function whenIdle(run: () => void) {
 export function preloadWhenIdle(...loads: (() => Promise<unknown>)[]) {
   whenIdle(() => loads.forEach((load) => void load().catch(() => {})))
 }
+
+// Loads a chunk and hands it to use. If the chunk doesn't arrive (usually no signal), tries again when the connection is back.
+export function loadWhenOnline<T>(load: () => Promise<T>, use: (loaded: T) => void) {
+  const attempt = () => {
+    load().then(use, () => window.addEventListener('online', attempt, { once: true }))
+  }
+  attempt()
+}
