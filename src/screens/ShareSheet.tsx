@@ -107,12 +107,7 @@ export default function ShareSheet({
         image={image}
         alt={`Prévia da imagem ${format === 'story' ? 'para Stories' : 'quadrada'} com ${kind === 'workout' ? 'o seu treino de hoje' : KINDS.find((option) => option.value === kind)?.label.toLowerCase()}`}
       />
-      {note !== null && (
-        <span role="status" className="text-center text-[13px] font-semibold text-lime">
-          {note}
-        </span>
-      )}
-      <SheetActions ready={current !== undefined} sharable={sharable} onShare={() => void share()} />
+      <SheetActions note={note} ready={current !== undefined} sharable={sharable} onShare={() => void share()} />
     </BottomSheet>
   )
 }

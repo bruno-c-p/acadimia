@@ -41,7 +41,7 @@ export function parse(hash: string): Route {
 
 export type Nav = 'push' | 'pop'
 
-export function depth(route: Route): number {
+function depth(route: Route): number {
   switch (route.name) {
     case 'today':
     case 'ranking':

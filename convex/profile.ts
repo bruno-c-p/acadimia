@@ -1,18 +1,17 @@
 import { v } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
-import { getMembership } from "./lib";
+import { myMembership } from "./lib";
 import { workoutVolumes } from "./totals";
 import { cleanVolume, exerciseKey, heavier } from "./volume";
 
 export const mine = query({
   args: { groupId: v.id("groups"), today: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return null;
+    const userId = membership.userId;
     const group = await ctx.db.get("groups", args.groupId);
-    const membership = await getMembership(ctx, args.groupId, userId);
-    if (group === null || membership === null) return null;
+    if (group === null) return null;
 
     const workouts = await ctx.db
       .query("workouts")

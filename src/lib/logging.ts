@@ -59,7 +59,7 @@ function typedReps(text: string): number | null {
   return reps !== null && validReps(Math.round(reps)) ? reps : null
 }
 
-export function readRow(row: DraftRow, hint: LastSet | null = null): { kg: number | null; reps: number | null } {
+function readRow(row: DraftRow, hint: LastSet | null = null): { kg: number | null; reps: number | null } {
   const kgEmpty = row.kg.trim() === ''
   const repsEmpty = row.reps.trim() === ''
   if (kgEmpty && repsEmpty) return { kg: null, reps: null }

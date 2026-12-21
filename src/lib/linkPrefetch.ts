@@ -1,7 +1,7 @@
 import { loaderFor, loadSkeletons, prefetch } from '../screens/loaders'
 import { parse } from './router'
 
-export function prefetchHash(hash: string) {
+function prefetchHash(hash: string) {
   const route = parse(hash)
   prefetch(loaderFor(route))
   if (route.name !== 'today') prefetch(loadSkeletons)

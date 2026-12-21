@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation } from "./_generated/server";
-import { checkSet, cleanName, isDateKey, requireAdmin } from "./lib";
+import { checkSet, cleanName, isDateKey, requireAdmin, workoutOn } from "./lib";
 import { refreshDayTotal } from "./totals";
 
 export const MAX_IMPORT_DAYS = 20;
@@ -38,10 +38,7 @@ export const workouts = mutation({
     let imported = 0;
     let skipped = 0;
     for (const day of args.days) {
-      const existing = await ctx.db
-        .query("workouts")
-        .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).eq("date", day.date))
-        .unique();
+      const existing = await workoutOn(ctx, args.groupId, day.date);
       if (existing !== null) {
         skipped++;
         continue;

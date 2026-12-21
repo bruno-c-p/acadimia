@@ -1,16 +1,15 @@
 import { v } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
-import { getMembership } from "./lib";
+import { myMembership } from "./lib";
 import { sumMemberVolume } from "./totals";
 import { cleanVolume } from "./volume";
 
 export const totals = query({
   args: { groupId: v.id("groups"), from: v.optional(v.string()), to: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
-    if ((await getMembership(ctx, args.groupId, userId)) === null) return null;
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return null;
+    const userId = membership.userId;
 
     const members = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     const volumes = new Map<string, number>();

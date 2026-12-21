@@ -1,8 +1,7 @@
 import { ConvexError, v } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { checkSet, getMembership, requireMember } from "./lib";
+import { checkSet, getMembership, myMembership, requireMember, workoutOn } from "./lib";
 import { refreshDayTotal } from "./totals";
 import { exerciseKey } from "./volume";
 
@@ -11,12 +10,10 @@ const LOOKBACK_WORKOUTS = 60;
 export const lastLoads = query({
   args: { groupId: v.id("groups"), date: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null || (await getMembership(ctx, args.groupId, userId)) === null) return [];
-    const today = await ctx.db
-      .query("workouts")
-      .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).eq("date", args.date))
-      .unique();
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return [];
+    const userId = membership.userId;
+    const today = await workoutOn(ctx, args.groupId, args.date);
     if (today === null) return [];
     const exercises = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", today._id)).collect();
 

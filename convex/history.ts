@@ -1,8 +1,7 @@
 import { v } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { getMembership } from "./lib";
+import { myMembership, workoutOn } from "./lib";
 import { exerciseKey, heavier, volumeOf } from "./volume";
 
 const SESSIONS = 12;
@@ -36,12 +35,10 @@ export async function myDays(ctx: QueryCtx, groupId: Id<"groups">, userId: Id<"u
 export const records = query({
   args: { groupId: v.id("groups"), date: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null || (await getMembership(ctx, args.groupId, userId)) === null) return [];
-    const today = await ctx.db
-      .query("workouts")
-      .withIndex("by_group_date", (q) => q.eq("groupId", args.groupId).eq("date", args.date))
-      .unique();
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return [];
+    const userId = membership.userId;
+    const today = await workoutOn(ctx, args.groupId, args.date);
     if (today === null) return [];
     const exercises = await ctx.db.query("exercises").withIndex("by_workout", (q) => q.eq("workoutId", today._id)).collect();
     const bests = new Map<string, { kg: number; reps: number; date: string }>();
@@ -60,8 +57,9 @@ export const records = query({
 export const exercise = query({
   args: { groupId: v.id("groups"), name: v.string(), today: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null || (await getMembership(ctx, args.groupId, userId)) === null) return null;
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return null;
+    const userId = membership.userId;
     const key = exerciseKey(args.name);
     const byDate = new Map<string, Point>();
     for (const point of await myDays(ctx, args.groupId, userId, args.today, true)) {
