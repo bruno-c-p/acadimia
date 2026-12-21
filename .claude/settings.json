@@ -1,0 +1,15 @@
+{
+  "enabledMcpjsonServers": ["codegraph"],
+  "permissions": {
+    "allow": ["mcp__codegraph__*"]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR\"/scripts/codegraph.sh index", "timeout": 120 }
+        ]
+      }
+    ]
+  }
+}
