@@ -18,6 +18,18 @@ export async function getMembership(ctx: Ctx, groupId: Id<"groups">, userId: Id<
     .unique();
 }
 
+export async function myMembership(ctx: Ctx, groupId: Id<"groups">) {
+  const userId = await getAuthUserId(ctx);
+  return userId === null ? null : await getMembership(ctx, groupId, userId);
+}
+
+export async function workoutOn(ctx: Pick<Ctx, "db">, groupId: Id<"groups">, date: string) {
+  return await ctx.db
+    .query("workouts")
+    .withIndex("by_group_date", (q) => q.eq("groupId", groupId).eq("date", date))
+    .unique();
+}
+
 export async function requireMember(ctx: Ctx, groupId: Id<"groups">) {
   const userId = await requireUser(ctx);
   const group = await ctx.db.get("groups", groupId);

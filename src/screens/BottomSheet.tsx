@@ -121,9 +121,14 @@ export function CardPreview({ format, image, alt, empty }: { format: ShareFormat
   )
 }
 
-export function SheetActions({ ready, sharable, onShare }: { ready: boolean; sharable: boolean; onShare: () => void }) {
+export function SheetActions({ note, ready, sharable, onShare }: { note: string | null; ready: boolean; sharable: boolean; onShare: () => void }) {
   return (
     <>
+      {note !== null && (
+        <span role="status" className="text-center text-[13px] font-semibold text-lime">
+          {note}
+        </span>
+      )}
       <PrimaryButton type="button" disabled={!ready} onClick={onShare}>
         {sharable ? 'Compartilhar' : 'Baixar imagem'}
       </PrimaryButton>

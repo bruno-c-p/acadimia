@@ -1,8 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { getAuthUserId } from "@convex-dev/auth/server";
-import { cleanName, exercisesOf, getMembership, isDateKey, isGroupAdmin, requireAdmin } from "./lib";
+import { mutation, query, type MutationCtx } from "./_generated/server";
+import { cleanName, exercisesOf, isDateKey, isGroupAdmin, myMembership, requireAdmin, workoutOn } from "./lib";
 import { refreshWorkoutTotals } from "./totals";
 import { exerciseKey } from "./volume";
 
@@ -10,19 +9,12 @@ function checkDate(date: string) {
   if (!isDateKey(date)) throw new ConvexError("BAD_DATE");
 }
 
-async function findWorkout(ctx: Pick<QueryCtx, "db">, groupId: Id<"groups">, date: string) {
-  return await ctx.db
-    .query("workouts")
-    .withIndex("by_group_date", (q) => q.eq("groupId", groupId).eq("date", date))
-    .unique();
-}
-
 function checkSets(sets: number) {
   if (!Number.isInteger(sets) || sets < 1 || sets > 10) throw new ConvexError("BAD_SETS");
 }
 
 async function draftFor(ctx: MutationCtx, groupId: Id<"groups">, date: string) {
-  const workout = await findWorkout(ctx, groupId, date);
+  const workout = await workoutOn(ctx, groupId, date);
   const solo = (await ctx.db.get("groups", groupId))?.solo === true;
   const workoutId = workout?._id ?? (await ctx.db.insert("workouts", { groupId, date, status: solo ? "published" : "draft" }));
   const existing = await exercisesOf(ctx, workoutId);
@@ -42,16 +34,17 @@ export const forDate = query({
   args: { groupId: v.id("groups"), date: v.string() },
   handler: async (ctx, args) => {
     checkDate(args.date);
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return null;
+    const userId = membership.userId;
     const group = await ctx.db.get("groups", args.groupId);
-    if (group === null || (await getMembership(ctx, args.groupId, userId)) === null) return null;
+    if (group === null) return null;
     const isAdmin = group.adminId === userId;
 
     const memberRows = await ctx.db.query("members").withIndex("by_group", (q) => q.eq("groupId", args.groupId)).collect();
     const members = memberRows.map((row) => ({ userId: row.userId, nickname: row.nickname, isMe: row.userId === userId, isAdmin: row.userId === group.adminId }));
 
-    const found = await findWorkout(ctx, args.groupId, args.date);
+    const found = await workoutOn(ctx, args.groupId, args.date);
     const workout = found !== null && (found.status === "published" || isAdmin) ? found : null;
 
     const exerciseRows = workout === null ? [] : await exercisesOf(ctx, workout._id);
@@ -206,7 +199,7 @@ export const copyFrom = mutation({
     checkDate(args.fromDate);
     await requireAdmin(ctx, args.groupId);
     if (args.date === args.fromDate) throw new ConvexError("SAME_DAY");
-    const source = await findWorkout(ctx, args.groupId, args.fromDate);
+    const source = await workoutOn(ctx, args.groupId, args.fromDate);
     if (source === null) throw new ConvexError("WORKOUT_NOT_FOUND");
     const sourceExercises = await exercisesOf(ctx, source._id);
     if (sourceExercises.length === 0) throw new ConvexError("NO_EXERCISES");
@@ -225,7 +218,7 @@ export const publish = mutation({
   handler: async (ctx, args) => {
     checkDate(args.date);
     await requireAdmin(ctx, args.groupId);
-    const workout = await findWorkout(ctx, args.groupId, args.date);
+    const workout = await workoutOn(ctx, args.groupId, args.date);
     if (workout === null) throw new ConvexError("WORKOUT_NOT_FOUND");
     if ((await exercisesOf(ctx, workout._id)).length === 0) throw new ConvexError("NO_EXERCISES");
     await ctx.db.patch("workouts", workout._id, { status: "published" });

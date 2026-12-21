@@ -64,12 +64,7 @@ export default function RecapSheet({ groupId, onClose }: { groupId: Id<'groups'>
         empty={empty}
         alt={`Prévia da retrospectiva de ${period.kind === 'year' ? period.label : period.label.toLowerCase()} ${format === 'story' ? 'para Stories' : 'em formato quadrado'}`}
       />
-      {note !== null && (
-        <span role="status" className="text-center text-[13px] font-semibold text-lime">
-          {note}
-        </span>
-      )}
-      <SheetActions ready={current !== undefined && empty === undefined} sharable={sharable} onShare={() => void share()} />
+      <SheetActions note={note} ready={current !== undefined && empty === undefined} sharable={sharable} onShare={() => void share()} />
     </BottomSheet>
   )
 }

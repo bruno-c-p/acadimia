@@ -1,7 +1,6 @@
 import { v } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
-import { getMembership, isDateKey } from "./lib";
+import { isDateKey, myMembership } from "./lib";
 import { myDays } from "./history";
 import { cleanVolume, exerciseKey, heavier } from "./volume";
 
@@ -12,11 +11,11 @@ type Lift = { name: string; kg: number; reps: number; date: string };
 export const get = query({
   args: { groupId: v.id("groups"), from: v.string(), to: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
+    const membership = await myMembership(ctx, args.groupId);
+    if (membership === null) return null;
+    const userId = membership.userId;
     const group = await ctx.db.get("groups", args.groupId);
-    const membership = await getMembership(ctx, args.groupId, userId);
-    if (group === null || membership === null || !isDateKey(args.from) || !isDateKey(args.to) || args.from > args.to) return null;
+    if (group === null || !isDateKey(args.from) || !isDateKey(args.to) || args.from > args.to) return null;
 
     const workouts = await ctx.db
       .query("workouts")
