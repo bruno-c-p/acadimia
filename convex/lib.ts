@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { validKg, validReps } from "./volume";
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -60,8 +61,8 @@ export function cleanName(value: string, max: number): string {
 }
 
 export function checkSet(set: { kg: number; reps: number }) {
-  if (!(set.kg > 0 && set.kg <= 1000)) throw new ConvexError("BAD_KG");
-  if (!(Number.isInteger(set.reps) && set.reps > 0 && set.reps <= 999)) throw new ConvexError("BAD_REPS");
+  if (!validKg(set.kg)) throw new ConvexError("BAD_KG");
+  if (!validReps(set.reps)) throw new ConvexError("BAD_REPS");
 }
 
 export function isDateKey(date: string): boolean {

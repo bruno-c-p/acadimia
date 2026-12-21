@@ -101,3 +101,40 @@ test('a draft gives way when the saved sets it started from changed since', () =
   saveDraft('ana', 'ex1', [{ kg: '60', reps: '8' }], 'saved-v2')
   expect(loadDraft('ana', 'ex1', 'saved-v2')).toEqual([{ kg: '60', reps: '8' }])
 })
+
+test('opening the screen shows the draft only while the saved sets it started from are unchanged', () => {
+  type BaseStep = { kind: 'open'; exercise: number; rows: DraftRow[] | null } | { kind: 'elsewhere'; exercise: number } | { kind: 'save'; exercise: number }
+  const baseStep: fc.Arbitrary<BaseStep> = fc.oneof(
+    { arbitrary: fc.record({ kind: fc.constant('open' as const), exercise: fc.nat(2), rows: fc.option(rows, { nil: null }) }), weight: 4 },
+    { arbitrary: fc.record({ kind: fc.constant('elsewhere' as const), exercise: fc.nat(2) }), weight: 1 },
+    { arbitrary: fc.record({ kind: fc.constant('save' as const), exercise: fc.nat(2) }), weight: 1 },
+  )
+  fc.assert(
+    fc.property(fc.array(baseStep, { maxLength: 30 }), (steps) => {
+      store.clear()
+      vi.setSystemTime(new Date(2026, 11, 4, 10, 0))
+      const saved = [0, 0, 0]
+      const model = new Map<number, { rows: DraftRow[]; base: number }>()
+      for (const current of steps) {
+        const id = `ex${current.exercise}`
+        const base = `v${saved[current.exercise]}`
+        if (current.kind === 'open') {
+          const entry = model.get(current.exercise)
+          const expected = entry !== undefined && `v${entry.base}` === base ? entry.rows : undefined
+          if (expected === undefined) model.delete(current.exercise)
+          expect(loadDraft('ana', id, base)).toEqual(expected)
+          if (current.rows !== null) {
+            saveDraft('ana', id, current.rows, base)
+            model.set(current.exercise, { rows: current.rows, base: model.get(current.exercise)?.base ?? saved[current.exercise] })
+          }
+        } else if (current.kind === 'elsewhere') {
+          saved[current.exercise]++
+        } else {
+          clearDraft('ana', id)
+          model.delete(current.exercise)
+          saved[current.exercise]++
+        }
+      }
+    }),
+  )
+})

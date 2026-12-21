@@ -1,4 +1,4 @@
-import { volumeOf } from '../../convex/volume'
+import { validKg, validReps, volumeOf } from '../../convex/volume'
 import type { DraftRow } from './drafts'
 
 export type LastLoad = { date: string; kg: (number | null)[]; reps?: (number | null)[] }
@@ -49,13 +49,23 @@ function toNumber(text: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null
 }
 
+function typedKg(text: string): number | null {
+  const kg = toNumber(text)
+  return kg !== null && validKg(kg) ? kg : null
+}
+
+function typedReps(text: string): number | null {
+  const reps = toNumber(text)
+  return reps !== null && validReps(Math.round(reps)) ? reps : null
+}
+
 function readRow(row: DraftRow, hint: LastSet | null = null): { kg: number | null; reps: number | null } {
   const kgEmpty = row.kg.trim() === ''
   const repsEmpty = row.reps.trim() === ''
   if (kgEmpty && repsEmpty) return { kg: null, reps: null }
   return {
-    kg: kgEmpty ? (hint?.kg ?? null) : toNumber(row.kg),
-    reps: repsEmpty ? (hint?.reps ?? null) : toNumber(row.reps),
+    kg: kgEmpty ? (hint?.kg ?? null) : typedKg(row.kg),
+    reps: repsEmpty ? (hint?.reps ?? null) : typedReps(row.reps),
   }
 }
 
