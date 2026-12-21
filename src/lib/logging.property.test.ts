@@ -117,8 +117,10 @@ describe("last time's hints (PR #46, PR #48, f98af6f)", () => {
   const lastWithReps: fc.Arbitrary<LastLoad> = fc
     .array(fc.option(fc.tuple(kg, fc.option(reps, { nil: null })), { nil: null }), { minLength: 1, maxLength: 8 })
     .map((sets) => ({ date: '2026-11-25', kg: sets.map((set) => set?.[0] ?? null), reps: sets.map((set) => set?.[1] ?? null) }))
-  const typed = fc.oneof(fc.constant(''), kgText, reps.map(String))
-  const edit = fc.record({ field: fc.constantFrom('kg' as const, 'reps' as const), value: typed })
+  const edit = fc.oneof(
+    fc.record({ field: fc.constant('kg' as const), value: fc.oneof(fc.constant(''), kgText) }),
+    fc.record({ field: fc.constant('reps' as const), value: fc.oneof(fc.constant(''), reps.map(String)) }),
+  )
 
   test('a row is blank while empty, and half only when a side is missing from both the typing and the hint', () => {
     fc.assert(
