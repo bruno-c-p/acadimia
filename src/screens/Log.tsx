@@ -11,6 +11,7 @@ import { canSaveRows, hintsFor, kgText, readRows, sameAsLast, startRows, type La
 import { bestOf, celebrate, exerciseHref, newRecord, type Best } from '../lib/history'
 import { heavier } from '../../convex/volume'
 import { back } from '../lib/router'
+import { selectOnFocus } from '../lib/selectOnFocus'
 import { rank, setsOf, sumVolumes, type Day } from '../lib/score'
 import { BackLink, Eyebrow, ErrorNote, PrimaryButton, Screen, SectionLabel, TextButton } from '../lib/ui'
 import { scrollAppToTop } from '../lib/viewport'
@@ -194,6 +195,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
                 placeholder={hint === null ? 'kg' : kgText(hint.kg)}
                 value={row.kg}
                 onChange={(event) => update(i, 'kg', event)}
+                {...selectOnFocus}
                 className={`h-[52px] w-[104px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none placeholder:text-muted focus:border-lime ${set.kg === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               <span aria-hidden="true" className="w-3 text-center text-muted">×</span>
@@ -204,6 +206,7 @@ export default function Log({ day, exerciseId, userId, past, lastLoad: load, rec
                 placeholder={hint?.reps == null ? 'reps' : String(hint.reps)}
                 value={row.reps}
                 onChange={(event) => update(i, 'reps', event)}
+                {...selectOnFocus}
                 className={`h-[52px] w-[84px] rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none placeholder:text-muted focus:border-lime ${set.reps === null && !blank ? 'border-warn' : 'border-line'}`}
               />
               {same !== null ? (
