@@ -6,14 +6,15 @@ import App from './App.tsx'
 import './index.css'
 import { convex } from './lib/convex'
 import Later from './lib/Later'
-import { whenIdle } from './lib/lazy'
+import { loadWhenOnline, whenIdle } from './lib/lazy'
 import { prefetchLinksOnIntent } from './lib/linkPrefetch'
 import { keepDocumentPinned } from './lib/viewport'
 
 // The service worker precaches every chunk (~430 KB). Registering it only after
 // load keeps that download from competing with the first visit's own requests.
-function registerWorker() {
-  import('virtual:pwa-register').then(
+whenIdle(() =>
+  loadWhenOnline(
+    () => import('virtual:pwa-register'),
     ({ registerSW }) => {
       registerSW({
         immediate: true,
@@ -27,11 +28,8 @@ function registerWorker() {
         },
       })
     },
-    // The chunk didn't arrive (usually no signal): try again when the connection is back.
-    () => window.addEventListener('online', registerWorker, { once: true }),
-  )
-}
-whenIdle(registerWorker)
+  ),
+)
 
 keepDocumentPinned()
 prefetchLinksOnIntent()
