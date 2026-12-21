@@ -28,3 +28,14 @@ export function heavier(a: { kg: number; reps: number }, b: { kg: number; reps: 
 export function exerciseKey(name: string): string {
   return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
 }
+
+export const MAX_KG = 1000;
+export const MAX_REPS = 999;
+
+export function validKg(kg: number): boolean {
+  return kg > 0 && kg <= MAX_KG;
+}
+
+export function validReps(reps: number): boolean {
+  return Number.isInteger(reps) && reps > 0 && reps <= MAX_REPS;
+}

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { isDateKey } from "./lib";
-import { cleanVolume, volumeOf } from "./volume";
+import { cleanVolume, validKg, validReps, volumeOf } from "./volume";
 
 export type Tables = {
   groups: Doc<"groups">[];
@@ -101,8 +101,8 @@ export function findViolations(t: Tables): string[] {
     if (exercise.workoutId !== row.workoutId) out.push(`SET_WRONG_WORKOUT ${row._id}`);
     if (!Number.isInteger(row.setIndex) || row.setIndex < 0 || row.setIndex >= exercise.sets) out.push(`SET_OUT_OF_RANGE ${row._id}`);
     if (workout.status !== "published") out.push(`SET_ON_DRAFT ${row._id}`);
-    if (!(row.kg > 0 && row.kg <= 1000)) out.push(`BAD_KG ${row._id}`);
-    if (!(Number.isInteger(row.reps) && row.reps > 0 && row.reps <= 999)) out.push(`BAD_REPS ${row._id}`);
+    if (!validKg(row.kg)) out.push(`BAD_KG ${row._id}`);
+    if (!validReps(row.reps)) out.push(`BAD_REPS ${row._id}`);
   }
 
   for (const k of duplicates(t.dayTotals, (row) => `${row.workoutId}/${row.userId}`)) out.push(`DUPLICATE_TOTAL ${k}`);
