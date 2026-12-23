@@ -13,10 +13,7 @@ pub struct Standing {
 
 /// Orders people by volume. Equal volumes share a place, and the next one skips.
 pub fn rank(totals: [Total]) -> Vec<Standing> {
-    let out: Vec<Standing> = []
-    for t in totals {
-        out.push(Standing { user_id: t.user_id, nickname: t.nickname.clone(), is_me: t.is_me, volume: t.volume, position: .None })
-    }
+    let out = [Standing { user_id: t.user_id, nickname: t.nickname.clone(), is_me: t.is_me, volume: t.volume, position: Option<i64>.None } for t in totals]
     out.sort_by { (a: Standing, b: Standing) -> std.Ordering =>
         if a.volume != b.volume { b.volume.cmp(a.volume) } else { name_order(a.nickname, b.nickname) }
     }
@@ -79,16 +76,13 @@ pub fn Day.exercise_standings(day: Day, exercise: i64) -> Vec<Standing> { standi
 
 /// Someone's sets of an exercise, in order.
 pub fn Day.sets_of(day: Day, exercise: i64, user: i64) -> Vec<Entry> {
-    let out: Vec<Entry> = []
-    for e in day.entries { if e.exercise_id == exercise && e.user_id == user { out.push(e) } }
+    let out = [e for e in day.entries if e.exercise_id == exercise && e.user_id == user]
     out.sort_by_key { e => e.set_index }
     out
 }
 
 pub fn lifts(entries: [Entry]) -> Vec<Lift> {
-    let out: Vec<Lift> = []
-    for e in entries { out.push(Lift { kg: e.kg, reps: e.reps }) }
-    out
+    [Lift { kg: e.kg, reps: e.reps } for e in entries]
 }
 
 /// How many exercises someone has at least one set in.

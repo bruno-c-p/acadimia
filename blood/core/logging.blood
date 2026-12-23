@@ -34,9 +34,7 @@ pub fn suggested_set(last: Option<LastLoad>, i: u64) -> Option<Lift> {
 }
 
 pub fn hints_for(count: u64, last: Option<LastLoad>) -> Vec<Option<Lift>> {
-    let out: Vec<Option<Lift>> = []
-    for i in 0..count { out.push(suggested_set(last, i)) }
-    out
+    [suggested_set(last, i) for i in 0..count]
 }
 
 pub fn typed_row(set: Lift) -> Row { Row { kg: typed_kg(set.kg), reps: "${set.reps}" } }

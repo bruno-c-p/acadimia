@@ -1,9 +1,9 @@
 /// Who may do what, and the small lookups every operation shares.
 namespace server
 
-/// The request was understood and turned down. `core.message_for(code)` says why in words.
-@derive(std.Eq, std.Show)
-pub struct Refused { pub code: str }
+/// The request was understood and turned down.
+@derive(std.Eq, std.Show, Copy)
+pub struct Refused { pub why: core.Refusal }
 
 @derive(sql.Row)
 pub struct GroupRow { id: i64, name: str, code: str, admin_id: i64, solo: bool }
@@ -14,7 +14,7 @@ pub struct WorkoutRow { id: i64, group_id: i64, date: str, published: bool }
 @derive(sql.Row)
 pub struct ExerciseRow { id: i64, workout_id: i64, name: str, sets: i64, ord: i64 }
 
-pub fn refuse(code: str) fails { Refused } { fail Refused { code: code.clone() } }
+pub fn refuse(why: core.Refusal) fails { Refused } { fail Refused { why } }
 
 pub fn find_group(id: i64) -> Option<GroupRow> needs { sql.Db } fails { sql.Error } {
     sql"SELECT id, name, code, admin_id, solo FROM groups WHERE id = $id".query_opt<GroupRow>()?
@@ -27,14 +27,14 @@ pub fn nickname_in(group: i64, user: i64) -> Option<str> needs { sql.Db } fails 
 pub fn is_member(group: i64, user: i64) -> bool needs { sql.Db } fails { sql.Error } { nickname_in(group, user)? is .Some(_) }
 
 pub fn require_member(group: i64, user: i64) -> GroupRow needs { sql.Db } fails { sql.Error, Refused } {
-    let row = find_group(group)? ?? fail Refused { code: "GROUP_NOT_FOUND" }
-    if !is_member(group, user)? { refuse("NOT_A_MEMBER")? }
+    let row = find_group(group)? ?? fail Refused { why: .GroupNotFound }
+    if !is_member(group, user)? { refuse(.NotAMember)? }
     row
 }
 
 pub fn require_admin(group: i64, user: i64) -> GroupRow needs { sql.Db } fails { sql.Error, Refused } {
     let row = require_member(group, user)?
-    if row.admin_id != user { refuse("NOT_ADMIN")? }
+    if row.admin_id != user { refuse(.NotAdmin)? }
     row
 }
 
@@ -52,26 +52,26 @@ pub fn exercises_of(workout: i64) -> Vec<ExerciseRow> needs { sql.Db } fails { s
 
 /// An exercise and its workout, for who may change them.
 pub fn find_exercise(id: i64) -> (ExerciseRow, WorkoutRow) needs { sql.Db } fails { sql.Error, Refused } {
-    let exercise = sql"SELECT id, workout_id, name, sets, ord FROM exercises WHERE id = $id".query_opt<ExerciseRow>()? ?? fail Refused { code: "EXERCISE_NOT_FOUND" }
-    let workout = sql"SELECT id, group_id, date, published FROM workouts WHERE id = ${exercise.workout_id}".query_opt<WorkoutRow>()? ?? fail Refused { code: "WORKOUT_NOT_FOUND" }
+    let exercise = sql"SELECT id, workout_id, name, sets, ord FROM exercises WHERE id = $id".query_opt<ExerciseRow>()? ?? fail Refused { why: .ExerciseNotFound }
+    let workout = sql"SELECT id, group_id, date, published FROM workouts WHERE id = ${exercise.workout_id}".query_opt<WorkoutRow>()? ?? fail Refused { why: .WorkoutNotFound }
     (exercise, workout)
 }
 
 pub fn clean_name(text: str, max: u64) -> str fails { Refused } {
     let name = core.squeeze(text)
-    if name == "" { refuse("NAME_REQUIRED")? }
-    if core.width(name) > max { refuse("NAME_TOO_LONG")? }
+    if name == "" { refuse(.NameRequired)? }
+    if core.width(name) > max { refuse(.NameTooLong)? }
     name
 }
 
-pub fn check_date(date: str) fails { Refused } { if !core.is_day(date) { refuse("BAD_DATE")? } }
+pub fn check_date(date: str) fails { Refused } { if !core.is_day(date) { refuse(.BadDate)? } }
 
 pub fn check_set(set: core.Lift) fails { Refused } {
-    if !core.valid_kg(set.kg) { refuse("BAD_KG")? }
-    if !core.valid_reps(set.reps) { refuse("BAD_REPS")? }
+    if !core.valid_kg(set.kg) { refuse(.BadKg)? }
+    if !core.valid_reps(set.reps) { refuse(.BadReps)? }
 }
 
-pub fn check_set_count(sets: i64) fails { Refused } { if sets < 1 || sets > core.MAX_SETS { refuse("BAD_SETS")? } }
+pub fn check_set_count(sets: i64) fails { Refused } { if sets < 1 || sets > core.MAX_SETS { refuse(.BadSets)? } }
 
 @derive(sql.Row, Copy)
 priv struct SetRow { exercise_id: i64, kg: f64, reps: i64 }
@@ -86,8 +86,7 @@ pub fn refresh_totals(workout: WorkoutRow, user: i64) needs { sql.Db } fails { s
         let _ = sql"DELETE FROM day_totals WHERE group_id = $group AND user_id = $user AND date = $date".exec()?
         return
     }
-    let lifts: Vec<core.Lift> = []
-    for row in rows { lifts.push(core.Lift { kg: row.kg, reps: row.reps }) }
+    let lifts = [core.Lift { kg: row.kg, reps: row.reps } for row in rows]
     let volume = core.volume_of(lifts)
     let _ = sql"INSERT INTO day_totals(group_id, user_id, date, workout_id, volume) VALUES($group, $user, $date, ${workout.id}, $volume) ON CONFLICT(group_id, user_id, date) DO UPDATE SET volume = excluded.volume".exec()?
     let best = 0u64

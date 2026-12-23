@@ -24,17 +24,14 @@ pub fn read_day(user: i64, group: i64, date: str) -> Option<core.Day> needs { sq
         exercises: [],
         entries: [],
     }
-    for m in members_of(group)? {
-        day.members.push(core.Member { user_id: m.user_id, nickname: m.nickname.clone(), is_me: m.user_id == user, is_admin: m.user_id == row.admin_id })
-    }
+    day.members = [core.Member { user_id: m.user_id, nickname: m.nickname.clone(), is_me: m.user_id == user, is_admin: m.user_id == row.admin_id } for m in members_of(group)?]
     if workout_on(group, date)? is .Some(w) {
         if !w.published && !admin { return .Some(day) }
         let id = w.id
         day.workout = .Some(core.Workout { id, date: w.date.clone(), published: w.published })
-        for e in exercises_of(id)? { day.exercises.push(core.Exercise { id: e.id, name: e.name.clone(), sets: e.sets }) }
-        for s in sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE workout_id = $id".query_as<EntryRow>()? {
-            day.entries.push(core.Entry { exercise_id: s.exercise_id, user_id: s.user_id, set_index: s.set_index, kg: s.kg, reps: s.reps })
-        }
+        day.exercises = [core.Exercise { id: e.id, name: e.name.clone(), sets: e.sets } for e in exercises_of(id)?]
+        let rows = sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE workout_id = $id".query_as<EntryRow>()?
+        day.entries = [core.Entry { exercise_id: s.exercise_id, user_id: s.user_id, set_index: s.set_index, kg: s.kg, reps: s.reps } for s in rows]
     }
     .Some(day)
 }
@@ -45,22 +42,16 @@ priv struct TotalRow { user_id: i64, nickname: str, volume: i64 }
 /// Everyone's volume from one day to another, both included.
 pub fn read_totals(user: i64, group: i64, from: str = "0000-00-00", to: str = "9999-99-99") -> Option<Vec<core.Total>> needs { sql.Db } fails { sql.Error } {
     if !is_member(group, user)? { return .None }
-    let out: Vec<core.Total> = []
     let rows = sql"SELECT m.user_id, m.nickname, coalesce(sum(d.volume), 0) AS volume FROM members m LEFT JOIN day_totals d ON d.group_id = m.group_id AND d.user_id = m.user_id AND d.date >= $from AND d.date <= $to WHERE m.group_id = $group GROUP BY m.id ORDER BY m.id".query_as<TotalRow>()?
-    for r in rows { out.push(core.Total { user_id: r.user_id, nickname: r.nickname.clone(), is_me: r.user_id == user, volume: r.volume }) }
-    .Some(out)
+    .Some([core.Total { user_id: r.user_id, nickname: r.nickname.clone(), is_me: r.user_id == user, volume: r.volume } for r in rows])
 }
 
 @derive(sql.Row)
 priv struct PlannedRow { date: str, published: bool }
 
 pub fn read_planned(user: i64, group: i64, from: str, to: str) -> Vec<core.Planned> needs { sql.Db } fails { sql.Error } {
-    let out: Vec<core.Planned> = []
-    if !is_admin(group, user)? { return out }
-    for r in sql"SELECT date, published FROM workouts WHERE group_id = $group AND date >= $from AND date <= $to ORDER BY date".query_as<PlannedRow>()? {
-        out.push(core.Planned { date: r.date.clone(), published: r.published })
-    }
-    out
+    if !is_admin(group, user)? { return [] }
+    [core.Planned { date: r.date.clone(), published: r.published } for r in sql"SELECT date, published FROM workouts WHERE group_id = $group AND date >= $from AND date <= $to ORDER BY date".query_as<PlannedRow>()?]
 }
 
 @derive(sql.Row)
@@ -86,8 +77,7 @@ priv struct UsedName { name: str, uses: i64 }
 
 /// Exercise names of the last sixty workouts, the most used first, spelled as they were last time.
 pub fn read_names(user: i64, group: i64) -> Vec<str> needs { sql.Db } fails { sql.Error } {
-    let out: Vec<str> = []
-    if !is_admin(group, user)? { return out }
+    if !is_admin(group, user)? { return [] }
     let rows = sql"SELECT e.name, e.name_key FROM (SELECT id, date FROM workouts WHERE group_id = $group ORDER BY date DESC LIMIT 60) w JOIN exercises e ON e.workout_id = w.id ORDER BY w.date DESC, e.id".query_as<NameRow>()?
     let at: Map<str, u64> = Map.new()
     let used: Vec<UsedName> = []
@@ -100,8 +90,7 @@ pub fn read_names(user: i64, group: i64) -> Vec<str> needs { sql.Db } fails { sq
         }
     }
     used.sort_by { (a: UsedName, b: UsedName) -> std.Ordering => b.uses.cmp(a.uses) }
-    for u in used { out.push(u.name.clone()) }
-    out
+    [u.name.clone() for u in used]
 }
 
 @derive(sql.Row)
@@ -229,10 +218,8 @@ pub fn read_exercise(user: i64, group: i64, name: str, today: str) -> Option<cor
     while n > 0 && out.sessions.len() < 12 {
         n -= 1
         let id = days[n].exercise_id
-        let sets: Vec<core.Lift> = []
-        for s in sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE exercise_id = $id AND user_id = $user ORDER BY set_index".query_as<EntryRow>()? {
-            sets.push(core.Lift { kg: s.kg, reps: s.reps })
-        }
+        let rows = sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE exercise_id = $id AND user_id = $user ORDER BY set_index".query_as<EntryRow>()?
+        let sets = [core.Lift { kg: s.kg, reps: s.reps } for s in rows]
         let volume = core.volume_of(sets)
         out.sessions.push(core.Session { date: days[n].date.clone(), sets, volume })
     }
@@ -252,7 +239,7 @@ pub fn read_recap(user: i64, group: i64, from: str, to: str) -> Option<core.Reca
     }
     let volumes = sql"SELECT date, user_id, volume FROM day_totals WHERE group_id = $group AND date >= $from AND date <= $to AND volume > 0 ORDER BY date".query_as<DateVolume>()?
     let people = members_of(group)?
-    for m in people { out.members.push(core.RecapMember { nickname: m.nickname.clone(), is_me: m.user_id == user, days: 0, volume: 0 }) }
+    out.members = [core.RecapMember { nickname: m.nickname.clone(), is_me: m.user_id == user, days: 0, volume: 0 } for m in people]
     let last_day = ""
     for v in volumes {
         for i in 0..people.len() {

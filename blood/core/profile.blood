@@ -117,12 +117,10 @@ pub struct Bar { pub label: str, pub volume: i64 }
 
 /// The bars of the tall card: one per month in a year, one per day in a month.
 pub fn recap_bars(period: Period, timeline: [DayVolume]) -> Vec<Bar> {
-    let bars: Vec<Bar> = []
-    if period.year {
-        for label in MONTH_INITIALS { bars.push(Bar { label: label.clone(), volume: 0 }) }
+    let bars = if period.year {
+        [Bar { label: label.clone(), volume: 0 } for label in MONTH_INITIALS]
     } else {
-        let days = day_number(period.to)
-        for i in 1..=days { bars.push(Bar { label: if i == 1 || i % 5 == 0 { "$i" } else { "" }, volume: 0 }) }
+        [Bar { label: if i == 1 || i % 5 == 0 { "$i" } else { "" }, volume: 0 } for i in 1..=day_number(period.to)]
     }
     for point in timeline {
         if read_day(point.date) is .Some(d) {

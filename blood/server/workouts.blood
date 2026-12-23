@@ -30,7 +30,7 @@ pub fn remove_exercise(user: i64, id: i64) -> Option<i64> needs { sql.Db } fails
     let (_, workout) = find_exercise(id)?
     let group = require_admin(workout.group_id, user)?
     let left = sql"SELECT count(*) FROM exercises WHERE workout_id = ${workout.id}".scalar<i64>()? - 1
-    if workout.published && !group.solo && left == 0 { refuse("LAST_EXERCISE")? }
+    if workout.published && !group.solo && left == 0 { refuse(.LastExercise)? }
     let people = people_in(workout.id)?
     let _ = sql"DELETE FROM sets WHERE exercise_id = $id".exec()?
     let _ = sql"DELETE FROM exercises WHERE id = $id".exec()?
@@ -53,7 +53,7 @@ pub fn update_exercise(user: i64, id: i64, name: str, sets: i64) -> i64 needs { 
     check_set_count(sets)?
     if sets < exercise.sets {
         let logged = sql"SELECT count(*) FROM sets WHERE exercise_id = $id AND set_index >= $sets".scalar<i64>()?
-        if logged > 0 { refuse("SETS_ALREADY_LOGGED")? }
+        if logged > 0 { refuse(.SetsAlreadyLogged)? }
     }
     let key = core.exercise_key(clean)
     let _ = sql"UPDATE exercises SET name = $clean, name_key = $key, sets = $sets WHERE id = $id".exec()?
@@ -81,10 +81,10 @@ pub fn copy_workout(user: i64, group: i64, date: str, from: str) -> i64 needs { 
     check_date(date)?
     check_date(from)?
     let row = require_admin(group, user)?
-    if date == from { refuse("SAME_DAY")? }
-    let source = workout_on(group, from)? ?? fail Refused { code: "WORKOUT_NOT_FOUND" }
+    if date == from { refuse(.SameDay)? }
+    let source = workout_on(group, from)? ?? fail Refused { why: .WorkoutNotFound }
     let list = exercises_of(source.id)?
-    if list.len() == 0 { refuse("NO_EXERCISES")? }
+    if list.len() == 0 { refuse(.NoExercises)? }
     let (workout, ord) = draft_for(row, date)?
     for e in list {
         insert_exercise(workout, e.name, e.sets, ord)?
@@ -96,8 +96,8 @@ pub fn copy_workout(user: i64, group: i64, date: str, from: str) -> i64 needs { 
 pub fn publish_workout(user: i64, group: i64, date: str) needs { sql.Db } fails { sql.Error, Refused } {
     check_date(date)?
     let _ = require_admin(group, user)?
-    let workout = workout_on(group, date)? ?? fail Refused { code: "WORKOUT_NOT_FOUND" }
-    if exercises_of(workout.id)?.len() == 0 { refuse("NO_EXERCISES")? }
+    let workout = workout_on(group, date)? ?? fail Refused { why: .WorkoutNotFound }
+    if exercises_of(workout.id)?.len() == 0 { refuse(.NoExercises)? }
     let _ = sql"UPDATE workouts SET published = 1 WHERE id = ${workout.id}".exec()?
 }
 
@@ -107,11 +107,11 @@ pub fn save_sets(user: i64, exercise_id: i64, target: Option<i64>, sets: [Option
     let group = require_member(workout.group_id, user)?
     let person = target ?? user
     if person != user {
-        if group.admin_id != user { refuse("NOT_ADMIN")? }
-        if !is_member(group.id, person)? { refuse("MEMBER_NOT_FOUND")? }
+        if group.admin_id != user { refuse(.NotAdmin)? }
+        if !is_member(group.id, person)? { refuse(.MemberNotFound)? }
     }
-    if !workout.published { refuse("WORKOUT_NOT_PUBLISHED")? }
-    if sets.len().to_i64() > exercise.sets { refuse("TOO_MANY_SETS")? }
+    if !workout.published { refuse(.WorkoutNotPublished)? }
+    if sets.len().to_i64() > exercise.sets { refuse(.TooManySets)? }
     for set in sets { if set is .Some(lift) { check_set(lift)? } }
     let _ = sql"DELETE FROM sets WHERE exercise_id = $exercise_id AND user_id = $person".exec()?
     for i in 0..sets.len() {
@@ -133,11 +133,11 @@ pub struct Imported { pub imported: i64, pub skipped: i64 }
 /// Adds past workouts to a solo group. A day that already has a workout stays as it is.
 pub fn import_days(user: i64, group: i64, days: [core.ImportDay]) -> Imported needs { sql.Db } fails { sql.Error, Refused } {
     let row = require_admin(group, user)?
-    if !row.solo { refuse("NOT_SOLO")? }
-    if days.len() > MAX_IMPORT_DAYS { refuse("TOO_MANY_DAYS")? }
+    if !row.solo { refuse(.NotSolo)? }
+    if days.len() > MAX_IMPORT_DAYS { refuse(.TooManyDays)? }
     for day in days {
         check_date(day.date)?
-        if day.exercises.len() == 0 || day.exercises.len() > core.MAX_DAY_EXERCISES { refuse("NO_EXERCISES")? }
+        if day.exercises.len() == 0 || day.exercises.len() > core.MAX_DAY_EXERCISES { refuse(.NoExercises)? }
         for e in day.exercises {
             let _ = clean_name(e.name, core.MAX_EXERCISE)?
             check_set_count(e.sets.len().to_i64())?

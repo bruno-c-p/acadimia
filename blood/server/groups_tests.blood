@@ -10,12 +10,12 @@ test "a group starts with its creator as admin, and a code without lookalike let
         for i in 0..6 { assert CODE_LETTERS.contains(mine[0].code[i..i + 1]) }
         assert (try {
             let _ = create_group(ana, "  ", "Ana")?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "NAME_REQUIRED"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.NameRequired)
         assert (try {
             let _ = create_group(ana, "Marombas", "x".repeat(17))?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "NAME_TOO_LONG"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.NameTooLong)
         assert violations()? == []
     }
 }
@@ -35,13 +35,13 @@ test "joining waits for the admin, and only the admin answers" {
         assert asked.len() == 1 && asked[0].nickname == "Betão"
         assert (try {
             let _ = answer_request(beto, asked[0].id, true)?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_A_MEMBER"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.NotAMember)
         assert answer_request(ana, asked[0].id, true)? == (id, beto)
         assert (try {
             let _ = answer_request(ana, asked[0].id, true)?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "REQUEST_NOT_FOUND"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.RequestNotFound)
         assert waiting_for(beto)?.len() == 0
         assert !join_group(beto, code, "Beto")?.pending
         assert my_groups(beto)?[0].nickname == "Beto"
@@ -49,8 +49,8 @@ test "joining waits for the admin, and only the admin answers" {
         assert preview_group("XXXXXX")? is .None
         assert (try {
             let _ = join_group(beto, "XXXXXX", "Beto")?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "GROUP_NOT_FOUND"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.GroupNotFound)
         assert violations()? == []
     }
 }
@@ -78,20 +78,20 @@ test "the admin hands over before leaving, and the last one out deletes the grou
         let_in(ana, id, beto, "Beto")?
         assert (try {
             let _ = leave_group(ana, id)?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "ADMIN_MUST_TRANSFER"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.AdminMustTransfer)
         assert (try {
             remove_member(ana, id, ana)?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "CANNOT_REMOVE_SELF"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.CannotRemoveSelf)
         assert (try {
             transfer_admin(beto, id, beto)?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_ADMIN"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.NotAdmin)
         assert (try {
             transfer_admin(ana, id, 99)?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "MEMBER_NOT_FOUND"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.MemberNotFound)
         transfer_admin(ana, id, beto)?
         assert !leave_group(ana, id)?
         let press = add_exercise(beto, id, "2026-12-01", "Supino", 2)?
@@ -135,8 +135,8 @@ test "a solo group is one per person, has no draft, and nobody can join it" {
         let code = my_groups(ana)?[0].code.clone()
         assert (try {
             let _ = join_group(beto, code, "Beto")?
-            "ok"
-        } catch { Refused { code } => code.clone(), _ => ? }) == "GROUP_NOT_FOUND"
+            Option<core.Refusal>.None
+        } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.GroupNotFound)
         assert preview_group(code)? is .None
         let squat = add_exercise(ana, id, "2026-12-01", "Agachamento", 1)?
         let _ = save_sets(ana, squat, .None, [at(100.0, 5)])?
