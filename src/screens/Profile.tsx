@@ -1,20 +1,19 @@
-import { Suspense, useState, type FormEvent } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { Suspense, useState } from 'react'
+import { useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
 import { count, formatKg, shiftDay, shortDate, todayKey } from '../lib/date'
-import { useAction } from '../lib/errors'
-import { rememberNickname } from '../lib/nickname'
 import { exerciseHref } from '../lib/history'
 import { lazyScreen } from '../lib/lazy'
 import { profileStats } from '../lib/profile'
 import { recapPeriods } from '../lib/recap'
 import { initials, type Day } from '../lib/score'
 import { ProfileNumbersSkeleton } from './Skeletons'
-import { intentHandlers, loadRecapSheet } from './loaders'
-import { ErrorNote, Field, Heading, Icon, Notice, PrimaryButton, SectionLabel, TabScreen, TextButton } from '../lib/ui'
+import { intentHandlers, loadNameSheet, loadRecapSheet } from './loaders'
+import { Heading, Icon, Notice, SectionLabel, TabScreen, TextButton } from '../lib/ui'
 
+const NameSheet = lazyScreen(loadNameSheet)
 const RecapSheet = lazyScreen(loadRecapSheet)
 
 type Props = {
@@ -37,30 +36,32 @@ export default function Profile({ day, groupId, groups, onSignOut }: Props) {
     <TabScreen current="profile" isAdmin={day.isAdmin} solo={solo}>
       <Heading eyebrow={day.group.name} title="Perfil" />
 
-      {editing ? (
-        <EditName groupId={groupId} current={nickname} onDone={() => setEditing(false)} />
-      ) : (
-        <div className="mt-[18px] flex items-center gap-3.5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
-            {initials(nickname)}
+      <div className="mt-[18px] flex items-center gap-3.5">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-lime bg-surface-2 font-display text-2xl font-bold">
+          {initials(nickname)}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
+          <span className="flex items-center gap-2 text-[13px] text-muted">
+            {day.isAdmin && !solo && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
+            {solo ? 'treino solo' : groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${count(day.members.length, 'pessoa', 'pessoas')} no grupo`}
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate font-display text-[30px] leading-none font-bold">{nickname}</span>
-            <span className="flex items-center gap-2 text-[13px] text-muted">
-              {day.isAdmin && !solo && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime">Admin</span>}
-              {solo ? 'treino solo' : groups !== undefined && groups.length > 1 ? `em ${groups.length} grupos` : `${count(day.members.length, 'pessoa', 'pessoas')} no grupo`}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            disabled={nickname === ''}
-            aria-label="Editar nome"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk disabled:text-muted"
-          >
-            <Icon d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4" size={18} />
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          {...intentHandlers(loadNameSheet)}
+          disabled={nickname === ''}
+          aria-label="Editar nome"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk disabled:text-muted"
+        >
+          <Icon d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4" size={18} />
+        </button>
+      </div>
+      {editing && (
+        <Suspense fallback={null}>
+          <NameSheet groupId={groupId} current={nickname} onClose={() => setEditing(false)} />
+        </Suspense>
       )}
 
       {profile != null && profile.days.some((item) => item.volume > 0) && <RecapButton onClick={() => setRecap(true)} />}
@@ -114,43 +115,6 @@ function RecapButton({ onClick }: { onClick: () => void }) {
       </span>
       <Icon d="M9 5l7 7-7 7" size={18} className="shrink-0 text-muted" />
     </button>
-  )
-}
-
-function EditName({ groupId, current, onDone }: { groupId: Id<'groups'>; current: string; onDone: () => void }) {
-  const rename = useMutation(api.groups.rename)
-  const [value, setValue] = useState(current)
-  const { busy: saving, error, run } = useAction()
-  const trimmed = value.trim().replace(/\s+/g, ' ')
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (trimmed === current) return onDone()
-    const saved = await run(async () => rememberNickname((await rename({ groupId, nickname: trimmed })).nickname))
-    if (saved) onDone()
-  }
-
-  return (
-    <form onSubmit={submit} className="mt-[18px] flex flex-col gap-3">
-      <Field
-        id="profile-nickname"
-        label="Seu nome no grupo"
-        hint="É assim que você aparece no ranking e nos cards deste grupo."
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        maxLength={16}
-        autoFocus
-        autoComplete="nickname"
-        enterKeyHint="done"
-      />
-      {error !== null && <ErrorNote>{error}</ErrorNote>}
-      <PrimaryButton type="submit" disabled={saving || trimmed === ''}>
-        {saving ? 'Salvando…' : 'Salvar'}
-      </PrimaryButton>
-      <TextButton type="button" onClick={onDone} disabled={saving} className="text-muted">
-        Cancelar
-      </TextButton>
-    </form>
   )
 }
 
