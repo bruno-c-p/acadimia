@@ -17,12 +17,13 @@ pub fn State.start(start: Start) -> State {
         if item.key == DRAFTS { s.drafts = read_kept<Vec<Draft>>(item.value) ?? [] }
         if item.key.starts_with(KEPT) {
             let key = item.key[KEPT.len()..item.key.len()]
-            if read_kept<Kept>(item.value) is .Some(kept) { old.push((key.clone(), kept)) } else { s.effects.push(.Forget { key: item.key.clone() }) }
+            if core.unpack_text<Kept>(item.value) is .Some(kept) { old.push((key.clone(), kept)) } else { s.effects.push(.Forget { key: item.key.clone() }) }
         }
     }
     let yesterday = core.shift_day(s.today, -1)
     s.drafts.retain { d => d.date >= yesterday }
-    if start.boot is .Some(boot) {
+    let boot = if start.boot is .Some(text) { core.unpack_text<Boot>(text) } else { Option<Boot>.None }
+    if boot is .Some(boot) {
         if boot.user != user {
             user = boot.user
             for (key, _) in old { s.effects.push(.Forget { key: "$KEPT$key" }) }
@@ -33,10 +34,10 @@ pub fn State.start(start: Start) -> State {
     for (key, kept) in old {
         if kept.on == s.today && user is .Some(_) { s.cache.insert(key.clone(), Cached { answer: kept.answer.clone(), version: -1 }) } else { s.effects.push(.Forget { key: "$KEPT$key" }) }
     }
-    if start.boot is .Some(boot) {
+    if boot is .Some(boot) {
         if boot.user is .Some(id) {
             s.effects.push(.Store { key: "$USER", value: "$id" })
-            s.group = boot.group
+            s.open_group(boot.group)
             s.connected = true
             for i in 0..boot.keys.len() { if i < boot.answers.len() { s.put(boot.keys[i], boot.answers[i], 0, true) } }
             s.choose_group()

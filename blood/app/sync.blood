@@ -155,7 +155,7 @@ pub fn State.put(mut s: State, key: str, answer: core.Answer, version: i64, keep
         same = old.answer == answer
     }
     s.cache.insert(key.clone(), Cached { answer: answer.clone(), version })
-    if keep && !same { s.effects.push(.Store { key: "$KEPT$key", value: std.json.encode(Kept { on: s.today.clone(), answer: answer.clone() }) }) }
+    if keep && !same { s.effects.push(.Store { key: "$KEPT$key", value: core.pack_text(Kept { on: s.today.clone(), answer: answer.clone() }) }) }
 }
 
 /// Keeps the open group while the person is in it, and otherwise opens the first one.
@@ -190,7 +190,7 @@ pub fn State.failed(mut s: State, id: i64) {
     let call = s.take_call(id) ?? return
     if !s.paused {
         s.paused = true
-        s.effects.push(.Later { ms: RETRY_MS, then: .Retry })
+        s.effects.push(.Later { ms: RETRY_MS, then: core.pack_text(Msg.Retry) })
     }
     if call.changes && !(call.then is .SetsSent { .. }) { s.refused(call, .Offline) }
 }

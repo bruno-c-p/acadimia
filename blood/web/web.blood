@@ -1,5 +1,4 @@
-/// What the page calls. Everything crosses as UTF-8: a message comes in as JSON, and out go the effects as JSON followed
-/// by the page's HTML.
+/// What the page calls. Out go the effects as JSON followed by the page's HTML, both as UTF-8.
 namespace web
 
 struct Screen {
@@ -26,23 +25,31 @@ pub fn ac_start(start: [u8]) -> u64 {
     std.hot.box_new<Screen>(screen)
 }
 
-/// Applies an `app.Msg`. Returns how many bytes there are to read.
-@export("ac_update")
-pub fn ac_update(h: u64, msg: [u8]) -> u32 {
+/// Applies the packed `app.Msg` of a button. Returns how many bytes there are to read.
+@export("ac_tap")
+pub fn ac_tap(h: u64, msg: [u8]) -> u32 {
     std.hot.with_box_mut<Screen, u32>(h) { mut screen =>
-        let text = std.bytes.to_str(msg) ?? ""
-        try { screen.state.update(std.json.decode<app.Msg>(text)?) } catch { _ => {} }
+        if core.unpack_text<app.Msg>(std.bytes.to_str(msg) ?? "") is .Some(m) { screen.state.update(m) }
         screen.draw()
         screen.out.len().to_u32()
     }
 }
 
-/// The server answered the call `id` with a `core.Reply`.
+/// Applies an `app.Event` written as JSON.
+@export("ac_event")
+pub fn ac_event(h: u64, event: [u8]) -> u32 {
+    std.hot.with_box_mut<Screen, u32>(h) { mut screen =>
+        try { screen.state.hear(std.json.decode<app.Event>(std.bytes.to_str(event) ?? "")?) } catch { _ => {} }
+        screen.draw()
+        screen.out.len().to_u32()
+    }
+}
+
+/// The server answered the call `id` with a packed `core.Reply`.
 @export("ac_answer")
 pub fn ac_answer(h: u64, id: i64, reply: [u8]) -> u32 {
     std.hot.with_box_mut<Screen, u32>(h) { mut screen =>
-        let text = std.bytes.to_str(reply) ?? ""
-        try { screen.state.answered(id, std.json.decode<core.Reply>(text)?) } catch { _ => screen.state.failed(id) }
+        if core.unpack<core.Reply>(reply) is .Some(r) { screen.state.answered(id, r) } else { screen.state.failed(id) }
         screen.state.settle()
         screen.draw()
         screen.out.len().to_u32()

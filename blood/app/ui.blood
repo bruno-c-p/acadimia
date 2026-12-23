@@ -2,10 +2,10 @@
 namespace app
 
 /// Makes an element send `msg` when tapped, or when submitted if it is a form.
-pub fn on(msg: Msg) -> html.Html { html" data-do=\"${std.json.encode(msg)}\"" }
+pub fn on(msg: Msg) -> html.Html { html" data-do=\"${core.pack_text(msg)}\"" }
 
 /// Makes a text field send what is typed.
-pub fn typed(field: Field) -> html.Html { html" data-field=\"${std.json.encode(field)}\"" }
+pub fn typed(field: Field) -> html.Html { html" data-field=\"${core.pack_text(field)}\"" }
 
 pub fn when(yes: bool, part: str) -> html.Html { if yes { html.trusted(part) } else { html.none() } }
 

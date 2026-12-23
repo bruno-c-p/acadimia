@@ -52,8 +52,13 @@ const page_css = css.replace(/url\(["']?[^"')]*?([\w-]+\.woff2)["']?\)/g, (_, na
   return `url(${fonts[name]})`
 })
 
-const script = minifySync('app.js', `const WASM = ${JSON.stringify(wasm)}\n${readFileSync(here('app.js'), 'utf8')}`, { module: true }).code
-const js = hashed('app.js', script)
+// Both sides read bytes that say nothing about their types, so they check that they were built from the same ones.
+const format = createHash('sha256')
+for (const name of ['core/errors', 'core/kg', 'core/model', 'core/protocol', 'app/msg', 'app/state']) format.update(readFileSync(here(`../${name}.blood`)))
+const FORMAT = format.digest('hex').slice(0, 10)
+writeFileSync(`${DIST}formato`, FORMAT)
+
+const script = minifySync('app.js', `const WASM = ${JSON.stringify(wasm)}\nconst FORMAT = ${JSON.stringify(FORMAT)}\n${readFileSync(here('app.js'), 'utf8')}`, { module: true }).code
 
 for (const entry of readdirSync(here('../../public'), { withFileTypes: true })) {
   if (entry.isFile()) write(entry.name, readFileSync(here(`../../public/${entry.name}`)))
@@ -78,13 +83,12 @@ write('manifest.webmanifest', JSON.stringify({
 const FIRST_FONTS = ['inter-latin-400-core.woff2', 'inter-latin-600-core.woff2', 'barlow-condensed-latin-700-core.woff2']
 const preload = [
   ...FIRST_FONTS.map((name) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${fonts[name]}">`),
-  `<link rel="modulepreload" href="${js}">`,
   `<link rel="preload" as="fetch" crossorigin href="${wasm}">`,
 ].join('\n')
 const page = readFileSync(here('index.html'), 'utf8')
   .replace('<!--preload-->', () => preload)
   .replace('<!--css-->', () => page_css)
-  .replace('<!--script-->', () => `<script type="module" src="${js}"></script>`)
+  .replace('<!--script-->', () => `<script type="module">${script}</script>`)
 // The server fills this one in. The phone keeps the other, empty.
 writeFileSync(`${DIST}pagina.html`, page)
 write('casca.html', page.replace('<!--view-->', '').replace('<!--boot-->', ''))

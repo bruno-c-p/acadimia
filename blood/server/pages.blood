@@ -12,8 +12,8 @@ pub struct Asset {
 /// The page around the screen, cut where the screen and its answers go.
 pub struct Template { pub head: str, pub middle: str, pub tail: str }
 
-/// What `page/build.mjs` made, kept in memory.
-pub struct Files { pub page: Template, pub assets: Map<str, Asset> }
+/// What `page/build.mjs` made, kept in memory. `format` stands for the types that [[core.pack]] writes.
+pub struct Files { pub page: Template, pub assets: Map<str, Asset>, pub format: str }
 
 priv const VIEW: str = "<!--view-->"
 priv const BOOT: str = "<!--boot-->"
@@ -39,7 +39,7 @@ pub fn Files.read(dir: str) -> Files needs { std.sys.Fs } fails { std.sys.IoErro
             })
         }
     }
-    Files { page: Template.parse(std.sys.Fs.read_text("$dir/pagina.html")?), assets }
+    Files { page: Template.parse(std.sys.Fs.read_text("$dir/pagina.html")?), assets, format: std.sys.Fs.read_text("$dir/formato")? }
 }
 
 priv fn read_if(names: Vec<str>, folder: str, name: str) -> Option<Vec<u8>> needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -62,6 +62,8 @@ pub struct Opening {
     /// The group it had open, or 0.
     pub group: i64,
     pub today: str,
+    /// The address of the screen, such as `#/perfil`.
+    pub hash: str,
     /// From an invitation link.
     pub code: str,
 }
@@ -72,12 +74,14 @@ priv const ROUNDS: u64 = 4
 
 priv fn groups_only() -> Vec<core.Ask> { [.Groups] }
 
-/// Draws the first screen the way the browser would, but with the answers read right here.
-pub fn Template.fill(page: Template, opening: Opening) -> str needs { sql.Db } fails { sql.Error } {
+pub struct Drawn { pub html: str, pub boot: app.Boot }
+
+/// Draws a screen the way the browser would, but with the answers read right here.
+pub fn draw(opening: Opening) -> Drawn needs { sql.Db } fails { sql.Error } {
     let boot = app.Boot { user: opening.user, group: opening.group, keys: [], answers: [] }
     let s = app.State.start(app.Start {
-        today: opening.today.clone(), hash: "", code: opening.code.clone(), online: true, installed: false, can_share: true, can_share_files: true,
-        group: opening.group, nickname: "", kept: [], boot: .Some(boot.clone()),
+        today: opening.today.clone(), hash: opening.hash.clone(), code: opening.code.clone(), online: true, installed: false, can_share: true, can_share_files: true,
+        group: opening.group, nickname: "", kept: [], boot: .Some(core.pack_text(boot)),
     })
     if opening.user is .Some(user) {
         for _ in 0..ROUNDS {
@@ -96,12 +100,16 @@ pub fn Template.fill(page: Template, opening: Opening) -> str needs { sql.Db } f
         }
         boot.group = s.group
     }
+    s.settle()
+    Drawn { html: s.view().into_str(), boot }
+}
+
+pub fn Template.fill(page: Template, drawn: Drawn) -> str {
     let out = std.bytes.Bytes.with_capacity(page.head.len() + 65536)
     out.push_str(page.head)
-    out.push_str(s.view().into_str())
+    out.push_str(drawn.html)
     out.push_str(page.middle)
-    // A `<` could close the script it sits in.
-    out.push_str(std.text.replace(std.json.encode(boot), "<", "\\u003c"))
+    out.push_str(core.pack_text(drawn.boot))
     out.push_str(page.tail)
     out.to_str() ?? ""
 }

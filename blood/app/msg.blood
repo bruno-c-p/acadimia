@@ -2,7 +2,7 @@
 namespace app
 
 /// A text field.
-@derive(std.Json, std.Eq, std.Show, Copy)
+@derive(bind.Pack, std.Eq, std.Show, Copy)
 pub enum Field {
     Username,
     Kg { row: u64 },
@@ -16,15 +16,15 @@ pub enum Field {
     GroupName,
 }
 
-@derive(std.Json, std.Eq, std.Show, Copy)
+@derive(bind.Pack, std.Eq, std.Show, Copy)
 pub enum Span { Today, Week, All }
 
-@derive(std.Json, std.Eq, std.Show, Copy)
+@derive(bind.Pack, std.Eq, std.Show, Copy)
 pub enum Shape { Square, Story }
 
+/// What the page saw happen. It writes these as JSON.
 @derive(std.Json, std.Eq, std.Show)
-pub enum Msg {
-    // From the page.
+pub enum Event {
     Opened { hash: str },
     NewDay { today: str },
     Online { yes: bool },
@@ -33,24 +33,29 @@ pub enum Msg {
     /// Someone changed something in the group.
     Changed,
     Failed { call: i64 },
-    Retry,
     SignedOut,
     SignedIn { username: str, user: i64 },
     SignInFailed { why: core.Refusal },
+    /// `field` is the packed [[Field]] of the text box.
+    Typed { field: str, value: str },
+    CsvPicked { text: str },
+    CloseSheet,
     CardReady { key: str, url: str },
     CardFailed { key: str },
     CardSaved,
     Copied,
-    CopiedLongAgo,
-    CsvPicked { text: str },
     UpdateFound,
+}
 
-    // Any screen.
-    Typed { field: Field, value: str },
+/// What a tap means. The page only carries these around, packed, from the button to here.
+@derive(bind.Pack, std.Eq, std.Show)
+pub enum Msg {
     Back { hash: str, anywhere: bool },
     SignIn,
     SignOut,
     Reload,
+    Retry,
+    CopiedLongAgo,
 
     // One part of the app.
     Log(LogMsg),
@@ -61,7 +66,7 @@ pub enum Msg {
 }
 
 /// Typing the sets of an exercise.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub enum LogMsg {
     RepeatSet { row: u64 },
     SaveSets { stay: bool },
@@ -69,7 +74,7 @@ pub enum LogMsg {
 }
 
 /// The ranking, and pictures to share.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub enum ShareMsg {
     ShowSpan { span: Span },
     OpenShare { span: Option<Span> },
@@ -78,11 +83,10 @@ pub enum ShareMsg {
     RecapPeriod { id: str },
     CardShape { shape: Shape },
     ShareCard,
-    CloseSheet,
 }
 
 /// Building a workout.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub enum BuildMsg {
     PickDay { date: str },
     PickSets { sets: i64 },
@@ -107,7 +111,7 @@ pub enum BuildMsg {
 }
 
 /// The profile, and importing.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub enum ProfileMsg {
     EditNickname { yes: bool },
     SaveNickname,
@@ -116,7 +120,7 @@ pub enum ProfileMsg {
 }
 
 /// Groups: joining, inviting, managing.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub enum GroupMsg {
     CopyCode,
     ShareInvite,
@@ -134,10 +138,10 @@ pub enum GroupMsg {
     TrainAlone,
 }
 
-@derive(std.Json, std.Eq, std.Show, Copy)
+@derive(bind.Pack, std.Eq, std.Show, Copy)
 pub enum MemberAsk { Transfer, Remove }
 
-/// What the page does after an update, in order.
+/// What the page does after an update, in order. A `then` is a packed [[Msg]] to send back later.
 @derive(std.Json, std.Eq, std.Show)
 pub enum Effect {
     /// Sends `body` to the server. The answer comes back with the same `id`.
@@ -148,8 +152,8 @@ pub enum Effect {
     Group { id: i64 },
     Go { hash: str },
     Back { hash: str, anywhere: bool },
-    Later { ms: i64, then: Msg },
-    Confirm { text: str, then: Msg },
+    Later { ms: i64, then: str },
+    Confirm { text: str, then: str },
     ScrollTop,
     SignIn { username: str },
     SignOut,

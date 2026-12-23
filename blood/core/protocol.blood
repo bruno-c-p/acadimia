@@ -21,7 +21,7 @@ pub enum Ask {
 }
 
 /// The answer to an `Ask`, in the variant of the same name. `None` means the person cannot see it.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub enum Answer {
     Groups { mine: Vec<MyGroup>, waiting: Vec<WaitingFor> },
     Day { day: Option<Day> },
@@ -61,7 +61,7 @@ pub enum Change {
     TransferAdmin { person: i64 },
 }
 
-@derive(std.Json, std.Eq, std.Show, Copy)
+@derive(bind.Pack, std.Eq, std.Show, Copy)
 pub enum Outcome {
     Done,
     /// The group that was made or joined. When `pending`, its admin still has to accept.
@@ -74,7 +74,7 @@ pub enum Outcome {
 pub struct Call { pub group: i64, pub change: Option<Change>, pub asks: Vec<Ask> }
 
 /// `answers` are in the order of the call's `asks`.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub struct Reply { pub user: i64, pub outcome: Outcome, pub answers: Vec<Answer> }
 
 /// Everything all of a group's history falls between.

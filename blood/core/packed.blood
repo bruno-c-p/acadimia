@@ -1,0 +1,26 @@
+/// Answers, and what the app tells itself, travel and rest as [[bind.Pack]]: the values in order, without names, so they
+/// are small to send and to read. Both sides must have been built from the same types. `page/build.mjs` hashes the files
+/// that define them, and the server turns away pages with another hash.
+namespace core
+
+pub fn pack<T: bind.Pack>(value: T) -> Vec<u8> {
+    let out: Vec<u8> = []
+    bind.Pack.pack(value, mut out.items)
+    out
+}
+
+/// `None` when the bytes are not a `T`.
+pub fn unpack<T: bind.Pack>(bytes: [u8]) -> Option<T> {
+    let r = bind.reader(bytes) ?? return .None
+    let value = bind.Pack.unpack<T>(bytes, mut r) ?? return .None
+    try { bind.finished(bytes, r)? } catch { _ => return .None }
+    .Some(value)
+}
+
+/// For places that only hold text.
+pub fn pack_text<T: bind.Pack>(value: T) -> str { std.enc.base64_str(pack(value), .UrlNoPad) }
+
+pub fn unpack_text<T: bind.Pack>(text: str) -> Option<T> {
+    let bytes = std.enc.base64_decode_vec(std.bytes.of_str(text), .UrlNoPad) ?? return .None
+    unpack<T>(bytes)
+}

@@ -5,7 +5,7 @@ priv const RECORD_MS: i64 = 5000
 priv const UNDO_MS: i64 = 5000
 priv const COPIED_MS: i64 = 2000
 
-/// Applies what happened. What the page has to do about it is left in `effects`.
+/// Applies a tap. What the page has to do about it is left in `effects`.
 pub fn State.update(mut s: State, msg: Msg) {
     s.apply(msg)
     s.settle()
@@ -18,8 +18,14 @@ pub fn State.settle(mut s: State) {
     s.draw_cards()
 }
 
-priv fn State.apply(mut s: State, msg: Msg) {
-    match msg {
+/// Applies what the page saw.
+pub fn State.hear(mut s: State, event: Event) {
+    s.take(event)
+    s.settle()
+}
+
+priv fn State.take(mut s: State, event: Event) {
+    match event {
         .Opened { hash } => {
             if !(core.parse_route(hash) is .Admin { .. }) { s.commit_removal() }
             s.route = core.parse_route(hash)
@@ -40,31 +46,45 @@ priv fn State.apply(mut s: State, msg: Msg) {
             s.paused = false
         },
         .Changed => s.version += 1,
-        .Retry => s.paused = false,
         .Failed { call } => s.failed(call),
-        .SignedOut | .SignOut => {
-            if msg is .SignOut { s.effects.push(.SignOut) }
-            s.signed_out()
-        }
+        .SignedOut => s.signed_out(),
         .SignedIn { username, user } => s.signed_in(user, username),
         .SignInFailed { why } => {
             s.busy = false
             s.error = .Some(why.message())
         }
-        .SignIn => s.sign_in(),
+        .Typed { field, value } => if core.unpack_text<Field>(field) is .Some(where) { s.typed(where, value) },
+        .CsvPicked { text } => s.read_csv(text),
+        .CloseSheet => s.close_sheet(),
         .CardReady { key, url } => s.pictures.insert(key.clone(), .Ready { url: url.clone() }),
         .CardFailed { key } => s.pictures.insert(key.clone(), .Failed),
         .CardSaved => s.note = .Some("Imagem salva nos downloads."),
         .Copied => {
             s.copied = true
-            s.effects.push(.Later { ms: COPIED_MS, then: .CopiedLongAgo })
+            s.effects.push(.Later { ms: COPIED_MS, then: core.pack_text(Msg.CopiedLongAgo) })
         }
-        .CopiedLongAgo => s.copied = false,
         .UpdateFound => s.update_found = true,
-        .Reload => s.effects.push(.Reload),
-        .Typed { field, value } => s.typed(field, value),
+    }
+}
+
+priv fn State.close_sheet(mut s: State) {
+    s.sheet = .None
+    s.note = .None
+    s.pictures = Map.new()
+    s.effects.push(.DropCards)
+}
+
+priv fn State.apply(mut s: State, msg: Msg) {
+    match msg {
         .Back { hash, anywhere } => s.effects.push(.Back { hash: hash.clone(), anywhere }),
-        .CsvPicked { text } => s.read_csv(text),
+        .SignIn => s.sign_in(),
+        .SignOut => {
+            s.effects.push(.SignOut)
+            s.signed_out()
+        }
+        .Reload => s.effects.push(.Reload),
+        .Retry => s.paused = false,
+        .CopiedLongAgo => s.copied = false,
         .Log(what) => s.apply_log(what),
         .Share(what) => s.apply_share(what),
         .Build(what) => s.apply_build(what),
@@ -106,12 +126,6 @@ priv fn State.apply_share(mut s: State, msg: ShareMsg) {
         .ShareCard => {
             s.note = .None
             if s.picture_key() is .Some(key) { s.effects.push(.ShareCard { key: key.clone(), name: "acadimia-$key-${s.today}.png" }) }
-        }
-        .CloseSheet => {
-            s.sheet = .None
-            s.note = .None
-            s.pictures = Map.new()
-            s.effects.push(.DropCards)
         }
     }
 }
@@ -350,7 +364,7 @@ priv fn State.save_sets(mut s: State, stay: bool) {
         if best_lift(saved) is .Some(earlier) { if core.heavier(earlier, before) { before = earlier } }
         if core.new_record(read.sets, .Some(core.Best { lift: before, date: record.date.clone() })) is .Some(set) {
             s.record = .Some(NewRecord { name: exercise.name.clone(), set, before })
-            s.effects.push(.Later { ms: RECORD_MS, then: .Log(.HideRecord) })
+            s.effects.push(.Later { ms: RECORD_MS, then: core.pack_text(Msg.Log(.HideRecord)) })
         }
     }
     s.save_mine(person.user_id, core.Pending { exercise_id: exercise.id, sets: read.sets.clone() })
@@ -374,7 +388,7 @@ priv fn State.ask_remove(mut s: State, exercise: i64) {
     let e = s.building(exercise) ?? return
     if s.day(s.admin.date) is .Some(.Some(day)) {
         if day.entries.len() > 0 {
-            s.effects.push(.Confirm { text: "Remover ${e.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.", then: .Build(.Remove { exercise }) })
+            s.effects.push(.Confirm { text: "Remover ${e.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.", then: core.pack_text(Msg.Build(.Remove { exercise })) })
             return
         }
     }
@@ -386,7 +400,7 @@ priv fn State.remove(mut s: State, exercise: i64) {
     let e = s.building(exercise) ?? return
     s.commit_removal()
     s.admin.removing = .Some(Removing { exercise, name: e.name })
-    s.effects.push(.Later { ms: UNDO_MS, then: .Build(.RemoveNow { exercise }) })
+    s.effects.push(.Later { ms: UNDO_MS, then: core.pack_text(Msg.Build(.RemoveNow { exercise })) })
 }
 
 priv fn State.commit_removal(mut s: State) {

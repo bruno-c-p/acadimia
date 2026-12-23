@@ -9,6 +9,7 @@ const SIGN_OUT: u32 = 5
 const LIVE: u32 = 6
 const HEALTH: u32 = 7
 const PASSKEY_SITES: u32 = 8
+const SCREEN: u32 = 9
 
 /// The largest body is a batch of imported workouts.
 priv const MAX_BODY: u64 = 2_000_000
@@ -41,6 +42,7 @@ pub layer Web(site: Site, files: Files): http.Exchange needs { sql.Db, std.sys.C
         b.add_with_plan(.Post, "/api/entrar/fim", SIGN_IN_END, small)?
         b.add_with_plan(.Post, "/api/sair", SIGN_OUT, small)?
         b.add_stream(.Get, "/api/aovivo", LIVE)?
+        b.add(.Get, "/api/tela", SCREEN)?
         b.add(.Get, "/api/saude", HEALTH)?
         b.add(.Get, "/.well-known/webauthn", PASSKEY_SITES)?
     }
@@ -54,7 +56,9 @@ pub layer Web(site: Site, files: Files): http.Exchange needs { sql.Db, std.sys.C
         try {
             match req.route_id {
                 HOME => .Reply(open_page(site, files, req)?),
-                CALL => .Reply(answer_call(req)?),
+                // A tap on a page whose app is still loading.
+                SCREEN => .Reply(send(req, "text/html; charset=utf-8", std.bytes.of_str(draw(opening_of(req, visitor(session_of(req) ?? "")?, asked(req, "hash")))?.html))),
+                CALL => .Reply(answer_call(files.format, req)?),
                 SIGN_IN => .Reply(http.Response.json(200, start_sign_in(site, read_body<SignInStart>(req)?.username)?)),
                 SIGN_IN_END => .Reply(end_sign_in(site, read_body<core.PasskeyAnswer>(req)?)?),
                 SIGN_OUT => {
@@ -127,9 +131,8 @@ pub fn day_at(now: i64, offset: i64) -> str { core.shift_day("1970-01-01", (now 
 
 priv fn takes(req: http.Request, coding: str) -> bool { (req.header("accept-encoding") ?? "").contains(coding) }
 
-/// Sends text, smaller when the browser can open it.
-priv fn send_text(req: http.Request, content_type: str, text: str) -> http.Response {
-    let bytes = std.bytes.of_str(text)
+/// Sends an answer, smaller when the browser can open it.
+priv fn send(req: http.Request, content_type: str, move bytes: Vec<u8>) -> http.Response {
     let squeeze = bytes.len() > WORTH_SQUEEZING && takes(req, "gzip")
     let res = http.Response.bytes(200, if squeeze { std.compress.gzip.compress_level(bytes, 3) } else { bytes })
         .with_content_type(content_type).with_header("Cache-Control", "no-store")
@@ -144,21 +147,26 @@ priv fn send_asset(req: http.Request, asset: Asset) -> http.Response {
     if coding == "" { res } else { res.with_header("Content-Encoding", coding) }
 }
 
+priv fn opening_of(req: http.Request, who: Option<Visitor>, hash: str) -> Opening needs { std.sys.Clock } {
+    let offset = std.text.parse_i64(cookie(req, "fuso") ?? "") ?? BRAZIL_OFFSET
+    Opening {
+        user: if who is .Some(v) { .Some(v.user) } else { .None }, group: core.read_id(cookie(req, "grupo") ?? "") ?? 0,
+        today: day_at(now_ms(), if offset.abs() <= 900 { offset } else { BRAZIL_OFFSET }), hash: hash.clone(), code: asked(req, "codigo"),
+    }
+}
+
 priv fn open_page(site: Site, files: Files, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
     let token = session_of(req) ?? ""
     let who = visitor(token)?
-    let offset = std.text.parse_i64(cookie(req, "fuso") ?? "") ?? BRAZIL_OFFSET
-    let code = asked(req, "codigo")
-    let page = files.page.fill(Opening {
-        user: if who is .Some(v) { .Some(v.user) } else { .None }, group: core.read_id(cookie(req, "grupo") ?? "") ?? 0,
-        today: day_at(now_ms(), if offset.abs() <= 900 { offset } else { BRAZIL_OFFSET }), code,
-    })?
-    let res = send_text(req, "text/html; charset=utf-8", page)
+    let page = files.page.fill(draw(opening_of(req, who, ""))?)
+    let res = send(req, "text/html; charset=utf-8", std.bytes.of_str(page))
     if who is .Some(v) { if v.renewed { return res.with_added_header("Set-Cookie", keep_session(site, token)) } }
     res
 }
 
-priv fn answer_call(req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Random, http.SseHub } fails { sql.Error, std.os.Errno, BadBody } {
+priv fn answer_call(format: str, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Random, http.SseHub } fails { sql.Error, std.os.Errno, BadBody } {
+    // An older page, which would misread the answer.
+    if (req.header("x-formato") ?? "") != format { return http.Response.status(426) }
     let who = visitor(session_of(req) ?? "")? ?? return http.Response.json(401, Why { why: .NotSignedIn })
     let done = handle_call(who.user, read_body<core.Call>(req)?)?
     let from = req.header("x-eu") ?? ""
@@ -170,7 +178,7 @@ priv fn answer_call(req: http.Request) -> http.Response needs { sql.Db, std.sys.
             tell("u$person", from)
         }
     }
-    send_text(req, "application/json", std.json.encode(done.reply))
+    send(req, "application/octet-stream", core.pack(done.reply))
 }
 
 /// Says that something changed, and which page changed it, since that one already knows.

@@ -1,7 +1,7 @@
 /// Why something was turned down, and how the screen says it.
 namespace core
 
-@derive(std.Json, std.Eq, std.Show, Copy)
+@derive(std.Json, bind.Pack, std.Eq, std.Show, Copy)
 pub enum Refusal {
     UsernameTooShort,
     UsernameTooLong,

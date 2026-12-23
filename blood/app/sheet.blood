@@ -123,6 +123,6 @@ priv fn sheet_actions(s: State, picture: Option<Picture>) -> html.Html {
     let note = if s.note is .Some(text) { html"<span role=\"status\" class=\"text-center text-[13px] font-semibold text-lime\">$text</span>" } else { html.none() }
     html"""
         $note${primary_button(pick(s.can_share_files, "Compartilhar", "Baixar imagem"), .Share(.ShareCard), !ready)}
-        <button type="button" data-close class="press flex h-10 w-full items-center justify-center text-[15px] font-semibold text-lime">Fechar</button>
+        <button type="button" data-close class="press flex h-12 w-full items-center justify-center text-[15px] font-semibold text-lime">Fechar</button>
         """
 }

@@ -7,7 +7,7 @@ namespace app
 pub struct Cached { pub answer: core.Answer, pub version: i64 }
 
 /// What the phone keeps of an answer. It opens the app at once, and offline, until the day ends.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub struct Kept { pub on: str, pub answer: core.Answer }
 
 /// Rows typed and not saved. `base` is what was saved when typing began: if that changes, the draft is dropped.
@@ -168,15 +168,15 @@ pub struct Start {
     pub nickname: str,
     /// What the phone kept from before.
     pub kept: Vec<Item>,
-    /// What came with the page. Missing when the page opened from the phone's own copy.
-    pub boot: Option<Boot>,
+    /// The packed [[Boot]] that came with the page. Missing when the page opened from the phone's own copy.
+    pub boot: Option<str>,
 }
 
 @derive(std.Json, std.Eq, std.Show)
 pub struct Item { pub key: str, pub value: str }
 
 /// The answers the server put in the page, and the [[ask_key]] of each. No `user` when nobody is signed in.
-@derive(std.Json, std.Eq, std.Show)
+@derive(bind.Pack, std.Eq, std.Show)
 pub struct Boot { pub user: Option<i64>, pub group: i64, pub keys: Vec<str>, pub answers: Vec<core.Answer> }
 
 pub fn State.new(start: Start) -> State {

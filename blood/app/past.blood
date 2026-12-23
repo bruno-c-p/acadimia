@@ -56,7 +56,7 @@ priv fn past_sets(day: core.Day, date: str, person: core.Member, as_user: Option
     let head = if person.is_me { "Suas séries" } else { "Séries de ${person.nickname}" }
     let note = if person.is_me { "Corrigir aqui muda seu volume desse dia e o ranking da semana e geral." } else { "Você é o admin: a correção muda o volume de ${person.nickname} nesse dia e no ranking." }
     html"""
-        ${section_head(head, "${kg(total)} no dia")}
+        <div class="mt-[18px] mb-2.5 flex items-baseline justify-between">${section_label(head)}<span class="text-xs text-muted">${kg(total)} no dia</span></div>
         <ul class="m-0 flex list-none flex-col gap-2.5 p-0">${[past_row(day, date, e, person.user_id, as_user) for e in day.exercises]}</ul>
         <p class="mt-4 mb-0 text-[13px] leading-[1.4] text-muted">$note</p>
         """

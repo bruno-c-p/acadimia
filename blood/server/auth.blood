@@ -39,8 +39,10 @@ pub fn start_sign_in(site: Site, username: str) -> core.PasskeyAsk needs { sql.D
 
 /// Takes a challenge out, so each one answers once.
 priv fn take_challenge(challenge: str) -> ChallengeRow needs { sql.Db, std.sys.Clock } fails { sql.Error, Refused } {
-    let row = sql"DELETE FROM challenges WHERE challenge = $challenge RETURNING user_id, username, handle, expires_at".query_opt<ChallengeRow>()? ?? fail Refused { why: .ChallengeExpired }
-    if row.expires_at < now_ms() { refuse(.ChallengeExpired)? }
+    let row = sql"SELECT user_id, username, handle, expires_at FROM challenges WHERE challenge = $challenge".query_opt<ChallengeRow>()? ?? fail Refused { why: .ChallengeExpired }
+    // Two answers at once: only the one that deletes it goes on.
+    let taken = sql"DELETE FROM challenges WHERE challenge = $challenge".exec()?
+    if taken == 0 || row.expires_at < now_ms() { refuse(.ChallengeExpired)? }
     row
 }
 

@@ -1,0 +1,89 @@
+namespace server
+
+priv const PAGE: str = "<main><!--view--></main><i id=\"boot\"><!--boot--></i>"
+
+priv fn a_site() -> Site { Site { rp_id: "localhost", origins: ["http://localhost:5173"] } }
+
+priv fn some_files() -> Files {
+    let assets: Map<str, Asset> = Map.new()
+    assets.insert("/a/app-1.js", Asset { plain: std.bytes.of_str("grande"), brotli: .Some(std.bytes.of_str("br")), gzip: .None, content_type: "text/javascript" })
+    Files { page: Template.parse(PAGE), assets, format: "f1" }
+}
+
+priv fn as_ana(move req: http.TestReq, token: str) -> http.TestReq { req.header("cookie", "sessao=$token; grupo=1") }
+
+priv fn call_with(token: str, call: core.Call) -> http.TestReq {
+    as_ana(http.TestReq.post("/api/chamar").json(call), token).header("x-formato", "f1").header("x-eu", "aqui")
+}
+
+test "the page comes with the day already in it" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }), http.SseHub.Memory(http.SseHubConfig {}) } {
+        provide { Web(a_site(), some_files()) } {
+            let srv = http.TestServer.new()?
+            let stranger = srv.get("/").body_text()?
+            assert stranger.contains("Entrar com passkey") && stranger.starts_with("<main>")
+            let ana = person("ana")?
+            let token = open_session(ana)?
+            let group = create_group(ana, "Os Monstros", "Ana")?
+            let page = srv.call(as_ana(http.TestReq.get("/"), token))
+            assert page.header("cache-control") == .Some("no-store")
+            assert page.body_text()?.contains("Os Monstros")
+            let drawn = draw(Opening { user: .Some(ana), group: 0, today: "2026-03-10", hash: "#/perfil", code: "" })?
+            assert drawn.html.contains("Perfil") && drawn.boot.group == group
+        }
+    }
+}
+
+test "a call changes, answers in one go, and only for who is signed in" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }), http.SseHub.Memory(http.SseHubConfig {}) } {
+        provide { Web(a_site(), some_files()) } {
+            let srv = http.TestServer.new()?
+            let ana = person("ana")?
+            let token = open_session(ana)?
+            let group = create_group(ana, "Os Monstros", "Ana")?
+            let add = core.Call { group, change: .Some(.AddExercise { date: "2026-03-10", name: "Supino", sets: 3 }), asks: [.Day { date: "2026-03-10" }] }
+            assert srv.call(call_with("outra", add)).status == 401
+            assert srv.call(call_with(token, add).header("origin", "https://outro.site")).status == 403
+            assert srv.call(as_ana(http.TestReq.post("/api/chamar").json(add), token)).status == 426
+            let reply = core.unpack<core.Reply>(srv.call(call_with(token, add)).body) ?? fail Refused { why: .Unexpected }
+            assert reply.outcome is .Done
+            assert reply.answers[0] is .Day { day: .Some(_) }
+
+            // Turned down, but the screen still gets what it asked for.
+            let bad = core.Call { group, change: .Some(.AddExercise { date: "ontem", name: "Supino", sets: 3 }), asks: [.Names] }
+            let refused = core.unpack<core.Reply>(srv.call(call_with(token, bad)).body) ?? fail Refused { why: .Unexpected }
+            assert refused.outcome == .Refused { why: .BadDate }
+            assert refused.answers.len() == 1
+        }
+    }
+}
+
+test "files go out in the smallest form the browser takes" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }), http.SseHub.Memory(http.SseHubConfig {}) } {
+        provide { Web(a_site(), some_files()) } {
+            let srv = http.TestServer.new()?
+            let small = srv.call(http.TestReq.get("/a/app-1.js").header("accept-encoding", "gzip, br"))
+            assert small.header("content-encoding") == .Some("br") && small.body_text()? == "br"
+            assert srv.get("/a/app-1.js").body_text()? == "grande"
+            assert srv.get("/a/outro.js").status == 404
+        }
+    }
+}
+
+test "signing out closes the session" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }), http.SseHub.Memory(http.SseHubConfig {}) } {
+        provide { Web(a_site(), some_files()) } {
+            let srv = http.TestServer.new()?
+            let token = open_session(person("ana")?)?
+            assert visitor(token)? is .Some(_)
+            assert srv.call(as_ana(http.TestReq.post("/api/sair").json(true), token)).status == 204
+            assert visitor(token)? is .None
+        }
+    }
+}
+
+test "the day turns at the person's midnight" {
+    let two_am_utc = 1_773_108_000_000
+    assert day_at(two_am_utc, 0) == "2026-03-10"
+    assert day_at(two_am_utc, 180) == "2026-03-09"
+}

@@ -16,15 +16,18 @@ async function load() {
   const { instance } = await WebAssembly.instantiateStreaming(fetch(WASM), {})
   wasm = instance.exports
   wasm.__wasm_call_ctors()
-  app = withBytes(startInfo(), (at, n) => wasm.ac_start(at, n))
+  app = withBytes(utf8(JSON.stringify(startInfo())), (at, n) => wasm.ac_start(at, n))
   if (app === 0n) throw new Error('The app did not start')
+  const typed = [...root.querySelectorAll('input[data-field]')].filter((input) => input.value !== (input.getAttribute('value') ?? '')).map((input) => ({ field: input.dataset.field, value: input.value }))
   receive(wasm.ac_size(app))
+  for (const { field, value } of typed) send({ Typed: { field, value } })
   delete html.dataset.wait
-  for (const msg of waiting.splice(0)) send(msg)
+  for (const go of waiting.splice(0)) go()
 }
 
-function withBytes(value, use) {
-  const bytes = new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value))
+const utf8 = (text) => new TextEncoder().encode(text)
+
+function withBytes(bytes, use) {
   const at = wasm.blood_alloc(bytes.length, 16) >>> 0
   new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes)
   try {
@@ -34,10 +37,16 @@ function withBytes(value, use) {
   }
 }
 
-/** Sends an `app.Msg`. Taps made while the app still loads are kept for when it is ready. */
-function send(msg) {
-  if (wasm === null) return void waiting.push(msg)
-  receive(withBytes(msg, (at, n) => wasm.ac_update(app, at, n)))
+/** Tells the app that something happened: an `app.Event`. */
+function send(event) {
+  if (wasm === null) return void waiting.push(() => send(event))
+  receive(withBytes(utf8(JSON.stringify(event)), (at, n) => wasm.ac_event(app, at, n)))
+}
+
+/** Sends what a button holds. Taps made while the app still loads are kept for when it is ready. */
+function tap(msg) {
+  if (wasm === null) return void waiting.push(() => tap(msg))
+  receive(withBytes(utf8(msg), (at, n) => wasm.ac_tap(app, at, n)))
 }
 
 function receive(size) {
@@ -54,10 +63,13 @@ function receive(size) {
 
 function startInfo() {
   const kept = []
+  // Screens kept by another version of the app cannot be read. What was typed can.
+  const same = read(PREFIX + 'formato') === FORMAT
+  store(PREFIX + 'formato', FORMAT)
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
-      if (key.startsWith(PREFIX) && key !== PAGE) kept.push({ key, value: localStorage.getItem(key) })
+      if (key.startsWith(PREFIX) && key !== PAGE) kept.push({ key, value: same || !key.startsWith(PREFIX + 'tela') ? localStorage.getItem(key) : '' })
     }
   } catch {}
   const url = new URL(location.href)
@@ -73,7 +85,7 @@ function startInfo() {
     group,
     nickname: read(PREFIX + 'apelido') ?? '',
     kept,
-    boot: boot === '' ? null : JSON.parse(boot),
+    boot: boot === '' ? null : boot,
   }
 }
 
@@ -176,7 +188,7 @@ function matchValue(input) {
 }
 
 function arrived(node) {
-  if (node.nodeType !== 1 || wasm === null) return
+  if (node.nodeType !== 1) return
   const field = node.matches('[autofocus]') ? node : node.querySelector('[autofocus]')
   field?.focus()
 }
@@ -188,13 +200,13 @@ document.addEventListener('click', (event) => {
   if (target === null || target.nodeName === 'FORM' || event.metaKey || event.ctrlKey || event.shiftKey) return
   if (target.dataset.close !== undefined) return target.closest('dialog').close()
   if (target.nodeName === 'A') event.preventDefault()
-  send(target.dataset.do)
+  tap(target.dataset.do)
 })
 
 document.addEventListener('submit', (event) => {
   event.preventDefault()
   // iOS keeps the keyboard's composition open until the field loses focus.
-  if (event.target.dataset.do) send(event.target.dataset.do)
+  if (event.target.dataset.do) tap(event.target.dataset.do)
 })
 
 document.addEventListener('input', (event) => {
@@ -205,9 +217,11 @@ document.addEventListener('input', (event) => {
 document.addEventListener('compositionend', (event) => event.target.dataset?.field !== undefined && type(event.target))
 
 function type(input) {
-  send({ Typed: { field: JSON.parse(input.dataset.field), value: input.value.normalize('NFC') } })
+  // Read when the app is ready.
+  if (wasm === null) return
+  send({ Typed: { field: input.dataset.field, value: input.value.normalize('NFC') } })
   // What was typed may have been cleaned into what was already there, which draws nothing.
-  if (wasm !== null) matchValue(input)
+  matchValue(input)
 }
 
 document.addEventListener('change', async (event) => {
@@ -331,6 +345,7 @@ function open(next, back) {
   const way = slide(current, next, back)
   scrolls.set(current, root.scrollTop)
   current = next
+  if (wasm === null) return void borrow(next)
   const draw = () => {
     send({ Opened: { hash: next } })
     root.scrollTo(0, way === 'push' ? 0 : (scrolls.get(next) ?? 0))
@@ -346,6 +361,19 @@ function open(next, back) {
     moving = null
     delete html.dataset.nav
   })
+}
+
+/** While the app still loads, the server draws the screens. Opened from the phone's own copy, the app is ready sooner. */
+async function borrow(hash) {
+  if (document.getElementById('boot').textContent === '') return
+  try {
+    const answer = await fetch(`/api/tela?hash=${encodeURIComponent(hash)}`)
+    const markup = await answer.text()
+    if (!answer.ok || wasm !== null || current !== hash) return
+    show(markup)
+    root.scrollTo(0, scrolls.get(hash) ?? 0)
+    delete html.dataset.wait
+  } catch {}
 }
 
 // ---------------------------------------------------------------- effects
@@ -368,8 +396,8 @@ const effects = {
   },
   Go: ({ hash }) => (location.hash = hash),
   Back: ({ hash, anywhere }) => goBack(hash, anywhere),
-  Later: ({ ms, then }) => setTimeout(() => send(then), ms),
-  Confirm: ({ text, then }) => confirm(text) && send(then),
+  Later: ({ ms, then }) => setTimeout(() => tap(then), ms),
+  Confirm: ({ text, then }) => confirm(text) && tap(then),
   SignIn: ({ username }) => signIn(username),
   SignOut() {
     store(PAGE, null)
@@ -389,15 +417,16 @@ const effects = {
 }
 
 const post = (path, body) =>
-  fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-eu': me }, body, signal: AbortSignal.timeout(20_000) })
+  fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-eu': me, 'x-formato': FORMAT }, body, signal: AbortSignal.timeout(20_000) })
 
 async function call(id, body) {
   let reply
   try {
     const answer = await post('/api/chamar', body)
     if (answer.status === 401) return send('SignedOut')
+    if (answer.status === 426) renew()
     if (!answer.ok) throw new Error(String(answer.status))
-    reply = await answer.text()
+    reply = new Uint8Array(await answer.arrayBuffer())
   } catch {
     return send({ Failed: { call: id } })
   }
@@ -590,7 +619,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 function openSheet(dialog) {
   let drag = null
   dialog.showModal()
-  dialog.addEventListener('close', () => send({ Share: { 0: 'CloseSheet' } }))
+  dialog.addEventListener('close', () => send('CloseSheet'))
   dialog.addEventListener('click', (event) => event.target === dialog && dialog.close())
   dialog.addEventListener('pointerdown', (event) => {
     if (event.target === dialog || (event.pointerType === 'mouse' && event.button !== 0)) return
@@ -659,6 +688,14 @@ for (const name of ['touchend', 'touchcancel']) {
 
 let worker = null
 
+/** The server is newer than this page. Tries once a minute at most, in case the new version is not out yet. */
+function renew() {
+  const last = Number(sessionStorage.getItem('acadimia.renovou') ?? 0)
+  if (Date.now() - last < 60_000) return
+  sessionStorage.setItem('acadimia.renovou', String(Date.now()))
+  update()
+}
+
 /** Reloads, with the new version if there is one. */
 async function update() {
   try {
@@ -686,6 +723,8 @@ async function register() {
 
 // ---------------------------------------------------------------- start
 
+// Someone was faster than this script, or came by a link.
+if (current.length > 2) borrow(current)
 await load()
 if (read(PREFIX + 'eu') !== null) listen()
 // The copy for offline use waits for the first screen to be done.
