@@ -1,0 +1,441 @@
+/// How the app reacts.
+namespace app
+
+priv const RECORD_MS: i64 = 5000
+priv const UNDO_MS: i64 = 5000
+priv const COPIED_MS: i64 = 2000
+
+/// Applies what happened. What the page has to do about it is left in `effects`.
+pub fn State.update(mut s: State, msg: Msg) {
+    s.apply(msg)
+    s.settle()
+}
+
+/// After anything changes: fills the open screen, asks for what is missing and draws the pictures.
+pub fn State.settle(mut s: State) {
+    s.fill_log()
+    s.sync()
+    s.draw_cards()
+}
+
+priv fn State.apply(mut s: State, msg: Msg) {
+    match msg {
+        .Opened { hash } => {
+            if !(core.parse_route(hash) is .Admin { .. }) { s.commit_removal() }
+            s.route = core.parse_route(hash)
+            s.paused = false
+            s.open_route()
+        }
+        .NewDay { today } => {
+            s.today = today.clone()
+            s.admin.date = today.clone()
+        }
+        .Online { yes } => {
+            s.online = yes
+            s.paused = false
+        }
+        // Something may have changed while nobody was listening.
+        .Live { yes } => if yes {
+            s.version += 1
+            s.paused = false
+        },
+        .Changed => s.version += 1,
+        .Retry => s.paused = false,
+        .Failed { call } => s.failed(call),
+        .SignedOut | .SignOut => {
+            if msg is .SignOut { s.effects.push(.SignOut) }
+            s.signed_out()
+        }
+        .SignedIn { username, user } => s.signed_in(user, username),
+        .SignInFailed { why } => {
+            s.busy = false
+            s.error = .Some(why.message())
+        }
+        .SignIn => s.sign_in(),
+        .CardReady { key, url } => s.pictures.insert(key.clone(), .Ready { url: url.clone() }),
+        .CardFailed { key } => s.pictures.insert(key.clone(), .Failed),
+        .CardSaved => s.note = .Some("Imagem salva nos downloads."),
+        .Copied => {
+            s.copied = true
+            s.effects.push(.Later { ms: COPIED_MS, then: .CopiedLongAgo })
+        }
+        .CopiedLongAgo => s.copied = false,
+        .UpdateFound => s.update_found = true,
+        .Reload => s.effects.push(.Reload),
+        .Typed { field, value } => s.typed(field, value),
+        .Back { hash, anywhere } => s.effects.push(.Back { hash: hash.clone(), anywhere }),
+
+        .RepeatSet { row } => s.repeat_set(row),
+        .SaveSets { stay } => s.save_sets(stay),
+        .HideRecord => s.record = .None,
+
+        .ShowSpan { span } => s.span = span,
+        .OpenShare { span } => s.open_share(span),
+        .ShareSpan { span } => {
+            s.note = .None
+            if s.sheet.clone() is .Some(.Share { day, date, shape, .. }) { s.sheet = .Some(.Share { day, date, span, shape }) }
+        }
+        .OpenRecap => s.sheet = .Some(.Recap { period: core.recap_periods(s.today).initial, shape: .Story }),
+        .RecapPeriod { id } => {
+            s.note = .None
+            if s.sheet.clone() is .Some(.Recap { shape, .. }) { s.sheet = .Some(.Recap { period: id.clone(), shape }) }
+        }
+        .CardShape { shape } => {
+            s.note = .None
+            if s.sheet.clone() is .Some(sheet) {
+                s.sheet = .Some(match sheet {
+                    .Share { day, date, span, .. } => Sheet.Share { day, date, span, shape },
+                    .Recap { period, .. } => Sheet.Recap { period, shape },
+                })
+            }
+        }
+        .ShareCard => {
+            s.note = .None
+            if s.picture_key() is .Some(key) { s.effects.push(.ShareCard { key: key.clone(), name: "acadimia-$key-${s.today}.png" }) }
+        }
+        .CloseSheet => {
+            s.sheet = .None
+            s.note = .None
+            s.pictures = Map.new()
+            s.effects.push(.DropCards)
+        }
+
+        .PickDay { date } => {
+            s.commit_removal()
+            s.error = .None
+            s.admin = AdminForm { date: date.clone(), name: s.admin.name.clone(), sets: s.admin.sets, removing: s.admin.removing.clone() }
+        }
+        .PickSets { sets } => s.admin.sets = sets,
+        .PickName { name } => s.admin.name = name.clone(),
+        .PickEditedSets { sets } => if s.admin.editing.clone() is .Some(edit) { s.admin.editing = .Some(Editing { sets, ..edit }) },
+        .PickEditedName { name } => if s.admin.editing.clone() is .Some(edit) { s.admin.editing = .Some(Editing { name: name.clone(), ..edit }) },
+        .AddExercise => {
+            s.commit_removal()
+            s.change(.AddExercise { date: s.admin.date.clone(), name: s.admin.name.clone(), sets: s.admin.sets }, .Added)
+        }
+        .Edit { exercise } => {
+            s.error = .None
+            if s.building(exercise) is .Some(e) { s.admin.editing = .Some(Editing { exercise, name: e.name, sets: e.sets }) }
+        }
+        .StopEditing => s.admin.editing = .None,
+        .SaveEdit => {
+            s.commit_removal()
+            if s.admin.editing.clone() is .Some(edit) { s.change(.UpdateExercise { exercise: edit.exercise, name: edit.name.clone(), sets: edit.sets }, .Edited) }
+        }
+        .Move { exercise, up } => {
+            s.commit_removal()
+            s.change(.MoveExercise { exercise, up }, .MemberDone)
+        }
+        .AskRemove { exercise } => s.ask_remove(exercise),
+        .Remove { exercise } => s.remove(exercise),
+        .UndoRemove => if s.admin.removing is .Some(r) { if !r.sent { s.admin.removing = .None } },
+        .RemoveNow { exercise } => if s.admin.removing is .Some(r) { if r.exercise == exercise { s.commit_removal() } },
+        .ShowCopies { yes } => {
+            s.admin.copying = yes
+            s.admin.editing = .None
+            s.error = .None
+        }
+        .CopyFrom { date } => {
+            s.commit_removal()
+            s.change(.CopyWorkout { date: s.admin.date.clone(), from: date.clone() }, .CopiedWorkout)
+        }
+        .Publish => {
+            s.commit_removal()
+            s.change(.Publish { date: s.admin.date.clone() }, .MemberDone)
+        }
+        .ShowRepeat { yes } => s.repeating = yes,
+        .RepeatOn { date } => if s.route is .Day { date: from, .. } {
+            s.change(.CopyWorkout { date: date.clone(), from: from.clone() }, .Repeated { date: date.clone() })
+        },
+
+        .EditNickname { yes } => {
+            s.error = .None
+            s.renaming = yes
+            if s.my_nickname() is .Some(name) { s.nickname = name }
+        }
+        .SaveNickname => {
+            let name = core.squeeze(s.nickname)
+            if s.my_nickname() == .Some(name.clone()) { s.renaming = false } else { s.change(.Rename { nickname: name.clone() }, .Renamed { nickname: name }) }
+        }
+        .CsvPicked { text } => s.read_csv(text),
+        .StartImport => if s.import_step.clone() is .Ready { file } {
+            s.import_step = .Sending { file: file.clone(), sent: 0, imported: 0, skipped: 0 }
+            s.import_next()
+            if !s.busy { s.import_step = .Ready { file } }
+        },
+        .PickAgain => {
+            s.error = .None
+            s.import_step = .Pick
+        }
+
+        .CopyCode => if s.group_info() is .Some(g) { s.effects.push(.Copy { text: g.code }) },
+        .ShareInvite => if s.group_info() is .Some(g) {
+            s.effects.push(.Share { title: "Acadimia", text: "Entra no ${g.name} no Acadimia. Código: ${g.code}", path: "/?codigo=${g.code}" })
+        },
+        .AnswerRequest { request, accept } => s.send(.Some(.AnswerRequest { request, accept }), s.wants(), .Nothing),
+        .CancelRequest { group } => s.send(.Some(.CancelRequest { group }), s.wants(), .Nothing),
+        .OpenMember { person } => {
+            s.error = .None
+            let open = if s.menu is .Some(menu) { menu.person == person } else { false }
+            s.menu = if open { .None } else { .Some(MemberMenu { person, ask: .None }) }
+        }
+        .AskMember { what } => if s.menu is .Some(menu) { s.menu = .Some(MemberMenu { person: menu.person, ask: what }) },
+        .RemoveMember { person } => s.change(.RemoveMember { person }, .MemberDone),
+        .TransferAdmin { person } => s.change(.TransferAdmin { person }, .MemberDone),
+        .PickGroup { group } => {
+            s.rejected = .None
+            s.open_group(group)
+            s.effects.push(.Go { hash: "#/" })
+        }
+        .AskLeave { yes } => s.leaving = yes,
+        .Leave => s.change(.Leave, .Left),
+        .NewGroup { yes } => {
+            s.error = .None
+            s.form.creating = yes
+        }
+        .EnterGroup => {
+            let extra = s.entering() ?? false
+            if s.form.creating {
+                s.change(.CreateGroup { name: s.form.name.clone(), nickname: s.nickname.clone() }, .Entered { to: "#/convidar", extra })
+            } else {
+                s.change(.JoinGroup { code: s.form.code.clone(), nickname: s.nickname.clone() }, .Entered { to: "#/", extra })
+            }
+        }
+        .TrainAlone => {
+            let nickname = if s.nickname.trim() == "" { "Eu" } else { s.nickname.clone() }
+            s.change(.CreateSolo { nickname }, .Entered { to: "#/", extra: false })
+        }
+    }
+}
+
+/// Starts the screen that was just opened from scratch.
+pub fn State.open_route(mut s: State) {
+    s.error = .None
+    s.busy = false
+    s.log = LogForm {}
+    s.menu = .None
+    s.leaving = false
+    s.copied = false
+    s.repeating = false
+    s.renaming = false
+    s.form.creating = false
+    if s.route.clone() is .Admin { date } {
+        let picked = date ?? s.today.clone()
+        let open = false
+        for d in s.next_days() { if d == picked { open = true } }
+        s.admin = AdminForm { date: if open { picked } else { s.today.clone() }, removing: s.admin.removing.clone() }
+    }
+    if s.route is .Import { s.import_step = .Pick }
+}
+
+priv fn State.typed(mut s: State, field: Field, value: str) {
+    match field {
+        .Username => s.username = value.clone(),
+        .Kg { row } => if row < s.log.rows.len() {
+            s.log.rows[row].kg = typed_digits(value, true)
+            s.rows_changed()
+        },
+        .Reps { row } => if row < s.log.rows.len() {
+            s.log.rows[row].reps = typed_digits(value, false)
+            s.rows_changed()
+        },
+        .NewExercise => s.admin.name = value.clone(),
+        .EditedExercise => if s.admin.editing.clone() is .Some(edit) { s.admin.editing = .Some(Editing { name: value.clone(), ..edit }) },
+        .Nickname => s.nickname = value.clone(),
+        .GroupCode => s.form.code = clean_code(value),
+        .GroupName => s.form.name = value.clone(),
+    }
+}
+
+/// Up to six digits, with commas and points when `decimal`.
+pub fn typed_digits(text: str, decimal: bool) -> str {
+    let out = ""
+    for c in text.chars() { if out.len() < 6 && ((c >= 48 && c <= 57) || (decimal && (c == 44 || c == 46))) { out.push_scalar(c) } }
+    out
+}
+
+priv fn State.sign_in(mut s: State) {
+    s.error = .None
+    let username = s.username.trim().clone()
+    if core.username_problem(username) is .Some(why) {
+        s.error = .Some(why.message())
+        return
+    }
+    s.busy = true
+    s.effects.push(.SignIn { username })
+}
+
+/// What the logging screen starts from, once all of it is here.
+priv fn State.fill_log(mut s: State) {
+    let target = s.log_target() ?? return
+    if s.log.key != "" { return }
+    let day = (s.day(target.date) ?? return) ?? return
+    let exercise = day.exercise(target.exercise) ?? return
+    let person = log_person(day, target) ?? return
+    // The last time and the record are part of the first drawing, so the rows do not jump when they arrive.
+    if !target.past && s.online && (s.answer(.Loads { date: target.date.clone() }) is .None || s.answer(.Records { date: target.date.clone() }) is .None) { return }
+    let saved = day.sets_of(exercise.id, person.user_id)
+    let base = std.json.encode(saved)
+    let typed_before: Vec<core.Row> = []
+    if person.is_me {
+        if s.draft(person.user_id, exercise.id) is .Some(draft) {
+            if draft.base == "" || draft.base == base { typed_before = draft.rows } else { s.drop_draft(person.user_id, exercise.id) }
+        }
+    }
+    s.log = LogForm {
+        key: "${target.date}/${exercise.id}/${person.user_id}",
+        rows: core.start_rows(exercise.sets.to_u64(), saved, typed_before),
+        base,
+    }
+}
+
+priv fn State.rows_changed(mut s: State) {
+    s.log.saved = false
+    let target = s.log_target() ?? return
+    let day = (s.day(target.date) ?? return) ?? return
+    let person = log_person(day, target) ?? return
+    if person.is_me { s.keep_draft(person.user_id, target.exercise) }
+}
+
+priv fn State.repeat_set(mut s: State, row: u64) {
+    let target = s.log_target() ?? return
+    let hints = core.hints_for(s.log.rows.len(), s.last_load(target))
+    if row >= hints.len() { return }
+    if hints[row] is .Some(set) {
+        s.log.rows[row] = core.typed_row(set)
+        s.rows_changed()
+    }
+}
+
+priv fn State.save_sets(mut s: State, stay: bool) {
+    let target = s.log_target() ?? return
+    let day = (s.day(target.date) ?? return) ?? return
+    let exercise = day.exercise(target.exercise) ?? return
+    let person = log_person(day, target) ?? return
+    let saved = day.sets_of(exercise.id, person.user_id)
+    let read = core.read_rows(s.log.rows, core.hints_for(s.log.rows.len(), s.last_load(target)))
+    if s.busy || !core.can_save(read, saved.len() > 0) { return }
+    if !person.is_me {
+        s.change(.SaveSets { exercise: exercise.id, person: .Some(person.user_id), sets: read.sets.clone() }, .SetsFixed { stay, back: target.back.clone() })
+        return
+    }
+    if s.record_of(target) is .Some(record) {
+        // Beating what I did earlier today counts, repeating it does not.
+        let before = record.lift
+        if best_lift(saved) is .Some(earlier) { if core.heavier(earlier, before) { before = earlier } }
+        if core.new_record(read.sets, .Some(core.Best { lift: before, date: record.date.clone() })) is .Some(set) {
+            s.record = .Some(NewRecord { name: exercise.name.clone(), set, before })
+            s.effects.push(.Later { ms: RECORD_MS, then: .HideRecord })
+        }
+    }
+    s.save_mine(person.user_id, core.Pending { exercise_id: exercise.id, sets: read.sets.clone() })
+    if stay {
+        s.log.saved = true
+        if s.day(target.date) is .Some(.Some(now)) { s.log.base = std.json.encode(now.sets_of(exercise.id, person.user_id)) }
+    } else { s.effects.push(.Back { hash: target.back.clone(), anywhere: false }) }
+}
+
+priv fn best_lift(saved: [core.Entry]) -> Option<core.Lift> {
+    let sets = [Option<core.Lift>.Some(set) for set in core.lifts(saved)]
+    core.best_of(sets)
+}
+
+/// An exercise of the workout being built.
+priv fn State.building(s: State, exercise: i64) -> Option<core.Exercise> {
+    if s.day(s.admin.date) is .Some(.Some(day)) { day.exercise(exercise) } else { .None }
+}
+
+priv fn State.ask_remove(mut s: State, exercise: i64) {
+    let e = s.building(exercise) ?? return
+    if s.day(s.admin.date) is .Some(.Some(day)) {
+        if day.entries.len() > 0 {
+            s.effects.push(.Confirm { text: "Remover ${e.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.", then: .Remove { exercise } })
+            return
+        }
+    }
+    s.remove(exercise)
+}
+
+/// Hides the exercise now and removes it a little later, leaving time to undo a wrong tap.
+priv fn State.remove(mut s: State, exercise: i64) {
+    let e = s.building(exercise) ?? return
+    s.commit_removal()
+    s.admin.removing = .Some(Removing { exercise, name: e.name })
+    s.effects.push(.Later { ms: UNDO_MS, then: .RemoveNow { exercise } })
+}
+
+priv fn State.commit_removal(mut s: State) {
+    let r = s.admin.removing.clone() ?? return
+    if r.sent { return }
+    s.admin.removing = .Some(Removing { sent: true, ..r })
+    s.error = .None
+    s.send(.Some(.RemoveExercise { exercise: r.exercise }), s.wants(), .Removed { exercise: r.exercise })
+}
+
+priv fn State.group_info(s: State) -> Option<core.GroupInfo> { if s.day(s.today) is .Some(.Some(day)) { .Some(day.group.clone()) } else { .None } }
+
+priv fn State.my_nickname(s: State) -> Option<str> {
+    if s.day(s.today) is .Some(.Some(day)) { for m in day.members { if m.is_me { return .Some(m.nickname.clone()) } } }
+    .None
+}
+
+priv fn State.read_csv(mut s: State, text: str) {
+    s.error = .None
+    try {
+        let file = core.parse_hevy(text)?
+        if file.days.len() == 0 { s.error = .Some("Não achei nenhuma série com carga nesse arquivo.") } else { s.import_step = .Ready { file } }
+    } catch { core.NotHevy {} => s.error = .Some("Esse arquivo não parece o export de treinos do Hevy (workout_data.csv).") }
+}
+
+priv fn State.open_share(mut s: State, span: Option<Span>) {
+    if s.day(s.today) is .Some(.Some(day)) {
+        let spans = share_spans(day)
+        let first = spans[0]
+        for option in spans { if option == span { first = option } }
+        s.sheet = .Some(.Share { day, date: s.today.clone(), span: first, shape: .Square })
+    }
+}
+
+/// The picture the sheet shows.
+pub fn State.picture_key(s: State) -> Option<str> {
+    let sheet = s.sheet ?? return .None
+    .Some(match sheet {
+        .Share { span, shape, .. } => share_key(span, shape),
+        .Recap { period, shape } => recap_key(find_period(s.today, period).id, shape),
+    })
+}
+
+/// Draws the picture on show first, then the ones a tap away.
+priv fn State.draw_cards(mut s: State) {
+    let sheet = s.sheet ?? return
+    match sheet {
+        .Share { day, date, span, shape } => {
+            s.draw_share(day, date, span, shape)
+            for other in share_spans(day) { for form in [Shape.Square, Shape.Story] { s.draw_share(day, date, other, form) } }
+        }
+        .Recap { period: id, shape } => {
+            let period = find_period(s.today, id)
+            let ask = recap_ask(period)
+            if !s.is_fresh(ask) && s.online { return }
+            if s.answer(ask) is .Some(.Recap { recap: .Some(recap) }) {
+                if recap.days == 0 { return }
+                s.draw(recap_key(period.id, shape), recap_card(recap, period, shape))
+            }
+        }
+    }
+}
+
+priv fn State.draw_share(mut s: State, day: core.Day, date: str, span: Option<Span>, shape: Shape) {
+    let key = share_key(span, shape)
+    if s.pictures.contains_str(key) { return }
+    if span is .Some(period) {
+        if !(period is .Today) && s.online && !s.is_fresh(totals_ask(s.range(period))) { return }
+        if s.standings(day, period) is .Some(standings) { s.draw(key, ranking_card(day, date, period, standings, shape)) }
+    } else { s.draw(key, workout_card(day, date, shape)) }
+}
+
+priv fn State.draw(mut s: State, key: str, move card: Card) {
+    if s.pictures.contains_str(key) { return }
+    s.pictures.insert(key.clone(), .Drawing)
+    s.effects.push(.Draw { key: key.clone(), card })
+}

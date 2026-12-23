@@ -1,0 +1,186 @@
+/// Typing the sets of one exercise: mine today, mine on another day, or someone else's when the admin fixes them.
+namespace app
+
+/// Whose sets the screen edits, and of which day.
+pub struct LogTarget { pub date: str, pub exercise: i64, pub person: Option<i64>, pub back: str, pub past: bool }
+
+pub fn State.log_target(s: State) -> Option<LogTarget> {
+    match s.route {
+        .Log { exercise } => .Some(LogTarget { date: s.today.clone(), exercise, person: .None, back: "#/", past: false }),
+        .Fix { date, exercise, user } => .Some(LogTarget { date: date.clone(), exercise, person: user, back: core.day_href(date, user), past: true }),
+        _ => .None,
+    }
+}
+
+pub fn State.last_load(s: State, target: LogTarget) -> Option<core.LastLoad> {
+    if target.past { return .None }
+    if s.answer(.Loads { date: target.date.clone() }) is .Some(.Loads { loads }) {
+        for load in loads { if load.exercise_id == target.exercise { return .Some(load.clone()) } }
+    }
+    .None
+}
+
+pub fn State.record_of(s: State, target: LogTarget) -> Option<core.Best> {
+    if target.past { return .None }
+    if s.answer(.Records { date: target.date.clone() }) is .Some(.Records { records }) {
+        for record in records { if record.exercise_id == target.exercise { return .Some(record.best.clone()) } }
+    }
+    .None
+}
+
+/// The member whose sets are open. Only an admin opens someone else's.
+pub fn log_person(day: core.Day, target: LogTarget) -> Option<core.Member> {
+    let want = if day.is_admin { target.person ?? (day.me() ?? 0) } else { day.me() ?? 0 }
+    for m in day.members { if m.user_id == want { return .Some(m.clone()) } }
+    .None
+}
+
+pub fn view_log(s: State, day: core.Day, target: LogTarget) -> html.Html {
+    let exercise = day.exercise(target.exercise) ?? return log_missing(target, "Esse exercício não está mais no treino ${pick(target.past, "desse dia", "de hoje")}.")
+    let person = log_person(day, target) ?? return log_missing(target, "Essa pessoa não está mais no grupo.")
+    let mine = person.is_me
+    let solo = day.group.solo
+    let last = s.last_load(target)
+    let hints = core.hints_for(s.log.rows.len(), last)
+    let read = core.read_rows(s.log.rows, hints)
+    let had_saved = day.sets_of(exercise.id, person.user_id).len() > 0
+    let can_save = core.can_save(read, had_saved) && !s.busy
+    let deleting = read.complete == 0 && had_saved
+    let at: u64 = 0
+    for i in 0..day.exercises.len() { if day.exercises[i].id == exercise.id { at = i + 1 } }
+
+    let about = if !mine { "Corrigindo as séries de ${person.nickname}." } else if exercise.sets == 1 { "Volume = carga × reps." } else { "Volume = carga × reps, somando as ${exercise.sets} séries." }
+    let any_hint = false
+    for hint in hints { if hint is .Some(_) { any_hint = true } }
+    let hint_line = if last is .Some(load) && any_hint {
+        html"<span class=\"text-sm text-lime\">Em cinza, a última vez (${core.long_date(load.date)}). Digite só o que mudou ou toque em Igual.</span>"
+    } else { html.none() }
+    let history = if mine {
+        let what = if s.record_of(target) is .Some(best) { "Recorde: ${lift_text(best.lift)}" } else { "Seu histórico" }
+        html"""
+            <a href="${core.exercise_href(exercise.name)}" class="-my-3 flex items-center gap-1 py-3 text-sm font-semibold text-chalk no-underline">$what<span class="text-muted">· ver evolução ›</span></a>
+            """
+    } else { html.none() }
+
+    let board = [m.clone() for m in live_board(day, exercise.id, person.user_id, read.total) if m.volume > 0 || m.user_id == person.user_id]
+    let (chase, behind) = chase_text(board, person, exercise.name, read.total, solo)
+    let warning = if read.half > 0 {
+        html"<span role=\"status\" class=\"text-center text-[13px] font-semibold text-warn\">${if read.half == 1 { "Uma série tem só carga ou só reps. Complete ou apague pra salvar." } else { "${read.half} séries têm só carga ou só reps. Complete ou apague pra salvar." }}</span>"
+    } else if read.complete > 0 && read.skipped > 0 {
+        html"<span role=\"status\" class=\"text-center text-[13px] font-semibold text-muted\">${if read.skipped == 1 { "A série em branco fica como não feita." } else { "As ${read.skipped} séries em branco ficam como não feitas." }}</span>"
+    } else { html.none() }
+
+    screen(html"""
+        ${top_row(back_link(target.back, pick(target.past, "Voltar para o dia", "Voltar para o treino do dia")), "${if target.past { "${core.short_date(target.date)} · " } else { "" }}Exercício $at de ${day.exercises.len()}")}
+        <div class="mt-1 flex flex-col gap-1">
+            ${title(exercise.name, "text-[40px]")}
+            <span class="text-sm text-muted">$about</span>
+            $hint_line$history
+        </div>
+        <div class="mt-3.5 flex flex-col gap-1.5 rounded-[20px] bg-surface px-[18px] py-3.5">
+            ${eyebrow(html"${if mine { "Seu volume até agora" } else { "Volume de ${person.nickname}" }}")}
+            <div class="flex items-baseline gap-2">
+                <span class="font-display text-[64px] leading-[0.9] font-bold tabular-nums">${core.volume_text(read.total)}</span>
+                <span class="font-display text-2xl font-semibold text-muted uppercase">kg</span>
+            </div>
+            <span class="text-sm font-semibold ${pick(behind, "text-warn", "text-lime")}">$chase</span>
+        </div>
+        <div class="mt-4 flex flex-col gap-2">
+            <div class="flex items-center gap-2 $EYEBROW">
+                <span class="w-[26px]">Nº</span><span class="w-[104px]">Carga (kg)</span><span class="w-3"></span><span class="w-[84px]">Reps</span><span class="flex-1 text-right">Volume</span>
+            </div>
+            ${[set_row(i, s.log.rows[i], read.sets[i], hints[i]) for i in 0..s.log.rows.len()]}
+        </div>
+        ${if solo { html.none() } else { view_board(board, person.user_id, "${pick(target.past, "Placar do dia", "Placar ao vivo")} · ${exercise.name}") }}
+        <div class="sticky bottom-0 z-10 -mx-5 mt-auto flex flex-col gap-2 bg-ink px-5 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-16px_16px_-4px_var(--color-ink)]">
+            $warning${error_note(s.error)}
+            ${when(s.log.saved, "<span role=\"status\" class=\"text-center text-[13px] font-semibold text-muted\">Salvo.</span>")}
+            ${primary_button(if s.busy { "Salvando…" } else if deleting { "Apagar séries" } else { "Salvar e voltar pra lista" }, .SaveSets { stay: false }, !can_save)}
+        </div>
+        <div class="flex flex-col">${if deleting { html.none() } else { text_button("Salvar", .SaveSets { stay: true }, "text-lime", !can_save) }}</div>
+        """)
+}
+
+priv fn log_missing(target: LogTarget, why: str) -> html.Html { screen(html"${back_link(target.back, "Voltar")}${error_note(.Some(why.clone()))}") }
+
+/// The exercise's ranking, counting what is typed right now.
+priv fn live_board(day: core.Day, exercise: i64, person: i64, total: i64) -> Vec<core.Standing> {
+    let totals = [core.Total { user_id: m.user_id, nickname: m.nickname.clone(), is_me: m.is_me, volume: if m.user_id == person { total } else { m.volume } } for m in day.exercise_standings(exercise)]
+    core.rank(totals)
+}
+
+/// What is missing to pass the next person, and whether someone is ahead.
+priv fn chase_text(board: [core.Standing], person: core.Member, exercise: str, total: i64, solo: bool) -> (str, bool) {
+    if solo { return (pick(total > 0, "Somando as séries deste exercício", "Preencha as séries"), false) }
+    let above: Option<core.Standing> = .None
+    let rivals = false
+    let passed = false
+    for m in board {
+        if m.user_id == person.user_id { passed = true } else {
+            if !passed { above = .Some(m.clone()) }
+            if m.volume > 0 { rivals = true }
+        }
+    }
+    let name = mid_sentence(exercise)
+    if above is .Some(next) {
+        let gap = kg(next.volume - total)
+        return (if person.is_me { "Faltam $gap pra alcançar ${next.nickname}" } else { "$gap atrás de ${if next.is_me { "você" } else { next.nickname.clone() }}" }, true)
+    }
+    if !person.is_me { return (if total > 0 { "Lidera em $name" } else { "Sem séries neste exercício" }, false) }
+    if total <= 0 { return ("Preencha as séries pra entrar no placar", false) }
+    (if rivals { "Você lidera em $name" } else { "Você abre o placar deste exercício" }, false)
+}
+
+priv fn number_input(what: Field, mode: str, label: str, hint: str, value: str, width: str, wrong: bool) -> html.Html {
+    html"""
+        <input type="text" inputmode="$mode" data-select aria-label="$label" placeholder="$hint" value="$value"${typed(what)} autocomplete="off" class="h-[52px] $width rounded-xl border-2 bg-surface px-3 text-center font-display text-[26px] font-bold text-chalk outline-none placeholder:text-muted focus:border-lime ${pick(wrong, "border-warn", "border-line")}">
+        """
+}
+
+priv fn set_row(i: u64, row: core.Row, set: Option<core.Lift>, hint: Option<core.Lift>) -> html.Html {
+    let n = i + 1
+    let no_kg = row.kg.trim() == ""
+    let no_reps = row.reps.trim() == ""
+    let blank = no_kg && no_reps
+    let kg_hint = if hint is .Some(h) { core.typed_kg(h.kg) } else { "kg" }
+    let reps_hint = if hint is .Some(h) { "${h.reps}" } else { "reps" }
+    let wrong_kg = !blank && core.read_kg(row.kg) is .None && !(no_kg && hint is .Some(_))
+    let wrong_reps = !blank && core.read_reps(row.reps) is .None && !(no_reps && hint is .Some(_))
+    let end = if set is .Some(lift) {
+        html"<span class=\"flex-1 text-right font-display text-[22px] font-bold tabular-nums\">${core.volume_text(core.volume_of([lift]))}</span>"
+    } else if blank && hint is .Some(h) {
+        html"""
+            <span class="flex flex-1 justify-end">
+                <button type="button" aria-label="Repetir na $nª série ${core.typed_kg(h.kg)} kg × ${h.reps}, como da última vez"${on(.RepeatSet { row: i })} class="press h-11 rounded-xl border border-line-strong px-3 text-sm font-semibold text-lime">Igual</button>
+            </span>
+            """
+    } else {
+        html"<span class=\"flex-1 text-right font-display text-[22px] font-bold tabular-nums ${pick(blank, "text-muted", "text-warn")}\">${pick(blank, "–", "falta")}</span>"
+    }
+    html"""
+        <div class="flex items-center gap-2">
+            <span class="w-[26px] font-display text-xl font-bold text-muted">$nª</span>
+            ${number_input(.Kg { row: i }, "decimal", "Carga em kg da $nª série", kg_hint, row.kg, "w-[104px]", wrong_kg)}
+            <span aria-hidden="true" class="w-3 text-center text-muted">×</span>
+            ${number_input(.Reps { row: i }, "numeric", "Repetições da $nª série", reps_hint, row.reps, "w-[84px]", wrong_reps)}
+            $end
+        </div>
+        """
+}
+
+priv fn view_board(board: [core.Standing], person: i64, label: str) -> html.Html {
+    let rows: Vec<html.Html> = []
+    for i in 0..board.len() {
+        let m = board[i].clone()
+        rows.push(html"""
+            <li class="flex h-[38px] items-center gap-3 rounded-[10px] px-3.5 ${pick(m.user_id == person, "bg-lime text-ink", "bg-surface")}">
+                <span class="w-7 font-display text-lg font-bold">${m.position ?? i.to_i64() + 1}º</span>
+                <span class="flex-1 text-sm font-semibold">${name_of(m.is_me, m.nickname)}</span>
+                <span class="font-display text-xl font-bold tabular-nums">${kg(m.volume)}</span>
+            </li>
+            """)
+    }
+    html"""
+        <div class="mt-[18px] mb-2">${section_label(label)}</div><ol class="m-0 flex list-none flex-col gap-1 p-0">$rows</ol>
+        """
+}

@@ -1,0 +1,207 @@
+/// The open group: its code, who is in it, and the person's other groups.
+namespace app
+
+pub fn view_group(s: State, day: core.Day) -> html.Html {
+    let solo = day.group.solo
+    let alone = day.members.len() == 1
+    let created = !solo && day.is_admin && alone && day.workout is .None
+    let over = if created { "Passo 2 de 2 · ${day.group.name} criado" } else { day.group.name.clone() }
+    let what = pick(solo, "Este é o seu treino solo: só você vê. Pra disputar com amigos, entre num grupo ou crie um.", "Mande o código ou o link. Quem usar pede pra entrar, e o admin aceita.")
+    let build = if day.is_admin && !solo {
+        html"""
+            <a href="#/montar" class="flex h-14 items-center justify-center rounded-2xl font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline ${pick(created, "bg-lime", "bg-chalk")}">${pick(created, "Montar o primeiro treino", "Montar treino")}</a>
+            """
+    } else { html.none() }
+    let end = if created {
+        html"""
+            <a href="#/" class="$LINK_ROW">Fazer isso depois</a>
+            """
+    } else { html"${leave_group(s, day)}${sign_out_button()}" }
+    screen(html"""
+        ${if created { html.none() } else { html"<div class=\"-mt-2\">${back_link("#/", "Voltar para o treino do dia")}</div>" }}
+        <div class="mt-1 flex flex-col gap-1.5">
+            ${eyebrow(html"$over")}${title(pick(solo, "Seus grupos", "Chame a galera"))}
+            <p class="m-0 text-[15px] leading-[1.45] text-muted">$what</p>
+        </div>
+        ${if solo { html.none() } else { html"${invite_card(s, day)}${join_requests(s)}${member_list(s, day)}" }}
+        ${if s.error is .Some(_) { html"<div class=\"mt-2.5\">${error_note(s.error)}</div>" } else { html.none() }}
+        ${my_groups(s, created)}
+        <div class="mt-auto flex flex-col gap-1 pt-6">$build$end</div>
+        """)
+}
+
+priv const LINK_ROW: str = "flex h-12 items-center justify-center text-[15px] font-semibold text-lime no-underline"
+
+priv fn list_label(text: str) -> html.Html { html"<div class=\"mt-[26px] mb-2.5\">${section_label(text)}</div>" }
+
+priv fn invite_card(s: State, day: core.Day) -> html.Html {
+    let share = if s.can_share {
+        html"""
+            <button type="button"${on(.ShareInvite)} class="mt-2.5 flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">${icon(UPLOAD, 18)}Compartilhar link de convite</button>
+            """
+    } else { html.none() }
+    html"""
+        <div class="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
+            <span class="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
+            <span class="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">${day.group.code}</span>
+            <button type="button"${on(.CopyCode)} class="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
+                ${icon("M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2M5 15V6a2 2 0 0 1 2-2h9", 18)}<span aria-live="polite">${pick(s.copied, "Código copiado", "Copiar código")}</span>
+            </button>
+        </div>
+        $share
+        """
+}
+
+priv fn join_requests(s: State) -> html.Html {
+    let requests: Vec<core.JoinRequest> = if s.answer(.Requests) is .Some(.Requests { requests: list }) { list } else { [] }
+    if requests.len() == 0 { return html.none() }
+    html"""
+        ${list_label("Pedindo pra entrar · ${people_text(requests.len())}")}
+        <ul class="m-0 flex list-none flex-col gap-1.5 p-0">${[request_row(r) for r in requests]}</ul>
+        """
+}
+
+priv fn request_row(r: core.JoinRequest) -> html.Html {
+    html"""
+        <li class="flex h-14 items-center gap-2 rounded-xl border border-warn pr-1.5 pl-3.5">
+            <span class="flex-1 truncate text-[15px] font-semibold">${r.nickname}</span>
+            <button type="button" aria-label="Recusar ${r.nickname}"${on(.AnswerRequest { request: r.id, accept: false })} class="h-11 px-3 text-[13px] font-semibold text-muted">Recusar</button>
+            <button type="button" aria-label="Aceitar ${r.nickname}"${on(.AnswerRequest { request: r.id, accept: true })} class="h-11 rounded-[10px] bg-lime px-4 text-sm font-semibold text-ink">Aceitar</button>
+        </li>
+        """
+}
+
+priv fn member_list(s: State, day: core.Day) -> html.Html {
+    html"""
+        ${list_label("No grupo · ${people_text(day.members.len())}")}
+        <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+            ${[member_row(s, m, day.is_admin && !m.is_me) for m in day.members]}
+            ${when(day.members.len() == 1, "<li class=\"flex h-14 items-center rounded-xl border border-dashed border-line-strong px-3.5 text-sm text-muted\">Esperando o primeiro amigo entrar…</li>")}
+        </ul>
+        """
+}
+
+priv fn member_row(s: State, m: core.Member, manageable: bool) -> html.Html {
+    let badge = html"""
+        ${initials_badge(m.nickname, "h-9 w-9 text-[15px] ${pick(m.is_me, "border-2 border-lime", "")}")}
+        <span class="flex-1 truncate text-[15px] font-semibold">${name_of(m.is_me, m.nickname)}</span>
+        ${when(m.is_admin, "<span class=\"rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime\">Admin</span>")}
+        """
+    if !manageable { return html"<li class=\"flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5\">$badge</li>" }
+    let menu: Option<MemberMenu> = .None
+    if s.menu is .Some(open_menu) { if open_menu.person == m.user_id { menu = .Some(open_menu.clone()) } }
+    let open = menu is .Some(_)
+    html"""
+        <li class="flex flex-col rounded-xl bg-surface">
+            <button type="button" aria-expanded="$open" aria-label="Opções de ${m.nickname}"${on(.OpenMember { person: m.user_id })} class="flex h-14 items-center gap-3 px-3.5 text-left text-chalk">
+                $badge${icon("M6 9l6 6 6-6", 18, "shrink-0 text-muted transition-transform ${pick(open, "rotate-180", "")}")}
+            </button>
+            ${if menu is .Some(shown) { member_actions(m, shown.ask, s.busy) } else { html.none() }}
+        </li>
+        """
+}
+
+priv fn member_actions(m: core.Member, ask: Option<MemberAsk>, busy: bool) -> html.Html {
+    let asked = ask ?? return html"""
+        <div class="grid grid-cols-2 gap-1.5 px-2 pb-2">
+            <button type="button"${on(.AskMember { what: .Some(.Transfer) })} class="h-11 rounded-[10px] border border-line-strong text-[13px] font-semibold text-chalk">Passar admin</button>
+            <button type="button"${on(.AskMember { what: .Some(.Remove) })} class="h-11 rounded-[10px] border border-warn text-[13px] font-semibold text-warn">Remover do grupo</button>
+        </div>
+        """
+    let removing = asked is .Remove
+    let what = if removing { "${m.nickname} sai do grupo e do ranking. Dá pra pedir pra entrar de novo com o código." } else { "${m.nickname} vira admin e passa a montar os treinos. Você continua no grupo, sem a aba Montar." }
+    let yes = if removing { Msg.RemoveMember { person: m.user_id } } else { Msg.TransferAdmin { person: m.user_id } }
+    html"""
+        <div class="flex flex-col gap-2.5 px-3.5 pb-2.5">
+            <p class="m-0 text-[13px] leading-[1.45] text-muted">$what</p>
+            ${choice(.AskMember { what: .None }, "Cancelar", yes, if removing { "Remover ${m.nickname}" } else { "Passar admin" }, pick(removing, "bg-warn", "bg-lime"), busy)}
+        </div>
+        """
+}
+
+/// Two buttons: one that backs out, one that goes ahead.
+priv fn choice(no: Msg, no_text: str, yes: Msg, yes_text: str, color: str, busy: bool) -> html.Html {
+    html"""
+        <div class="grid grid-cols-2 gap-1.5">
+            <button type="button"${on(no)} class="h-11 rounded-[10px] text-[13px] font-semibold text-muted">$no_text</button>
+            <button type="button"${on(yes)}${when(busy, " disabled")} class="h-11 rounded-[10px] text-[13px] font-semibold text-ink disabled:opacity-60 $color">$yes_text</button>
+        </div>
+        """
+}
+
+priv fn my_groups(s: State, created: bool) -> html.Html {
+    let groups = s.groups() ?? return html.none()
+    if created && groups.len() < 2 { return html.none() }
+    let rows = [group_row(g, g.id == s.group) for g in groups]
+    let asked = [waiting_row(w, "Cancelar", true) for w in s.asked_to_join()]
+    html"""
+        ${list_label("Seus grupos")}
+        <ul class="m-0 flex list-none flex-col gap-1.5 p-0">$rows$asked</ul>
+        <a href="#/grupos" class="$LINK_ROW">Entrar em outro grupo ou criar um</a>
+        """
+}
+
+priv fn group_row(g: core.MyGroup, open: bool) -> html.Html {
+    html"""
+        <li>
+            <button type="button" aria-pressed="$open"${on(.PickGroup { group: g.id })} class="flex h-14 w-full items-center gap-3 rounded-xl px-3.5 text-left text-[15px] font-semibold text-chalk ${pick(open, "bg-surface", "border border-line-strong")}">
+                <span class="flex-1 truncate">${g.name}</span>
+                ${when(open, "<span class=\"rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime\">Aberto</span>")}
+            </button>
+        </li>
+        """
+}
+
+/// A group whose admin has not accepted yet.
+priv fn waiting_row(w: core.WaitingFor, cancel: str, dashed: bool) -> html.Html {
+    html"""
+        <li class="flex h-14 items-center gap-3 rounded-xl pr-1 pl-3.5 ${pick(dashed, "border border-dashed border-line-strong", "bg-surface")}">
+            <span class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate text-[15px] font-semibold">${w.name}</span>
+                ${when(dashed, "<span class=\"text-xs text-warn\">falta o admin aceitar</span>")}
+            </span>
+            <button type="button"${on(.CancelRequest { group: w.group_id })} class="h-11 px-3 text-[13px] font-semibold text-muted">$cancel</button>
+        </li>
+        """
+}
+
+priv fn leave_group(s: State, day: core.Day) -> html.Html {
+    let solo = day.group.solo
+    let alone = day.members.len() == 1
+    if !s.leaving { return text_button(pick(solo, "Apagar treino solo", "Sair do grupo"), .AskLeave { yes: true }, "text-warn") }
+    let blocked = day.is_admin && !alone
+    let name = day.group.name.clone()
+    let what = if blocked {
+        "Você é o admin. Antes de sair, passe o admin pra alguém: toque no nome da pessoa na lista acima."
+    } else if solo {
+        "Apagar o treino solo com todos os treinos e séries dele? Não dá pra desfazer."
+    } else if alone {
+        "Você é a única pessoa em $name. Saindo, o grupo é apagado com todos os treinos."
+    } else {
+        "Sair de $name? Você some do ranking. Pra voltar, é só pedir de novo com o código."
+    }
+    let buttons = if blocked {
+        html"""
+            <button type="button"${on(.AskLeave { yes: false })} class="h-11 rounded-[10px] bg-surface-2 text-[13px] font-semibold text-chalk">Entendi</button>
+            """
+    } else { choice(.AskLeave { yes: false }, "Ficar", .Leave, pick(alone, "Apagar e sair", "Sair do grupo"), "bg-warn", s.busy) }
+    html"""
+        <div class="mb-1 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5"><p class="m-0 text-sm leading-[1.45]">$what</p>$buttons</div>
+        """
+}
+
+/// Asked to join, and no group has accepted yet.
+pub fn view_waiting(s: State) -> html.Html {
+    let requests = s.asked_to_join()
+    screen(html"""
+        <div class="flex flex-col gap-1.5 pt-6">
+            ${eyebrow(html"Pedido enviado")}${title("Falta o admin aceitar")}
+            <p class="m-0 text-[15px] leading-[1.45] text-muted">Avise o admin do grupo. Assim que ele aceitar, o treino do dia abre aqui sozinho.</p>
+        </div>
+        <div class="mt-7 mb-2.5">${section_label(pick(requests.len() == 1, "Seu pedido", "Seus pedidos"))}</div>
+        <ul class="m-0 flex list-none flex-col gap-1.5 p-0">${[waiting_row(w, "Cancelar pedido", false) for w in requests]}</ul>
+        <div class="mt-auto flex flex-col gap-1 pt-6">
+            <a href="#/grupos" class="$LINK_ROW">Usar outro código ou criar um grupo</a>${sign_out_button()}
+        </div>
+        """)
+}

@@ -1,0 +1,101 @@
+/// `html"<b>$name</b>"` builds HTML with every value escaped, so text people type can never become markup.
+/// A hole takes text, whole numbers, other HTML, a list of HTML, or an `Option` of it that may be absent.
+namespace html
+
+/// Markup that is safe to send as is.
+@derive(std.Eq, std.Show)
+pub struct Html { priv markup: str }
+
+pub fn Html.to_str(h: Html) -> str { h.markup.clone() }
+
+pub fn Html.into_str(move h: Html) -> str {
+    let Html { markup } = move h
+    markup
+}
+
+pub fn Html.is_empty(h: Html) -> bool { h.markup.len() == 0 }
+
+pub fn none() -> Html { Html { markup: "" } }
+
+/// Trusts `markup` as it is. Only for text the app wrote itself.
+pub fn trusted(markup: str) -> Html { Html { markup: markup.clone() } }
+
+pub struct Builder { priv out: str }
+
+@interpolator
+pub fn begin(_holes: u64, static_bytes: u64) -> Builder { Builder { out: str.with_capacity(static_bytes) } }
+
+/// Line breaks and the indentation after them only lay out the source, so they are left out.
+pub fn Builder.lit(mut b: Builder, s: str) {
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) != 10 {
+            i += 1
+            continue
+        }
+        b.out.push(s[from..i])
+        while i < s.len() && (s.byte(i) == 10 || s.byte(i) == 32) { i += 1 }
+        from = i
+    }
+    b.out.push(s[from..s.len()])
+}
+
+pub fn Builder.val<T: Part>(mut b: Builder, x: T) { Part.write_html(x, mut b) }
+
+pub fn Builder.finish(move b: Builder) -> Html {
+    let Builder { out } = move b
+    Html { markup: out }
+}
+
+/// Something a hole accepts.
+pub trait Part {
+    fn write_html(x: Self, mut b: Builder) from {}
+}
+
+impl Part for str {
+    fn write_html(x: str, mut b: Builder) { push_escaped(mut b.out, x) }
+}
+
+impl Part for bool {
+    fn write_html(x: bool, mut b: Builder) { b.out.push(if x { "true" } else { "false" }) }
+}
+
+impl Part for i64 {
+    fn write_html(x: i64, mut b: Builder) { b.out.push("$x") }
+}
+
+impl Part for u64 {
+    fn write_html(x: u64, mut b: Builder) { b.out.push("$x") }
+}
+
+impl Part for Html {
+    fn write_html(x: Html, mut b: Builder) { b.out.push(x.markup) }
+}
+
+impl Part for Vec<Html> {
+    fn write_html(x: Vec<Html>, mut b: Builder) { for part in x { b.out.push(part.markup) } }
+}
+
+impl Part for Option<Html> {
+    fn write_html(x: Option<Html>, mut b: Builder) { if x is .Some(part) { b.out.push(part.markup) } }
+}
+
+/// Escapes text for an element's content and for a quoted attribute.
+priv fn push_escaped(mut out: str, text: str) {
+    let from: u64 = 0
+    for i in 0..text.len() {
+        let name = match text.byte(i) {
+            38 => "&amp;",
+            60 => "&lt;",
+            62 => "&gt;",
+            34 => "&quot;",
+            39 => "&#39;",
+            _ => continue,
+        }
+        out.push(text[from..i])
+        out.push(name)
+        from = i + 1
+    }
+    out.push(text[from..text.len()])
+}

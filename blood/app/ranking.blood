@@ -1,0 +1,107 @@
+namespace app
+
+pub fn Span.label(span: Span) -> str {
+    match span { .Today => "Hoje", .Week => "Semana", .All => "Geral" }
+}
+
+pub fn State.range(s: State, span: Span) -> core.Range {
+    match span {
+        .Today => core.Range { from: s.today.clone(), to: s.today.clone() },
+        .Week => core.week_range(s.today),
+        .All => all_time(),
+    }
+}
+
+/// Who is ahead over a span, or `None` while it loads.
+pub fn State.standings(s: State, day: core.Day, span: Span) -> Option<Vec<core.Standing>> {
+    if span is .Today { return .Some(day.standings()) }
+    if s.totals(s.range(span)) is .Some(totals) { .Some(core.rank(totals)) } else { .None }
+}
+
+pub fn view_ranking(s: State, day: core.Day) -> html.Html {
+    let spans = [span_button(span, s.span) for span in [Span.Today, Span.Week, Span.All]]
+    let list = if s.standings(day, s.span) is .Some(standings) { ranking_list(day, s.span, standings) } else { bones(["h-[180px]", "h-[52px]", "h-[52px]"]) }
+    let what = match s.span {
+        .Today => " do dia. O placar fecha às 23:59.",
+        .Week => " de segunda a domingo.",
+        .All => " desde o começo do grupo.",
+    }
+    let over = html"${day.group.name} · ${people_text(day.members.len())}"
+    tab_screen(.Ranking, day.is_admin, false, html"""
+        ${heading_with(over, "Ranking", false, share_button("Compartilhar ranking", .Some(s.span)))}
+        <div role="group" aria-label="Período" class="mt-4 grid grid-cols-3 gap-1 rounded-[14px] bg-surface p-1">$spans</div>
+        $list
+        <p class="mt-3.5 mb-0 text-xs leading-[1.45] text-muted">Volume = carga × repetições, somando todas as séries de todos os exercícios$what</p>
+        """)
+}
+
+priv fn span_button(span: Span, open: Span) -> html.Html {
+    let on_now = span == open
+    html"""
+        <button type="button" aria-pressed="$on_now"${on(.ShowSpan { span })} class="h-11 rounded-[10px] text-sm font-semibold ${pick(on_now, "bg-chalk text-ink", "text-muted")}">${span.label()}</button>
+        """
+}
+
+priv fn ranking_list(day: core.Day, span: Span, standings: [core.Standing]) -> html.Html {
+    let leader = standings[0].volume
+    let scored = [m.user_id for m in standings if m.position is .Some(_)].len()
+    let first: u64 = if scored >= 3 { 3 } else { 0 }
+    let podium = if first == 0 { html.none() } else {
+        html"""
+            <div class="mt-[22px] grid grid-cols-3 items-end gap-2.5 border-b border-line">
+                ${podium_step(standings[1], leader, span, "text-4xl", false)}
+                ${podium_step(standings[0], leader, span, "text-5xl", true)}
+                ${podium_step(standings[2], leader, span, "text-3xl", false)}
+            </div>
+            """
+    }
+    html"""
+        $podium
+        <ol class="m-0 mt-3.5 flex list-none flex-col gap-1.5 p-0">${[ranking_row(day, span, standings[i], leader) for i in first..standings.len()]}</ol>
+        """
+}
+
+priv fn podium_step(m: core.Standing, leader: i64, span: Span, size: str, top: bool) -> html.Html {
+    let crown = if top {
+        let label = match span { .Today => "Líder do dia", .Week => "Líder da semana", .All => "Líder geral" }
+        html"""
+            <span role="img" aria-label="$label">${icon("M4 18l-1-10 5 4 4-7 4 7 5-4-1 10z", 24, "text-lime")}</span>
+            """
+    } else { html.none() }
+    html"""
+        <div class="flex flex-col items-center gap-2">
+            $crown
+            ${initials_badge(m.nickname, "${pick(top, "h-14 w-14 text-xl", "h-12 w-12 text-lg")} ${pick(m.is_me, "border-2 border-lime", "")}")}
+            <span class="max-w-full truncate text-sm font-semibold">${name_of(m.is_me, m.nickname)}</span>
+            <div style="height:${core.podium_height(m.volume, leader)}px" class="flex w-full flex-col items-center justify-center gap-0.5 rounded-t-[14px] ${pick(top, "bg-lime text-ink", "bg-surface-2")}">
+                <span class="font-display leading-none font-bold $size">${m.position ?? 0}º</span>
+                <span class="text-[13px] tabular-nums ${pick(top, "font-semibold", "text-muted")}">${kg(m.volume)}</span>
+            </div>
+        </div>
+        """
+}
+
+priv fn ranking_row(day: core.Day, span: Span, m: core.Standing, leader: i64) -> html.Html {
+    let place = m.position ?? return html"""
+        <li class="relative flex h-[52px] items-center gap-3 overflow-hidden rounded-xl bg-surface px-3.5">
+            <span class="w-7 font-display text-xl font-bold text-muted">–</span>
+            <span class="flex-1 truncate text-[15px] font-semibold">${name_of(m.is_me, m.nickname)}</span>
+            <span class="text-xs text-warn">${pick(span is .Today, "ainda não treinou", "sem volume")}</span>
+            <span class="min-w-[84px] shrink-0 text-right font-display text-[22px] font-bold whitespace-nowrap text-muted tabular-nums">${kg(m.volume)}</span>
+        </li>
+        """
+    let share = (core.share_of_leader(m.volume, leader) * 1000.0).to_i64()
+    let done = if span is .Today && day.exercises.len() > 0 {
+        html"<span class=\"text-xs ${pick(m.is_me, "", "text-muted")}\">${day.exercises_done(m.user_id)} de ${day.exercises.len()} feitos</span>"
+    } else { html.none() }
+    let bar = if m.is_me { "bg-ink/25" } else if place == 1 { "bg-lime" } else { "bg-line-strong" }
+    html"""
+        <li class="relative flex h-[52px] items-center gap-3 overflow-hidden rounded-xl px-3.5 ${pick(m.is_me, "bg-lime text-ink", "bg-surface")}">
+            <span aria-hidden="true" style="width:${share / 10}.${share % 10}%" class="absolute bottom-0 left-0 h-1 $bar"></span>
+            <span class="w-7 font-display text-xl font-bold">$placeº</span>
+            <span class="flex-1 truncate text-[15px] font-semibold">${name_of(m.is_me, m.nickname)}</span>
+            $done
+            <span class="min-w-[84px] shrink-0 text-right font-display text-[22px] font-bold whitespace-nowrap tabular-nums">${kg(m.volume)}</span>
+        </li>
+        """
+}

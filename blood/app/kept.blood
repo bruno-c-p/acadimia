@@ -1,0 +1,124 @@
+/// What stays on the phone: answers for opening offline, sets the server has not taken, and rows typed and not saved.
+namespace app
+
+pub const KEPT: str = "blood.tela "
+pub const NICKNAME: str = "blood.apelido"
+priv const USER: str = "blood.eu"
+priv const WAITING: str = "blood.fila"
+priv const DRAFTS: str = "blood.rascunhos"
+
+pub fn State.start(start: Start) -> State {
+    let s = State.new(start)
+    let user: Option<i64> = .None
+    let old: Vec<(str, Kept)> = []
+    for item in start.kept {
+        if item.key == USER { user = core.read_id(item.value) }
+        if item.key == WAITING { s.waiting = read_kept<Vec<Waiting>>(item.value) ?? [] }
+        if item.key == DRAFTS { s.drafts = read_kept<Vec<Draft>>(item.value) ?? [] }
+        if item.key.starts_with(KEPT) {
+            let key = item.key[KEPT.len()..item.key.len()]
+            if read_kept<Kept>(item.value) is .Some(kept) { old.push((key.clone(), kept)) } else { s.effects.push(.Forget { key: item.key.clone() }) }
+        }
+    }
+    let yesterday = core.shift_day(s.today, -1)
+    s.drafts.retain { d => d.date >= yesterday }
+    if start.boot is .Some(boot) {
+        if boot.user != user {
+            user = boot.user
+            for (key, _) in old { s.effects.push(.Forget { key: "$KEPT$key" }) }
+            old.clear()
+        }
+    }
+    s.user = user
+    for (key, kept) in old {
+        if kept.on == s.today && user is .Some(_) { s.cache.insert(key.clone(), Cached { answer: kept.answer.clone(), version: -1 }) } else { s.effects.push(.Forget { key: "$KEPT$key" }) }
+    }
+    if start.boot is .Some(boot) {
+        if boot.user is .Some(id) {
+            s.effects.push(.Store { key: "$USER", value: "$id" })
+            s.group = boot.group
+            s.connected = true
+            s.receive(boot.group, boot.asks, boot.answers, 0)
+        } else { s.effects.push(.Forget { key: "$USER" }) }
+    }
+    s.open_route()
+    s
+}
+
+/// `None` when it was written by an older version of the app, or is damaged.
+priv fn read_kept<T: std.Json>(text: str) -> Option<T> {
+    try { .Some(std.json.decode<T>(text)?) } catch { _ => .None }
+}
+
+pub fn State.signed_in(mut s: State, user: i64, username: str) {
+    s.user = .Some(user)
+    s.busy = false
+    s.username = ""
+    s.version += 1
+    s.remember_nickname(username)
+    s.effects.push(.Store { key: "$USER", value: "$user" })
+    s.effects.push(.Group { id: s.group })
+}
+
+/// Clears what is on the screen. Sets still waiting stay on the phone until their owner comes back.
+pub fn State.signed_out(mut s: State) {
+    for key in s.cache.keys() { s.effects.push(.Forget { key: "$KEPT$key" }) }
+    s.effects.push(.Forget { key: "$USER" })
+    s.effects.push(.Forget { key: "$DRAFTS" })
+    s.cache = Map.new()
+    s.in_flight = []
+    s.drafts = []
+    s.user = .None
+    s.busy = false
+    s.connected = false
+    s.rejected = .None
+    s.sheet = .None
+    s.open_group(0)
+}
+
+priv fn State.store_waiting(mut s: State) { s.effects.push(.Store { key: "$WAITING", value: std.json.encode(s.waiting) }) }
+
+priv fn State.store_drafts(mut s: State) { s.effects.push(.Store { key: "$DRAFTS", value: std.json.encode(s.drafts) }) }
+
+/// Saves my sets on the phone. They go to the server right away, or when there is a signal.
+pub fn State.save_mine(mut s: State, user: i64, move pending: core.Pending) {
+    let id = pending.exercise_id
+    s.rejected = .None
+    s.waiting.retain { w => !(w.user == user && w.pending.exercise_id == id) }
+    s.waiting.push(Waiting { user, pending })
+    s.store_waiting()
+    s.drop_draft(user, id)
+}
+
+/// Forgets sets that left the queue, unless newer ones took their place.
+pub fn State.drop_waiting(mut s: State, sent: Waiting) {
+    s.waiting.retain { w => w != sent }
+    s.store_waiting()
+}
+
+pub fn State.draft(s: State, user: i64, exercise: i64) -> Option<Draft> {
+    for d in s.drafts { if d.user == user && d.exercise == exercise { return .Some(d.clone()) } }
+    .None
+}
+
+pub fn State.keep_draft(mut s: State, user: i64, exercise: i64) {
+    let base = if s.draft(user, exercise) is .Some(old) { old.base } else { s.log.base.clone() }
+    s.drafts.retain { d => !(d.user == user && d.exercise == exercise) }
+    s.drafts.push(Draft { user, exercise, date: s.today.clone(), base, rows: s.log.rows.clone() })
+    s.store_drafts()
+}
+
+pub fn State.drop_draft(mut s: State, user: i64, exercise: i64) {
+    if s.draft(user, exercise) is .None { return }
+    s.drafts.retain { d => !(d.user == user && d.exercise == exercise) }
+    s.store_drafts()
+}
+
+/// Sets the server refused go back to being typed rows, so nothing is lost.
+pub fn State.keep_as_draft(mut s: State, w: Waiting) {
+    if s.draft(w.user, w.pending.exercise_id) is .Some(_) { return }
+    let rows = [if set is .Some(lift) { core.typed_row(lift) } else { core.Row { kg: "", reps: "" } } for set in w.pending.sets]
+    if core.best_of(w.pending.sets) is .None { return }
+    s.drafts.push(Draft { user: w.user, exercise: w.pending.exercise_id, date: s.today.clone(), base: "", rows })
+    s.store_drafts()
+}

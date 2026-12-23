@@ -1,0 +1,384 @@
+/// Pictures to share. Each one is a list of shapes and texts; the page only paints them.
+namespace app
+
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum Align { Left, Center, Right }
+
+/// How a text makes room for the last marked one, whose width only the page can measure.
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum Room {
+    Free,
+    /// Ends before the marked text.
+    Before,
+    /// Starts after the marked text, or after `least` if that is wider.
+    After { least: f64 },
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Text {
+    pub text: str,
+    pub x: f64,
+    pub y: f64,
+    /// Barlow Condensed, or Inter.
+    pub display: bool,
+    pub weight: i64,
+    pub size: f64,
+    pub color: str,
+    pub align: Align = .Left,
+    pub spacing: f64 = 0.0,
+    /// The widest it can be, or 0.
+    pub max: f64 = 0.0,
+    /// How small the letters may get to fit in `max`. What still does not fit ends in "…".
+    pub least: f64 = 0.0,
+    pub room: Room = .Free,
+    pub mark: bool = false,
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Box { pub x: f64, pub y: f64, pub w: f64, pub h: f64, pub r: f64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub enum Step {
+    Fill { at: Box, color: str },
+    Outline { at: Box, color: str, dashed: bool },
+    /// A line along the bottom of a box, clipped by its round corners.
+    Underline { at: Box, width: f64, height: f64, color: str },
+    Write { text: Text },
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Card { pub width: i64, pub height: i64, pub steps: Vec<Step> }
+
+priv const INK: str = "#0f100d"
+priv const SURFACE: str = "#1a1c17"
+priv const SURFACE_2: str = "#24271f"
+priv const LINE_STRONG: str = "#4a4f40"
+priv const CHALK: str = "#f3f1e7"
+priv const MUTED: str = "#a3a698"
+priv const LIME: str = "#c6f135"
+priv const WARN: str = "#ff9a62"
+
+/// Where things go in each shape.
+struct Layout {
+    big: bool,
+    height: f64,
+    pad: f64,
+    top: f64,
+    title: f64,
+    footer: f64,
+}
+
+priv const CARD_WIDTH: f64 = 1080.0
+
+priv fn layout(shape: Shape) -> Layout {
+    match shape {
+        .Square => Layout { big: false, height: 1080.0, pad: 72.0, top: 76.0, title: 104.0, footer: 1016.0 },
+        .Story => Layout { big: true, height: 1920.0, pad: 80.0, top: 250.0, title: 150.0, footer: 1670.0 },
+    }
+}
+
+/// `a` in the tall shape, `b` in the square one.
+priv fn Layout.of(l: Layout, a: f64, b: f64) -> f64 { if l.big { a } else { b } }
+
+priv fn Layout.inner(l: Layout) -> f64 { CARD_WIDTH - l.pad * 2.0 }
+
+priv fn Layout.rows_bottom(l: Layout) -> f64 { l.footer - l.of(70.0, 52.0) }
+
+struct Painter { l: Layout, steps: Vec<Step> }
+
+priv fn Painter.fill(mut p: Painter, x: f64, y: f64, w: f64, h: f64, r: f64, color: str) {
+    p.steps.push(.Fill { at: Box { x, y, w, h, r }, color: color.clone() })
+}
+
+priv fn Painter.outline(mut p: Painter, x: f64, y: f64, w: f64, h: f64, r: f64, dashed: bool) {
+    p.steps.push(.Outline { at: Box { x, y, w, h, r }, color: LINE_STRONG.clone(), dashed })
+}
+
+priv fn Painter.write(mut p: Painter, move text: Text) { p.steps.push(.Write { text }) }
+
+priv fn display(text: str, x: f64, y: f64, size: f64, color: str) -> Text {
+    Text { text: text.clone(), x, y, display: true, weight: 700, size, color: color.clone() }
+}
+
+priv fn sans(text: str, x: f64, y: f64, weight: i64, size: f64, color: str) -> Text {
+    Text { text: text.clone(), x, y, display: false, weight, size, color: color.clone() }
+}
+
+/// The name of the app, the day, and the title. Returns where the title stands.
+priv fn Painter.header(mut p: Painter, meta: str, title: str) -> f64 {
+    let pad = p.l.pad
+    let small = p.l.of(34.0, 28.0)
+    let y = p.l.top + small
+    p.fill(0.0, 0.0, CARD_WIDTH, p.l.height, 0.0, INK)
+    p.write(Text { spacing: 3.0, ..display("ACADIMIA", pad, y, small + 8.0, LIME) })
+    p.write(Text { align: .Right, spacing: 2.0, max: p.l.inner() - 260.0, ..sans(std.text.upper(meta), CARD_WIDTH - pad, y, 600, small, MUTED) })
+    y += 24.0 + p.l.title * 0.82
+    p.write(Text { max: p.l.inner() + 4.0, least: 20.0, ..display(title, pad - 4.0, y, p.l.title, CHALK) })
+    y
+}
+
+priv fn Painter.label(mut p: Painter, text: str, y: f64) -> f64 {
+    let size = p.l.of(28.0, 23.0)
+    p.write(Text { spacing: 2.0, ..sans(text, p.l.pad, y + size, 600, size, MUTED) })
+    y + size + p.l.of(24.0, 16.0)
+}
+
+priv fn Painter.finish(mut p: Painter, note: str) -> Card {
+    let size = p.l.of(30.0, 24.0)
+    let y = p.l.footer
+    p.write(Text { align: .Right, spacing: 1.0, mark: true, ..display("VOLUME = CARGA × REPS", CARD_WIDTH - p.l.pad, y, size + 6.0, LIME) })
+    p.write(Text { max: p.l.inner() - 24.0, room: .Before, ..sans(note, p.l.pad, y, 500, size, MUTED) })
+    Card { width: CARD_WIDTH.to_i64(), height: p.l.height.to_i64(), steps: p.steps.clone() }
+}
+
+/// How many rows fit between `y` and the footer.
+priv fn Painter.room(p: Painter, y: f64, row: f64, gap: f64) -> u64 {
+    let n = ((p.l.rows_bottom() - y + gap) / (row + gap)).to_i64()
+    if n < 1 { 1 } else { n.to_u64() }
+}
+
+/// The person's own workout of the day.
+pub fn workout_card(day: core.Day, date: str, shape: Shape) -> Card {
+    let p = Painter { l: layout(shape), steps: [] }
+    let l = layout(shape)
+    let me = day.me() ?? 0
+    let standings = day.standings()
+    let leader = standings[0].clone()
+    let position: Option<i64> = .None
+    let volume: i64 = 0
+    for m in standings {
+        if m.is_me {
+            position = m.position
+            volume = m.volume
+        }
+    }
+    let done = day.exercises_done(me)
+    let n = day.exercises.len()
+    let headline = if position is .None { "Ainda não registrei nada hoje." } else if !leader.is_me { "${leader.nickname} lidera com ${kg(leader.volume)}." } else if done == n.to_i64() { "Fechei o treino liderando o dia." } else { "Liderando o dia." }
+
+    let y = p.header("${core.long_date(date)} · ${day.group.name}", "TREINO DO DIA") + l.of(48.0, 32.0)
+    let hero = l.of(340.0, 216.0)
+    let number = l.of(290.0, 184.0)
+    let hero_pad = l.of(44.0, 36.0)
+    let x = l.pad + hero_pad
+    let gap = l.of(40.0, 32.0)
+    let mid = y + hero / 2.0
+    p.fill(l.pad, y, l.inner(), hero, l.of(40.0, 32.0), LIME)
+    p.write(Text { mark: true, ..display(if position is .Some(at) { "$atº" } else { "–" }, x, mid + number * 0.34, number, INK) })
+    let beside = Room.After { least: number * 0.55 }
+    let max = l.inner() - hero_pad * 2.0 - gap
+    p.write(Text { max, room: beside, ..display(if position is .Some(_) { "${core.volume_text(volume)} KG" } else { "NADA AINDA" }, x + gap, mid - l.of(8.0, 4.0), l.of(88.0, 64.0), INK) })
+    p.write(Text { max, room: beside, ..sans(if position is .Some(at) { "de volume · $atº de ${standings.len()}" } else { "${standings.len()} no grupo" }, x + gap, mid + l.of(44.0, 36.0), 600, l.of(34.0, 27.0), INK) })
+    p.write(Text { max, room: beside, ..sans(headline, x + gap, mid + l.of(92.0, 74.0), 500, l.of(30.0, 24.0), INK) })
+
+    y = p.label("${core.count(n.to_i64(), "EXERCÍCIO", "EXERCÍCIOS")} · ${core.count(done, "FEITO", "FEITOS")}", y + hero + l.of(40.0, 22.0))
+    let row = l.of(118.0, 92.0)
+    let row_gap = l.of(16.0, 12.0)
+    let room = p.room(y, row, row_gap)
+    let shown = if n > room { room - 1 } else { n }
+    for i in 0..shown {
+        p.exercise(day, day.exercises[i], me, y, row)
+        y += row + row_gap
+    }
+    if n > shown {
+        p.fill(l.pad, y, l.inner(), row, l.of(28.0, 24.0), SURFACE)
+        p.write(Text { align: .Center, ..sans("+ ${exercises_text(n - shown)}", CARD_WIDTH / 2.0, y + row / 2.0 + l.of(11.0, 9.0), 600, l.of(32.0, 26.0), MUTED) })
+    }
+    if n == 0 { p.write(sans("O treino de hoje ainda não foi publicado.", l.pad, y + 40.0, 500, l.of(34.0, 28.0), MUTED)) }
+    p.finish(trained_note(standings))
+}
+
+priv fn trained_note(standings: [core.Standing]) -> str {
+    let trained = [m.volume for m in standings if m.volume > 0].len()
+    "$trained de ${standings.len()} já ${pick(trained == 1, "treinou", "treinaram")} hoje"
+}
+
+priv fn Painter.exercise(mut p: Painter, day: core.Day, e: core.Exercise, me: i64, y: f64, h: f64) {
+    let l = Layout { ..p.l }
+    let x = l.pad
+    let w = l.inner()
+    let sets = day.sets_of(e.id, me)
+    let done = sets.len() > 0
+    let volume: i64 = 0
+    let position: Option<i64> = .None
+    for m in day.exercise_standings(e.id) {
+        if m.is_me {
+            volume = m.volume
+            position = m.position
+        }
+    }
+    let first = done && position == .Some(1)
+    let detail = if !done { "${sets_text(e.sets)} · não feito" } else if core.same_set(sets) is .Some(set) { "${sets.len()} × ${lift_text(set)}" } else { sets_text(sets.len().to_i64()) }
+    let pad = l.of(22.0, 18.0)
+    let badge = h - pad * 2.0
+    let mid = y + h / 2.0
+    p.fill(x, y, w, h, l.of(28.0, 24.0), SURFACE)
+    if done {
+        p.fill(x + pad, y + pad, badge, badge, l.of(18.0, 14.0), pick(first, LIME, SURFACE_2))
+    } else {
+        p.outline(x, y, w, h, l.of(28.0, 24.0), true)
+        p.outline(x + pad, y + pad, badge, badge, l.of(18.0, 14.0), false)
+    }
+    let place = if done && position is .Some(at) { "$atº" } else { "–" }
+    p.write(Text { align: .Center, ..display(place, x + pad + badge / 2.0, mid + l.of(16.0, 13.0), l.of(46.0, 38.0), if !done { MUTED } else if first { INK } else { CHALK }) })
+    let right = x + w - l.of(30.0, 24.0)
+    p.write(Text { align: .Right, mark: true, ..display(if done { kg(volume) } else { "—" }, right, mid + l.of(18.0, 15.0), l.of(52.0, 44.0), pick(done, CHALK, MUTED)) })
+    let text_x = x + pad + badge + l.of(24.0, 20.0)
+    let max = right - l.of(28.0, 22.0) - text_x
+    p.write(Text { max, room: .Before, ..sans(e.name, text_x, mid - l.of(4.0, 3.0), 600, l.of(36.0, 30.0), CHALK) })
+    p.write(Text { max, room: .Before, ..sans(detail, text_x, mid + l.of(34.0, 28.0), 400, l.of(27.0, 23.0), pick(done, MUTED, WARN)) })
+}
+
+/// A ranking of the day, the week or all time. `day` is today, for who did how many exercises.
+pub fn ranking_card(day: core.Day, date: str, span: Span, standings: [core.Standing], shape: Shape) -> Card {
+    let p = Painter { l: layout(shape), steps: [] }
+    let l = layout(shape)
+    let (title, label, idle) = match span {
+        .Today => ("RANKING DO DIA", "VOLUME TOTAL DO DIA", "ainda não treinou"),
+        .Week => ("RANKING DA SEMANA", "VOLUME DA SEMANA", "sem treino na semana"),
+        .All => ("RANKING GERAL", "VOLUME DE TODOS OS TREINOS", "sem treino ainda"),
+    }
+    let n = standings.len()
+    let leader = standings[0].volume
+    let week = core.week_range(date)
+    let trained = [m.volume for m in standings if m.position is .Some(_)].len()
+    let note = match span {
+        .Today => trained_note(standings),
+        .Week => "Semana de ${core.day_month(week.from)} a ${core.day_month(week.to)}",
+        .All => "$trained de $n com volume",
+    }
+    let y = p.header("${core.long_date(date)} · ${day.group.name}", title) + l.of(56.0, 36.0)
+    y = p.label("${core.count(n.to_i64(), "PESSOA", "PESSOAS")} · $label", y)
+    let row = l.of(120.0, 84.0)
+    let gap = l.of(14.0, 10.0)
+    let rows = visible_rows(standings, p.room(y, row, gap))
+    for at in rows {
+        let m = standings[at].clone()
+        let detail = if m.position is .None { idle.clone() } else if span is .Today { exercises_text(day.exercises_done(m.user_id).to_u64()) } else if m.position == .Some(1) { "lidera" } else { "${kg(leader - m.volume)} atrás do 1º" }
+        p.person(m, detail, leader, y, row)
+        y += row + gap
+    }
+    if n > rows.len() {
+        p.write(Text { align: .Center, ..sans("+ ${people_text(n - rows.len())}", CARD_WIDTH / 2.0, y + l.of(34.0, 26.0), 600, l.of(30.0, 24.0), MUTED) })
+    }
+    p.finish(note)
+}
+
+/// Which places to draw when not all fit: the first ones, and always mine.
+pub fn visible_rows(standings: [core.Standing], room: u64) -> Vec<u64> {
+    let n = standings.len()
+    if n <= room { return [i for i in 0..n] }
+    let slots = if room > 2 { room - 1 } else { 1 }
+    let mine: u64 = 0
+    for i in 0..n { if standings[i].is_me { mine = i } }
+    if mine < slots { return [i for i in 0..slots] }
+    let out = [i for i in 0..slots - 1]
+    out.push(mine)
+    out
+}
+
+priv fn Painter.person(mut p: Painter, m: core.Standing, detail: str, leader: i64, y: f64, h: f64) {
+    let l = Layout { ..p.l }
+    let x = l.pad
+    let w = l.inner()
+    let r = l.of(26.0, 20.0)
+    let trained = m.position is .Some(_)
+    let strong = pick(m.is_me, INK, CHALK)
+    let soft = pick(m.is_me, INK, MUTED)
+    let mid = y + h / 2.0
+    p.fill(x, y, w, h, r, pick(m.is_me, LIME, SURFACE))
+    if trained && leader > 0 {
+        let color = if m.is_me { "rgba(15,16,13,0.25)" } else if m.position == .Some(1) { LIME } else { LINE_STRONG }
+        p.steps.push(.Underline { at: Box { x, y, w, h, r }, width: w * core.share_of_leader(m.volume, leader), height: l.of(8.0, 6.0), color: color.clone() })
+    }
+    let pad = l.of(30.0, 24.0)
+    let main = pick(trained, strong, soft)
+    p.write(display(if m.position is .Some(at) { "$atº" } else { "–" }, x + pad, mid + l.of(21.0, 15.0), l.of(60.0, 44.0), main))
+    p.write(Text { align: .Right, mark: true, ..display(if trained { kg(m.volume) } else { "—" }, x + w - pad, mid + l.of(19.0, 14.0), l.of(56.0, 42.0), main) })
+    let name_x = x + pad + l.of(96.0, 72.0)
+    let max = x + w - pad - l.of(28.0, 20.0) - name_x
+    p.write(Text { max, room: .Before, ..sans(if m.is_me { "${m.nickname} (eu)" } else { m.nickname.clone() }, name_x, mid - l.of(4.0, 3.0), 600, l.of(38.0, 29.0), strong) })
+    p.write(Text { max, room: .Before, ..sans(detail, name_x, mid + l.of(32.0, 25.0), 400, l.of(27.0, 21.0), soft) })
+}
+
+struct Tile { label: str, value: str, detail: str, highlight: bool = false }
+
+/// A month or a year of training.
+pub fn recap_card(recap: core.Recap, period: core.Period, shape: Shape) -> Card {
+    let p = Painter { l: layout(shape), steps: [] }
+    let l = layout(shape)
+    let y = p.header("RETROSPECTIVA · ${recap.group_name}", period.title) + l.of(44.0, 30.0)
+    let hero = l.of(296.0, 220.0)
+    let hero_pad = l.of(44.0, 36.0)
+    let x = l.pad + hero_pad
+    let max = l.inner() - hero_pad * 2.0
+    let workouts = core.count(recap.days, "treino", "treinos")
+    let sub = if recap.solo { "em $workouts" } else if recap.volume_position is .Some(at) { "em $workouts · $atº do grupo em volume" } else { "em $workouts" }
+    p.fill(l.pad, y, l.inner(), hero, l.of(40.0, 32.0), LIME)
+    p.write(Text { spacing: 2.0, ..sans("VOLUME TOTAL", x, y + l.of(70.0, 54.0), 600, l.of(28.0, 23.0), INK) })
+    p.write(Text { max, least: 20.0, ..display(std.text.upper(core.short_volume(recap.volume)), x - 4.0, y + l.of(204.0, 150.0), l.of(156.0, 112.0), INK) })
+    p.write(Text { max, ..sans(sub, x, y + l.of(262.0, 196.0), 500, l.of(32.0, 26.0), INK) })
+    y += hero + l.of(24.0, 20.0)
+
+    let gap = l.of(20.0, 16.0)
+    let w = (l.inner() - gap) / 2.0
+    let h = if l.big { 236.0 } else { std.f64.floor((l.rows_bottom() - y - gap) / 2.0) }
+    let tiles = recap_tiles(recap)
+    for i in 0..tiles.len() {
+        let right = i % 2 == 1
+        p.tile(tiles[i], l.pad + (if right { w + gap } else { 0.0 }), y + (if i >= 2 { h + gap } else { 0.0 }), w, h)
+    }
+    if l.big { p.bars(period, core.recap_bars(period, recap.timeline), y + h * 2.0 + gap + 40.0) }
+    let average = recap.volume / (if recap.days < 1 { 1 } else { recap.days })
+    p.finish(if recap.solo { "Média de ${core.short_volume(average)} por treino" } else { "O grupo levantou ${core.short_volume(recap.group_volume)} ${period.phrase}" })
+}
+
+priv fn recap_tiles(recap: core.Recap) -> Vec<Tile> {
+    let favorite = if recap.favorite is .Some(f) { Tile { label: "EXERCÍCIO FAVORITO", value: f.name.clone(), detail: "em ${core.count(f.days, "treino", "treinos")}" } } else { Tile { label: "EXERCÍCIO FAVORITO", value: "—", detail: "nenhum ainda" } }
+    let heaviest = if recap.heaviest is .Some(best) { Tile { label: "MAIOR CARGA", value: "${core.load_text(best.best.lift.kg)} KG × ${best.best.lift.reps}", detail: best.name.clone() } } else { Tile { label: "MAIOR CARGA", value: "—", detail: "nada registrado" } }
+    let records = Tile { label: "RECORDES BATIDOS", value: "${recap.records}", detail: if recap.records == 0 { "fica pro próximo" } else { "em ${core.count(recap.record_exercises, "exercício", "exercícios")}" }, highlight: recap.records > 0 }
+    let last = Tile { label: pick(recap.solo, "MELHOR DIA", "QUEM MAIS TREINOU"), value: "—", detail: pick(recap.solo, "nenhum ainda", "ninguém ainda") }
+    if recap.solo {
+        if recap.best_day is .Some(best) {
+            last.value = std.text.upper(core.short_volume(best.volume))
+            last.detail = core.short_date(best.date)
+        }
+    } else if recap.members.len() > 0 && recap.members[0].days > 0 {
+        let top = recap.members[0].clone()
+        last = Tile { label: "QUEM MAIS TREINOU", value: top.nickname.clone(), detail: "${core.count(top.days, "treino", "treinos")}${pick(top.is_me, " · fui eu", "")}", highlight: top.is_me }
+    }
+    [favorite, heaviest, records, last].to_vec()
+}
+
+priv fn Painter.tile(mut p: Painter, tile: Tile, x: f64, y: f64, w: f64, h: f64) {
+    let l = Layout { ..p.l }
+    let pad = l.of(32.0, 28.0)
+    let max = w - pad * 2.0
+    let size = l.of(78.0, 64.0)
+    p.fill(x, y, w, h, l.of(32.0, 26.0), SURFACE)
+    p.write(Text { spacing: 2.0, max, ..sans(tile.label, x + pad, y + h * 0.27, 600, l.of(25.0, 21.0), MUTED) })
+    p.write(Text { max, least: std.f64.round(size * 0.62), ..display(tile.value, x + pad, y + h * 0.62, size, pick(tile.highlight, LIME, CHALK)) })
+    p.write(Text { max, ..sans(tile.detail, x + pad, y + h * 0.82, 400, l.of(28.0, 24.0), MUTED) })
+}
+
+priv fn Painter.bars(mut p: Painter, period: core.Period, bars: [core.Bar], top: f64) {
+    let l = Layout { ..p.l }
+    let y = p.label(pick(period.year, "VOLUME POR MÊS", "VOLUME POR DIA"), top)
+    let bottom = l.rows_bottom() - 44.0
+    let height = bottom - y - 8.0
+    if height < 60.0 { return }
+    let gap = if period.year { 14.0 } else { 6.0 }
+    let n = bars.len().to_f64()
+    let w = (l.inner() - gap * (n - 1.0)) / n
+    let tallest: i64 = 1
+    for bar in bars { if bar.volume > tallest { tallest = bar.volume } }
+    for i in 0..bars.len() {
+        let bar = bars[i].clone()
+        let x = l.pad + i.to_f64() * (w + gap)
+        let share = bar.volume.to_f64() / tallest.to_f64() * height
+        let h = if bar.volume <= 0 { 4.0 } else if share < 10.0 { 10.0 } else { share }
+        let r = if w < 16.0 { w / 2.0 } else { 8.0 }
+        p.fill(x, bottom - h, w, h, r, if bar.volume <= 0 { SURFACE_2 } else if bar.volume == tallest { LIME } else { LINE_STRONG })
+        if bar.label != "" { p.write(Text { align: .Center, ..sans(bar.label, x + w / 2.0, bottom + 36.0, 600, 24.0, MUTED) }) }
+    }
+}

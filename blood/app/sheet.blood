@@ -1,0 +1,128 @@
+/// The sheet that slides up with a picture to share.
+namespace app
+
+/// One of the pictures of the open sheet, by the name the page knows it.
+pub fn share_key(span: Option<Span>, shape: Shape) -> str { "${span_file(span)}-${shape_file(shape)}" }
+
+pub fn recap_key(period: str, shape: Shape) -> str { "retrospectiva-$period-${shape_file(shape)}" }
+
+priv fn shape_file(shape: Shape) -> str { match shape { .Square => "quadrado", .Story => "stories" } }
+
+priv fn span_file(span: Option<Span>) -> str {
+    let s = span ?? return "treino"
+    match s { .Today => "ranking-dia", .Week => "ranking-semana", .All => "ranking-geral" }
+}
+
+/// The pictures that can be shared. Without a workout there is nothing of today to show.
+pub fn share_spans(day: core.Day) -> Vec<Option<Span>> {
+    let out: Vec<Option<Span>> = if day.workout is .Some(_) { [.None, .Some(.Today)] } else { [] }
+    out.push(.Some(.Week))
+    out.push(.Some(.All))
+    out
+}
+
+priv fn share_label(span: Option<Span>) -> str {
+    let s = span ?? return "Meu treino"
+    match s { .Today => "Ranking do dia", .Week => "Ranking da semana", .All => "Ranking geral" }
+}
+
+/// The period picked in the sheet.
+pub fn find_period(today: str, id: str) -> core.Period {
+    let periods = core.recap_periods(today)
+    for p in periods.list { if p.id == id { return p.clone() } }
+    periods.list[0].clone()
+}
+
+pub fn recap_ask(period: core.Period) -> core.Ask { .Recap { from: period.from.clone(), to: period.to.clone() } }
+
+pub fn view_sheet(s: State) -> html.Html {
+    let sheet = s.sheet ?? return html.none()
+    match sheet {
+        .Share { day, span, shape, .. } => {
+            let kinds = [option(share_label(kind), kind == span, .ShareSpan { span: kind }, true) for kind in share_spans(day)]
+            let what = if span is .Some(_) { std.text.lower(share_label(span)) } else { "o seu treino de hoje" }
+            let key = share_key(span, shape)
+            sheet_frame("Compartilhar", html"""
+                ${options("O que compartilhar", kinds)}${shape_options(shape)}
+                ${preview(shape, s.pictures.lookup_str(key), "", "Prévia da imagem ${pick(shape is .Story, "para Stories", "quadrada")} com $what")}
+                ${sheet_actions(s, s.pictures.lookup_str(key))}
+                """)
+        }
+        .Recap { period: id, shape } => {
+            let period = find_period(s.today, id)
+            let periods = [option(p.label, p.id == period.id, .RecapPeriod { id: p.id.clone() }, true) for p in core.recap_periods(s.today).list]
+            let empty = ""
+            if s.answer(recap_ask(period)) is .Some(.Recap { recap }) {
+                empty = if recap is .Some(r) { if r.days == 0 { "Nenhum treino ${period.phrase} ainda." } else { "" } } else { "Não deu pra carregar a retrospectiva." }
+            }
+            let picture: Option<Picture> = if empty == "" { s.pictures.lookup_str(recap_key(period.id, shape)) } else { .None }
+            sheet_frame("Retrospectiva", html"""
+                ${options("Período", periods)}${shape_options(shape)}
+                ${preview(shape, picture, empty, "Prévia da retrospectiva de ${std.text.lower(period.label)} ${pick(shape is .Story, "para Stories", "em formato quadrado")}")}
+                ${sheet_actions(s, picture)}
+                """)
+        }
+    }
+}
+
+priv fn sheet_frame(name: str, body: html.Html) -> html.Html {
+    html"""
+        <dialog data-sheet aria-labelledby="share-title" class="share-sheet m-0 mt-auto w-full max-w-none border-0 bg-transparent p-0 text-chalk">
+            <div class="sheet-body mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+                <span aria-hidden="true" class="mx-auto h-1 w-10 rounded-full bg-line-strong"></span>
+                <h2 id="share-title" class="m-0 font-display text-[28px] leading-none font-bold uppercase">$name</h2>
+                $body
+            </div>
+        </dialog>
+        """
+}
+
+priv fn options(label: str, items: Vec<html.Html>) -> html.Html {
+    html"""
+        <div role="group" aria-label="$label" class="grid gap-1 rounded-2xl bg-ink p-1 ${pick(items.len() == 3, "grid-cols-3", "grid-cols-2")}">$items</div>
+        """
+}
+
+priv fn option(label: str, open: bool, msg: Msg, bright: bool) -> html.Html {
+    let look = if !open { "text-muted" } else if bright { "bg-chalk text-ink" } else { "bg-surface-2 text-chalk" }
+    html"""
+        <button type="button" aria-pressed="$open"${on(msg)} class="h-11 rounded-xl text-sm font-semibold transition-colors duration-150 $look">$label</button>
+        """
+}
+
+priv fn shape_options(shape: Shape) -> html.Html {
+    options("Formato da imagem", [
+        option("Quadrado 1:1", shape is .Square, .CardShape { shape: .Square }, false),
+        option("Stories 9:16", shape is .Story, .CardShape { shape: .Story }, false),
+    ].to_vec())
+}
+
+priv fn preview(shape: Shape, picture: Option<Picture>, empty: str, alt: str) -> html.Html {
+    let (ratio, width) = match shape { .Square => ("1080 / 1080", "min(100cqw, 100cqh)"), .Story => ("1080 / 1920", "min(100cqw, 56.25cqh)") }
+    let image = if picture is .Some(p) { p } else { Picture.Drawing }
+    let inside = if empty != "" { html"<span class=\"absolute inset-0 flex items-center justify-center p-5 text-center text-sm leading-snug text-muted\">$empty</span>" } else {
+        match image {
+            .Ready { url } => html"<img src=\"$url\" alt=\"$alt\" draggable=\"false\" class=\"block h-full w-full select-none\">",
+            .Failed => html.none(),
+            .Drawing => html.trusted("<span role=\"status\" class=\"absolute inset-0 animate-pulse bg-surface-2 motion-reduce:animate-none\"><span class=\"sr-only\">Gerando imagem…</span></span>"),
+        }
+    }
+    let failed = empty == "" && image is .Failed
+    html"""
+        <div class="sheet-preview relative min-h-0 shrink grow-0 basis-[46dvh]">
+            <div class="absolute inset-0 flex items-center justify-center [container-type:size]">
+                <div class="relative overflow-hidden rounded-2xl border border-line bg-ink" style="aspect-ratio:$ratio;width:$width">$inside</div>
+            </div>
+        </div>
+        ${error_note(if failed { .Some("Não deu pra gerar a imagem neste navegador.") } else { .None })}
+        """
+}
+
+priv fn sheet_actions(s: State, picture: Option<Picture>) -> html.Html {
+    let ready = if picture is .Some(.Ready { .. }) { true } else { false }
+    let note = if s.note is .Some(text) { html"<span role=\"status\" class=\"text-center text-[13px] font-semibold text-lime\">$text</span>" } else { html.none() }
+    html"""
+        $note${primary_button(pick(s.can_share_files, "Compartilhar", "Baixar imagem"), .ShareCard, !ready)}
+        <button type="button" data-close class="press flex h-10 w-full items-center justify-center text-[15px] font-semibold text-lime">Fechar</button>
+        """
+}

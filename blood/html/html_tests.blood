@@ -1,0 +1,30 @@
+namespace html
+
+test "values are escaped, markup is not" {
+    let name = "<img src=x onerror=\"a('b')\"> & é"
+    assert html"<b title=\"$name\">$name</b>".to_str() == "<b title=\"&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt; &amp; é\">&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt; &amp; é</b>"
+    let n: i64 = -3
+    let item: Option<Html> = .None
+    let items = [html"<li>$i</li>" for i in ["a", "<"]]
+    assert html"<ul>$items</ul>$n$item${html"<br>"}".to_str() == "<ul><li>a</li><li>&lt;</li></ul>-3<br>"
+}
+
+test "no text gets a tag through" {
+    for seed: u64 in 1..=200 {
+        let tape = std.tape.fresh(seed)
+        let text = ""
+        for _ in 0..tape.pick(20) { text.push(["<", ">", "\"", "'", "&", "a", "é", "script"][tape.pick(8)]) }
+        let out = html"$text".to_str()
+        assert !out.contains("<") && !out.contains(">") && !out.contains("\"") && !out.contains("'")
+    }
+}
+
+test "source layout is left out" {
+    let name = " a "
+    let out = html"""
+        <p>
+            <b>$name</b> kg
+        </p>
+        """
+    assert out.to_str() == "<p><b> a </b> kg</p>"
+}

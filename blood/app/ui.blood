@@ -1,0 +1,212 @@
+/// Pieces the screens share. The class names are Tailwind's, and `style.css` is built from the ones written here.
+namespace app
+
+/// Makes an element send `msg` when tapped, or when submitted if it is a form.
+pub fn on(msg: Msg) -> html.Html { html" data-do=\"${std.json.encode(msg)}\"" }
+
+/// Makes a text field send what is typed.
+pub fn typed(field: Field) -> html.Html { html" data-field=\"${std.json.encode(field)}\"" }
+
+pub fn when(yes: bool, part: str) -> html.Html { if yes { html.trusted(part) } else { html.none() } }
+
+pub fn pick(yes: bool, a: str, b: str) -> str { if yes { a.clone() } else { b.clone() } }
+
+pub fn icon(d: str, size: i64 = 20, class: str = "", stroke: str = "2") -> html.Html {
+    html"""
+        <svg aria-hidden="true" class="$class" width="$size" height="$size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="$stroke" stroke-linecap="round" stroke-linejoin="round"><path d="$d"/></svg>
+        """
+}
+
+pub const DOWNLOAD: str = "M12 4v11M8 11l4 4 4-4M5 20h14"
+pub const LEFT: str = "M15 5l-7 7 7 7"
+pub const RIGHT: str = "M9 5l7 7-7 7"
+pub const CHECK: str = "M5 12.5l4.5 4.5L19 7.5"
+pub const UPLOAD: str = "M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"
+
+pub fn screen(body: html.Html) -> html.Html {
+    html"""
+        <div class="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">$body</div>
+        """
+}
+
+pub enum Tab { Today, Ranking, Admin, Profile }
+
+priv fn tab_link(name: str, href: str, d: str, current: bool) -> html.Html {
+    html"""
+        <a href="$href"${when(current, " aria-current=\"page\"")} class="press flex h-12 flex-col items-center justify-center gap-[3px] text-xs font-semibold no-underline ${pick(current, "text-lime", "text-muted")}">
+            ${icon(d, 22)}$name
+        </a>
+        """
+}
+
+pub fn tab_screen(tab: Tab, is_admin: bool, solo: bool, body: html.Html) -> html.Html {
+    let tabs = [tab_link("Hoje", "#/", "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12", tab is .Today)].to_vec()
+    if !solo { tabs.push(tab_link("Ranking", "#/ranking", "M4 20V11h5v9M9 20V5h6v15M15 20v-6h5v6M3 20h18", tab is .Ranking)) }
+    if is_admin { tabs.push(tab_link("Montar", "#/montar", "M5 5h14v15H5zM9 3v4M15 3v4M9 12h6M9 16h4", tab is .Admin)) }
+    tabs.push(tab_link("Perfil", "#/perfil", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1", tab is .Profile))
+    html"""
+        <div class="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pt-[max(3rem,env(safe-area-inset-top))]">
+            <div class="pb-6">$body</div>
+            <nav aria-label="Principal" class="sticky bottom-0 -mx-5 mt-auto grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-3 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">$tabs</nav>
+        </div>
+        """
+}
+
+pub const EYEBROW: str = "text-xs font-semibold tracking-[0.08em] text-muted uppercase"
+
+pub fn eyebrow(body: html.Html) -> html.Html { html"<span class=\"$EYEBROW\">$body</span>" }
+
+pub fn section_label(text: str) -> html.Html { html"<h2 class=\"m-0 $EYEBROW\">$text</h2>" }
+
+/// A section's title with a note at the right.
+pub fn section_head(title: str, note: str) -> html.Html {
+    html"""
+        <div class="mt-[22px] mb-2.5 flex items-baseline justify-between">
+            ${section_label(title)}<span class="text-xs text-muted">$note</span>
+        </div>
+        """
+}
+
+pub fn title(text: str, class: str = "text-[44px]") -> html.Html { html"<h1 class=\"m-0 font-display leading-none font-bold uppercase $class\">$text</h1>" }
+
+/// Texts apart by a dot, breaking lines only between them, so "2.328 kg" never splits.
+pub fn parts(items: [str]) -> html.Html {
+    let out: Vec<html.Html> = []
+    for i in 0..items.len() { out.push(html"${pick(i > 0, " · ", "")}<span class=\"whitespace-nowrap\">${items[i]}</span>") }
+    html"$out"
+}
+
+pub fn heading(over: html.Html, text: str) -> html.Html {
+    html"""
+        <div class="flex min-w-0 flex-col gap-0.5">${eyebrow(over)}${title(text)}</div>
+        """
+}
+
+/// A heading beside buttons. With `fit`, the title shrinks to stay on one line on narrow phones.
+pub fn heading_with(over: html.Html, text: str, fit: bool, buttons: html.Html) -> html.Html {
+    let class = pick(fit, "text-[min(44px,calc((100vw-150px)*0.194))]", "text-[44px]")
+    html"""
+        <div class="flex items-end justify-between gap-3">
+            <div class="flex min-w-0 flex-col gap-0.5">${eyebrow(over)}${title(text, class)}</div>
+            $buttons
+        </div>
+        """
+}
+
+pub fn notice(body: html.Html, class: str = "mt-5") -> html.Html {
+    html"""
+        <p class="rounded-2xl border border-dashed border-line-strong p-4 text-sm leading-[1.45] text-muted $class">$body</p>
+        """
+}
+
+pub fn text_link(href: str, text: str) -> html.Html { html"<a href=\"$href\" class=\"font-semibold text-lime\">$text</a>" }
+
+const PRIMARY: str = "press flex h-14 w-full items-center justify-center rounded-2xl bg-lime font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted"
+const TEXT_BUTTON: str = "press flex h-12 w-full items-center justify-center text-[15px] font-semibold disabled:text-muted"
+
+pub fn primary_button(text: str, msg: Msg, disabled: bool = false) -> html.Html {
+    html"""
+        <button type="button"${on(msg)}${when(disabled, " disabled")} class="$PRIMARY">$text</button>
+        """
+}
+
+/// The button that submits its form.
+pub fn submit_button(text: str, disabled: bool) -> html.Html {
+    html"""
+        <button type="submit"${when(disabled, " disabled")} class="$PRIMARY">$text</button>
+        """
+}
+
+pub fn text_button(text: str, msg: Msg, class: str = "text-lime", disabled: bool = false) -> html.Html {
+    html"""
+        <button type="button"${on(msg)}${when(disabled, " disabled")} class="$TEXT_BUTTON $class">$text</button>
+        """
+}
+
+pub fn sign_out_button() -> html.Html { text_button("Sair desta conta", .SignOut, "text-muted") }
+
+pub fn error_note(text: Option<str>) -> html.Html {
+    if text is .Some(why) { html"<p role=\"alert\" class=\"m-0 text-center text-[13px] font-semibold text-warn\">$why</p>" } else { html.none() }
+}
+
+/// A labelled text field. `attrs` holds the rest of what the input needs.
+pub fn field(id: str, label: str, what: Field, value: str, attrs: str, class: str = "", hint: html.Html = html.none()) -> html.Html {
+    html"""
+        <div class="flex flex-col gap-2">
+            <label for="$id" class="$EYEBROW">$label</label>
+            <input id="$id" value="$value"${typed(what)} ${html.trusted(attrs)} class="h-14 rounded-2xl border border-line-strong bg-surface px-[18px] text-base text-chalk outline-none focus:border-2 focus:border-lime $class">
+            ${if hint.is_empty() { html.none() } else { html"<span class=\"text-xs text-muted\">$hint</span>" }}
+        </div>
+        """
+}
+
+pub fn back_link(href: str, label: str, anywhere: bool = false) -> html.Html {
+    html"""
+        <a href="$href" aria-label="$label"${on(.Back { hash: href.clone(), anywhere })} class="press -ml-2 flex h-11 w-11 items-center justify-center text-chalk no-underline">${icon(LEFT, 24)}</a>
+        """
+}
+
+/// The row on top of a screen that is not a tab: back at the left, where we are in the middle.
+pub fn top_row(back: html.Html, over: str) -> html.Html {
+    html"""
+        <div class="-mt-2 flex items-center justify-between">$back${eyebrow(html"$over")}<span class="w-11"></span></div>
+        """
+}
+
+pub fn wide_link(href: str, text: str) -> html.Html {
+    html"""
+        <a href="$href" class="flex h-[52px] items-center justify-center rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk no-underline">$text</a>
+        """
+}
+
+pub fn share_button(label: str, span: Option<Span>) -> html.Html {
+    html"""
+        <button type="button" aria-label="$label"${on(.OpenShare { span })} class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-line-strong bg-surface-2 text-chalk">
+            ${icon("M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7")}
+        </button>
+        """
+}
+
+/// Gray blocks where the answer will be. They pulse unless the person prefers less motion.
+pub fn bones(heights: [str]) -> html.Html {
+    let rows = [html"<span class=\"block w-full animate-pulse rounded-2xl bg-surface-2 motion-reduce:animate-none $h\"></span>" for h in heights]
+    html"""
+        <div role="status" aria-busy="true" class="mt-5 flex flex-col gap-2.5"><span class="sr-only">Carregando…</span>$rows</div>
+        """
+}
+
+pub fn kg(hundredths: i64) -> str { "${core.volume_text(hundredths)} kg" }
+
+pub fn lift_text(set: core.Lift) -> str { "${core.load_text(set.kg)} kg × ${set.reps}" }
+
+pub fn sets_text(n: i64) -> str { core.count(n, "série", "séries") }
+
+pub fn people_text(n: u64) -> str { core.count(n.to_i64(), "pessoa", "pessoas") }
+
+pub fn exercises_text(n: u64) -> str { core.count(n.to_i64(), "exercício", "exercícios") }
+
+/// "3 de 4 séries" when some are missing.
+pub fn done_text(done: u64, sets: i64) -> str {
+    if done.to_i64() < sets { "$done de $sets séries" } else { sets_text(done.to_i64()) }
+}
+
+pub fn name_of(is_me: bool, nickname: str) -> str { if is_me { "Você" } else { nickname.clone() } }
+
+/// An exercise's name in the middle of a sentence.
+pub fn mid_sentence(name: str) -> str { std.text.lower(name) }
+
+/// A big number over its label.
+pub fn stat(value: str, label: str, highlight: bool = false) -> html.Html {
+    html"""
+        <div class="flex flex-col gap-1 rounded-2xl bg-surface px-3.5 py-3">
+            <span class="font-display text-[34px] leading-none font-bold ${pick(highlight, "text-lime", "")}">$value</span>
+            <span class="text-xs leading-tight text-muted">$label</span>
+        </div>
+        """
+}
+
+pub fn initials_badge(name: str, class: str) -> html.Html {
+    html"""
+        <span class="flex shrink-0 items-center justify-center rounded-full bg-surface-2 font-display font-bold $class">${core.initials(name)}</span>
+        """
+}

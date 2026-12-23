@@ -1,0 +1,184 @@
+/// The day's workout: where I stand, and each exercise.
+namespace app
+
+pub fn view_today(s: State, day: core.Day) -> html.Html {
+    let solo = day.group.solo
+    let standings = day.standings()
+    let me = day.me() ?? 0
+    let done = day.exercises_done(me)
+    let left = day.exercises.len().to_i64() - done
+    let requests = if s.answer(.Requests) is .Some(.Requests { requests: list }) { list.len() } else { 0 }
+    let body = if solo && day.exercises.len() == 0 {
+        notice(html"Nenhum exercício no treino de hoje ainda. ${text_link("#/montar", "Montar agora")}: adicione os exercícios ou copie de outro dia. Vindo do Hevy? ${text_link("#/importar", "Importe seu histórico")}.")
+    } else if day.workout is .Some(workout) {
+        html"""
+            ${when(!workout.published, "<p class=\"mt-4 mb-0 rounded-xl bg-surface px-4 py-3 text-[13px] text-warn\">Rascunho: só você vê este treino até publicar na aba Montar.</p>")}
+            ${if solo { solo_card(standings, left) } else { place_card(standings, left) }}
+            <div class="mt-[22px] mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2 class="m-0 $EYEBROW">${parts([exercises_text(day.exercises.len()), core.count(done, "feito", "feitos")])}</h2>
+                <span class="text-xs whitespace-nowrap text-muted">volume = carga × reps</span>
+            </div>
+            <ul class="m-0 flex list-none flex-col gap-2.5 p-0">${[exercise_row(day, e, me) for e in day.exercises]}</ul>
+            ${if solo { html.none() } else { closing_note(standings) }}
+            """
+    } else if day.is_admin {
+        notice(html"Você ainda não publicou o treino de hoje. ${text_link("#/montar", "Montar agora")}")
+    } else {
+        notice(html"O admin ainda não publicou o treino de hoje.")
+    }
+    let buttons = html"""
+        <div class="flex shrink-0 gap-2">
+            ${share_button(pick(day.workout is .Some(_), "Compartilhar treino", "Compartilhar ranking"), .None)}
+            ${invite_button(solo, requests)}
+        </div>
+        """
+    let over = parts([core.short_date(s.today), day.group.name.clone()])
+    html"${notices(s, day)}${tab_screen(.Today, day.is_admin, solo, html"${heading_with(over, "Treino do dia", true, buttons)}$body")}"
+}
+
+priv fn invite_button(solo: bool, requests: u64) -> html.Html {
+    let asking = if requests == 1 { "1 pedido" } else { "$requests pedidos" }
+    let label = if solo { "Seus grupos" } else if requests == 0 { "Convidar amigos" } else { "Convidar amigos · $asking pra entrar" }
+    let badge = if requests == 0 { html.none() } else {
+        html"""
+            <span aria-hidden="true" class="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-warn px-1 text-[11px] font-bold text-ink">$requests</span>
+            """
+    }
+    html"""
+        <a href="#/convidar" aria-label="$label" class="relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-lime bg-surface-2 text-chalk no-underline">
+            ${icon("M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6")}$badge
+        </a>
+        """
+}
+
+priv fn left_text(left: i64) -> str { if left == 1 { "Falta 1 exercício" } else { "Faltam $left exercícios" } }
+
+priv fn mine(standings: [core.Standing]) -> Option<core.Standing> {
+    for m in standings { if m.is_me { return .Some(m.clone()) } }
+    .None
+}
+
+priv fn solo_card(standings: [core.Standing], left: i64) -> html.Html {
+    let volume = if mine(standings) is .Some(m) { m.volume } else { 0 }
+    html"""
+        <div class="mt-[18px] flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+            <span class="font-display text-[44px] leading-[0.95] font-bold tabular-nums">${kg(volume)}</span>
+            <span class="text-[13px] leading-[1.35]">${if left == 0 { "Você fechou o treino." } else { "${left_text(left)}." }}</span>
+        </div>
+        """
+}
+
+priv fn place_card(standings: [core.Standing], left: i64) -> html.Html {
+    let place = "–"
+    let headline = "Nada registrado ainda"
+    if mine(standings) is .Some(m) {
+        if m.position is .Some(p) {
+            place = "$pº"
+            headline = "${kg(m.volume)} de volume"
+        }
+    }
+    let leader = standings[0].clone()
+    let race = if leader.volume <= 0 { "Ninguém registrou ainda. Abra o placar." } else if leader.is_me { "Você lidera o dia." } else { "${leader.nickname} lidera com ${kg(leader.volume)}." }
+    let mine_left = if left > 0 { "${left_text(left)} pra você${pick(leader.volume > 0 && !leader.is_me, " virar", "")}." } else { "Você fechou o treino." }
+    html"""
+        <div class="mt-[18px] flex items-center gap-4 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+            <div class="font-display text-[64px] leading-[0.9] font-bold">$place</div>
+            <div class="flex flex-1 flex-col gap-1">
+                <span class="font-display text-[26px] leading-none font-bold">$headline</span>
+                <span class="text-[13px] leading-[1.35]">$race $mine_left</span>
+            </div>
+        </div>
+        """
+}
+
+priv fn exercise_row(day: core.Day, e: core.Exercise, me: i64) -> html.Html {
+    let solo = day.group.solo
+    let sets = day.sets_of(e.id, me)
+    let ranking = day.exercise_standings(e.id)
+    let first = ranking[0].is_me
+    let rival_at: u64 = if first { 1 } else { 0 }
+    let rival = if rival_at < ranking.len() && ranking[rival_at].volume > 0 { "${ranking[rival_at].nickname} ${kg(ranking[rival_at].volume)}" } else { "ninguém ainda" }
+    if sets.len() == 0 {
+        let facts = if solo { [sets_text(e.sets)].to_vec() } else { [sets_text(e.sets), rival].to_vec() }
+        return html"""
+            <li class="flex items-center gap-3.5 rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3.5">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-strong font-display text-[22px] font-bold text-muted">–</div>
+                <div class="flex min-w-0 flex-1 flex-col gap-[3px]">
+                    <span class="text-base font-semibold">${e.name}</span>
+                    <span class="text-xs text-muted">${parts(facts)}</span>
+                </div>
+                <a href="${core.log_href(e.id)}" class="flex h-11 items-center rounded-xl bg-chalk px-4 text-sm font-semibold text-ink no-underline">Registrar</a>
+            </li>
+            """
+    }
+    let own = mine(ranking)
+    let volume = if own is .Some(m) { m.volume } else { 0 }
+    let place = if own is .Some(m) { m.position ?? 0 } else { 0 }
+    let facts = [done_text(sets.len(), e.sets)].to_vec()
+    if core.same_set(sets) is .Some(set) { facts.push(lift_text(set)) }
+    facts.push("editar")
+    let badge = "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+    let mark = if solo {
+        html"""
+            <div class="$badge ${pick(sets.len().to_i64() >= e.sets, "bg-lime text-ink", "bg-surface-2")}">${icon(CHECK, 20, "", "2.5")}</div>
+            """
+    } else {
+        html"""
+            <div class="$badge font-display text-[22px] font-bold ${pick(place == 1, "bg-lime text-ink", "bg-surface-2")}">$placeº</div>
+            """
+    }
+    html"""
+        <li>
+            <a href="${core.log_href(e.id)}" class="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline">
+                $mark
+                <div class="flex min-w-0 flex-1 flex-col gap-[3px]">
+                    <span class="text-base font-semibold">${e.name}</span>
+                    <span class="text-xs text-muted">${parts(facts)}</span>
+                </div>
+                <div class="flex flex-col items-end gap-0.5">
+                    <span class="font-display text-[28px] leading-none font-bold tabular-nums">${kg(volume)}</span>
+                    ${if solo { html.none() } else { html"<span class=\"text-xs ${pick(place == 1, "text-muted", "text-warn")}\">$rival</span>" }}
+                </div>
+            </a>
+        </li>
+        """
+}
+
+priv fn closing_note(standings: [core.Standing]) -> html.Html {
+    let idle = [m.nickname.clone() for m in standings if m.volume <= 0 && !m.is_me]
+    let who = if idle.len() == 0 { pick(standings.len() > 1, "Todo mundo do grupo já treinou.", "") } else { "${pick(idle.len() == 1, "Falta", "Faltam")} ${core.name_list(idle)} treinar." }
+    html"""
+        <p class="mt-4 mb-0 flex items-start gap-2.5 text-[13px] leading-[1.4] text-muted">
+            ${icon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2", 18, "mt-px shrink-0")}<span>Fecha às 23:59. $who</span>
+        </p>
+        """
+}
+
+priv const NOTICE: str = "m-0 rounded-xl border border-line bg-surface px-3 py-2 text-center text-[13px] font-semibold text-warn shadow-lg"
+
+/// Warnings that float over the screen, so the workout does not jump when they come and go.
+priv fn notices(s: State, day: core.Day) -> html.Html {
+    let out: Vec<html.Html> = []
+    if !s.connected {
+        let what = pick(s.online, "Conectando… este é o placar da última vez que o app conectou.", "Sem sinal: este é o placar da última vez que o app conectou.")
+        out.push(html"<p role=\"status\" class=\"$NOTICE\">$what</p>")
+    }
+    let waiting = [w.exercise_id for w in s.my_waiting() if day.exercise(w.exercise_id) is .Some(_)].len()
+    if waiting > 0 && !s.is_sending() {
+        let what = if waiting == 1 { "1 exercício seu ainda não subiu" } else { "$waiting exercícios seus ainda não subiram" }
+        out.push(html"<p role=\"status\" class=\"$NOTICE\">$what pro servidor. Ficam salvos no celular e sobem sozinhos: só não apague o app nem saia da conta.</p>")
+    }
+    if s.rejected is .Some(why) {
+        out.push(html"<div class=\"rounded-xl border border-line bg-surface px-3 py-2 shadow-lg\">${error_note(.Some("Uma série não foi aceita pelo servidor: ${why.message()}"))}</div>")
+    }
+    if out.len() == 0 { return html.none() }
+    html"""
+        <div class="pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex w-full max-w-md flex-col gap-1.5 px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">$out</div>
+        """
+}
+
+/// Whether sets are on their way right now, which needs no warning yet.
+pub fn State.is_sending(s: State) -> bool {
+    for call in s.in_flight { if call.then is .SetsSent { .. } { return s.online } }
+    false
+}

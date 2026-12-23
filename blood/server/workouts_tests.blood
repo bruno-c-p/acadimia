@@ -158,8 +158,8 @@ test "imports fill empty days once, and only in a solo group" {
             core.ImportDay { date: "2026-01-02", exercises: [core.ImportExercise { name: "Leg press", sets: [core.Lift { kg: 120.0, reps: 10 }] }] },
             core.ImportDay { date: "2026-01-03", exercises: [core.ImportExercise { name: "Hack", sets: [core.Lift { kg: 80.0, reps: 10 }] }] },
         ]
-        assert import_days(ana, g, days)? == Imported { imported: 2, skipped: 0 }
-        assert import_days(ana, g, days)? == Imported { imported: 0, skipped: 2 }
+        assert import_days(ana, g, days)? == .Imported { imported: 2, skipped: 0 }
+        assert import_days(ana, g, days)? == .Imported { imported: 0, skipped: 2 }
         let group = create_group(ana, "Marombas", "Ana")?
         assert (try {
             let _ = import_days(ana, group, days)?

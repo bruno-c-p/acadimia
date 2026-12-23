@@ -1,0 +1,132 @@
+/// Another day's sets, to fix them or to repeat the workout.
+namespace app
+
+pub fn view_past(s: State, day: core.Day, date: str, user: Option<i64>) -> html.Html {
+    let me = day.me() ?? 0
+    let want = if day.is_admin { user ?? me } else { me }
+    let target: Option<core.Member> = .None
+    for m in day.members { if m.user_id == want { target = .Some(m.clone()) } }
+    let as_user: Option<i64> = if target is .Some(m) { if m.is_me { Option<i64>.None } else { .Some(m.user_id) } } else { .None }
+    let next = if date < s.today { day_arrow(core.day_href(core.shift_day(date, 1), as_user), "Próximo dia", RIGHT) } else { html.trusted("<span class=\"w-11\"></span>") }
+    let body = if target is .Some(person) { past_sets(day, date, person, as_user) } else { notice(html"Essa pessoa não está mais no grupo.") }
+    screen(html"""
+        ${top_row(back_link("#/perfil", "Voltar para o perfil"), day.group.name)}
+        ${title("Corrigir séries")}
+        <div class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-surface px-1.5 py-1.5">
+            ${day_arrow(core.day_href(core.shift_day(date, -1), as_user), "Dia anterior", LEFT)}
+            <span class="text-base font-semibold">${if date == s.today { "Hoje" } else { core.long_date(date) }}</span>
+            $next
+        </div>
+        ${if day.is_admin && day.members.len() > 1 { people_links(day, date, want) } else { html.none() }}
+        $body
+        ${if day.is_admin && day.exercises.len() > 0 { view_repeat(s, date) } else { html.none() }}
+        """)
+}
+
+priv fn day_arrow(href: str, label: str, d: str) -> html.Html {
+    html"""
+        <a href="$href" aria-label="$label" class="flex h-11 w-11 items-center justify-center rounded-xl text-chalk no-underline">${icon(d, 22)}</a>
+        """
+}
+
+priv fn people_links(day: core.Day, date: str, open: i64) -> html.Html {
+    let people = day.members.clone()
+    people.sort_by { (a: core.Member, b: core.Member) -> std.Ordering =>
+        if a.is_me != b.is_me { if a.is_me { std.Ordering.Less } else { std.Ordering.Greater } } else { core.name_order(a.nickname, b.nickname) }
+    }
+    let links = [person_link(m, date, m.user_id == open) for m in people]
+    html"""
+        <div class="mt-4 mb-2">${section_label("Séries de quem")}</div>
+        <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">$links</div>
+        """
+}
+
+priv fn person_link(m: core.Member, date: str, open: bool) -> html.Html {
+    let href = core.day_href(date, if m.is_me { Option<i64>.None } else { .Some(m.user_id) })
+    html"""
+        <a href="$href"${when(open, " aria-current=\"true\"")} class="flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold no-underline ${pick(open, "bg-lime text-ink", "border border-line-strong text-chalk")}">${name_of(m.is_me, m.nickname)}</a>
+        """
+}
+
+priv fn past_sets(day: core.Day, date: str, person: core.Member, as_user: Option<i64>) -> html.Html {
+    let workout = day.workout ?? return notice(html"Não teve treino publicado nesse dia.")
+    if !workout.published { return notice(html"Esse treino ainda é rascunho. Publique na aba Montar pra lançar séries.") }
+    let total: i64 = 0
+    for m in day.standings() { if m.user_id == person.user_id { total = m.volume } }
+    let head = if person.is_me { "Suas séries" } else { "Séries de ${person.nickname}" }
+    let note = if person.is_me { "Corrigir aqui muda seu volume desse dia e o ranking da semana e geral." } else { "Você é o admin: a correção muda o volume de ${person.nickname} nesse dia e no ranking." }
+    html"""
+        ${section_head(head, "${kg(total)} no dia")}
+        <ul class="m-0 flex list-none flex-col gap-2.5 p-0">${[past_row(day, date, e, person.user_id, as_user) for e in day.exercises]}</ul>
+        <p class="mt-4 mb-0 text-[13px] leading-[1.4] text-muted">$note</p>
+        """
+}
+
+priv fn past_row(day: core.Day, date: str, e: core.Exercise, person: i64, as_user: Option<i64>) -> html.Html {
+    let sets = day.sets_of(e.id, person)
+    let empty = sets.len() == 0
+    let facts = if empty { "${sets_text(e.sets)} · nada lançado" } else if core.same_set(sets) is .Some(set) { "${done_text(sets.len(), e.sets)} · ${lift_text(set)}" } else { done_text(sets.len(), e.sets) }
+    html"""
+        <li>
+            <a href="${core.fix_href(date, e.id, as_user)}" class="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 text-chalk no-underline ${pick(empty, "border border-dashed border-line-strong", "")}">
+                <div class="flex min-w-0 flex-1 flex-col gap-[3px]">
+                    <span class="text-base font-semibold">${e.name}</span>
+                    <span class="text-xs text-muted">$facts</span>
+                </div>
+                <span class="font-display text-[24px] leading-none font-bold">${if empty { "–" } else { kg(core.volume_of(core.lifts(sets))) }}</span>
+                <span class="text-sm font-semibold text-lime">${pick(empty, "lançar", "editar")}</span>
+            </a>
+        </li>
+        """
+}
+
+priv const OUTLINE: str = "mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk"
+
+/// Copies this day's exercises into today or one of the next days.
+priv fn view_repeat(s: State, date: str) -> html.Html {
+    if !s.repeating {
+        return html"""
+            <button type="button"${on(.ShowRepeat { yes: true })} class="$OUTLINE">
+                ${icon("M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5", 18)}Repetir este treino
+            </button>
+            """
+    }
+    let days = [day_button(s, d, .RepeatOn { date: d.clone() }, false, "text-chalk") for d in s.next_days() if d != date]
+    html"""
+        <div class="mt-4 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5">
+            ${closable("Repetir em qual dia?", .ShowRepeat { yes: false })}
+            <div role="group" aria-label="Dia pra repetir o treino" class="grid grid-cols-5 gap-1.5">$days</div>
+            <span class="text-xs text-muted">Só os exercícios e o número de séries são copiados. Se o dia já tiver treino, eles entram depois dos que já estão lá.</span>
+            ${error_note(s.error)}
+        </div>
+        """
+}
+
+pub fn closable(text: str, close: Msg) -> html.Html {
+    html"""
+        <div class="flex items-center justify-between">
+            <span class="$EYEBROW">$text</span>
+            <button type="button"${on(close)} class="h-9 px-2 text-[13px] font-semibold text-muted">Fechar</button>
+        </div>
+        """
+}
+
+/// One of the next days, dashed when it has no workout yet.
+pub fn day_button(s: State, date: str, msg: Msg, open: bool, color: str) -> html.Html {
+    let look = if open { "bg-chalk text-ink" } else if s.has_workout(date) { "bg-surface $color" } else { "border border-dashed border-line-strong $color" }
+    html"""
+        <button type="button" aria-pressed="$open"${on(msg)}${when(s.busy, " disabled")} class="flex h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl $look">
+            <span class="text-[11px] font-semibold uppercase">${core.weekday_short(date)}</span>
+            <span class="font-display text-[22px] leading-none font-bold">${core.day_number(date)}</span>
+        </button>
+        """
+}
+
+pub fn State.planned_ask(s: State) -> core.Ask { .Planned { from: s.today.clone(), to: core.shift_day(s.today, 4) } }
+
+priv fn State.has_workout(s: State, date: str) -> bool {
+    if s.answer(s.planned_ask()) is .Some(.Planned { days }) {
+        for d in days { if d.date == date { return true } }
+    }
+    false
+}

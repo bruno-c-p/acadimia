@@ -1,0 +1,141 @@
+/// What can happen, and what the page is asked to do about it.
+namespace app
+
+/// A text field.
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum Field {
+    Username,
+    Kg { row: u64 },
+    Reps { row: u64 },
+    /// The exercise being added to the workout, and the one being edited.
+    NewExercise,
+    EditedExercise,
+    /// The person's name in the group.
+    Nickname,
+    GroupCode,
+    GroupName,
+}
+
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum Span { Today, Week, All }
+
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum Shape { Square, Story }
+
+@derive(std.Json, std.Eq, std.Show)
+pub enum Msg {
+    // From the page.
+    Opened { hash: str },
+    NewDay { today: str },
+    Online { yes: bool },
+    /// The live connection opened or dropped.
+    Live { yes: bool },
+    /// Someone changed something in the group.
+    Changed,
+    Failed { call: i64 },
+    Retry,
+    SignedOut,
+    SignedIn { username: str, user: i64 },
+    SignInFailed { why: core.Refusal },
+    CardReady { key: str, url: str },
+    CardFailed { key: str },
+    CardSaved,
+    Copied,
+    CopiedLongAgo,
+    CsvPicked { text: str },
+    UpdateFound,
+
+    // Any screen.
+    Typed { field: Field, value: str },
+    Back { hash: str, anywhere: bool },
+    SignIn,
+    SignOut,
+    Reload,
+
+    // Logging sets.
+    RepeatSet { row: u64 },
+    SaveSets { stay: bool },
+    HideRecord,
+
+    // Ranking and sharing.
+    ShowSpan { span: Span },
+    OpenShare { span: Option<Span> },
+    ShareSpan { span: Option<Span> },
+    OpenRecap,
+    RecapPeriod { id: str },
+    CardShape { shape: Shape },
+    ShareCard,
+    CloseSheet,
+
+    // Building the workout.
+    PickDay { date: str },
+    PickSets { sets: i64 },
+    PickEditedSets { sets: i64 },
+    PickName { name: str },
+    PickEditedName { name: str },
+    AddExercise,
+    Edit { exercise: i64 },
+    StopEditing,
+    SaveEdit,
+    Move { exercise: i64, up: bool },
+    AskRemove { exercise: i64 },
+    Remove { exercise: i64 },
+    UndoRemove,
+    /// The time to undo ran out.
+    RemoveNow { exercise: i64 },
+    ShowCopies { yes: bool },
+    CopyFrom { date: str },
+    Publish,
+    ShowRepeat { yes: bool },
+    RepeatOn { date: str },
+
+    // Profile and import.
+    EditNickname { yes: bool },
+    SaveNickname,
+    StartImport,
+    PickAgain,
+
+    // Groups.
+    CopyCode,
+    ShareInvite,
+    AnswerRequest { request: i64, accept: bool },
+    OpenMember { person: i64 },
+    AskMember { what: Option<MemberAsk> },
+    RemoveMember { person: i64 },
+    TransferAdmin { person: i64 },
+    PickGroup { group: i64 },
+    CancelRequest { group: i64 },
+    AskLeave { yes: bool },
+    Leave,
+    NewGroup { yes: bool },
+    EnterGroup,
+    TrainAlone,
+}
+
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum MemberAsk { Transfer, Remove }
+
+/// What the page does after an update, in order.
+@derive(std.Json, std.Eq, std.Show)
+pub enum Effect {
+    /// Sends `body` to the server. The answer comes back with the same `id`.
+    Call { id: i64, body: str },
+    Store { key: str, value: str },
+    Forget { key: str },
+    /// Remembers the open group for the server's first page.
+    Group { id: i64 },
+    Go { hash: str },
+    Back { hash: str, anywhere: bool },
+    Later { ms: i64, then: Msg },
+    Confirm { text: str, then: Msg },
+    ScrollTop,
+    SignIn { username: str },
+    SignOut,
+    /// Leaves the text on the clipboard and answers `Copied`.
+    Copy { text: str },
+    Share { title: str, text: str, path: str },
+    Draw { key: str, card: Card },
+    ShareCard { key: str, name: str },
+    DropCards,
+    Reload,
+}

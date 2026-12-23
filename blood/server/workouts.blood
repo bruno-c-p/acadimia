@@ -127,11 +127,8 @@ priv fn insert_set(workout: i64, exercise: i64, user: i64, index: i64, lift: cor
 
 pub const MAX_IMPORT_DAYS: u64 = 20
 
-@derive(std.Json, std.Eq, std.Show)
-pub struct Imported { pub imported: i64, pub skipped: i64 }
-
 /// Adds past workouts to a solo group. A day that already has a workout stays as it is.
-pub fn import_days(user: i64, group: i64, days: [core.ImportDay]) -> Imported needs { sql.Db } fails { sql.Error, Refused } {
+pub fn import_days(user: i64, group: i64, days: [core.ImportDay]) -> core.Outcome needs { sql.Db } fails { sql.Error, Refused } {
     let row = require_admin(group, user)?
     if !row.solo { refuse(.NotSolo)? }
     if days.len() > MAX_IMPORT_DAYS { refuse(.TooManyDays)? }
@@ -144,10 +141,11 @@ pub fn import_days(user: i64, group: i64, days: [core.ImportDay]) -> Imported ne
             for set in e.sets { check_set(set)? }
         }
     }
-    let out = Imported { imported: 0, skipped: 0 }
+    let imported: i64 = 0
+    let skipped: i64 = 0
     for day in days {
         if workout_on(group, day.date)? is .Some(_) {
-            out.skipped += 1
+            skipped += 1
             continue
         }
         let id = sql"INSERT INTO workouts(group_id, date, published) VALUES($group, ${day.date}, 1) RETURNING id".scalar<i64>()?
@@ -157,7 +155,7 @@ pub fn import_days(user: i64, group: i64, days: [core.ImportDay]) -> Imported ne
             for k in 0..e.sets.len() { insert_set(id, exercise, user, k.to_i64(), e.sets[k])? }
         }
         refresh_totals(WorkoutRow { id, group_id: group, date: day.date.clone(), published: true }, user)?
-        out.imported += 1
+        imported += 1
     }
-    out
+    .Imported { imported, skipped }
 }

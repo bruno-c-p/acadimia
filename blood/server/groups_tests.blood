@@ -26,8 +26,8 @@ test "joining waits for the admin, and only the admin answers" {
         let beto = person("beto")?
         let id = create_group(ana, "Marombas", "Ana")?
         let code = my_groups(ana)?[0].code.clone()
-        assert join_group(beto, " ${std.text.lower(code)} ", "Beto")? == Joined { group_id: id, pending: true }
-        assert join_group(beto, code, "Betão")?.pending
+        assert join_group(beto, " ${std.text.lower(code)} ", "Beto")? == .Entered { group: id, pending: true }
+        assert join_group(beto, code, "Betão")? == .Entered { group: id, pending: true }
         assert waiting_for(beto)?.len() == 1
         assert read_day(beto, id, "2026-12-01")? is .None
         assert requests_for(beto, id)?.len() == 0
@@ -43,9 +43,9 @@ test "joining waits for the admin, and only the admin answers" {
             Option<core.Refusal>.None
         } catch { Refused { why } => .Some(why), _ => ? }) == .Some(.RequestNotFound)
         assert waiting_for(beto)?.len() == 0
-        assert !join_group(beto, code, "Beto")?.pending
+        assert join_group(beto, code, "Beto")? == .Entered { group: id, pending: false }
         assert my_groups(beto)?[0].nickname == "Beto"
-        assert preview_group(code)? == .Some(Preview { name: "Marombas", members: 2 })
+        assert preview_group(code)? == .Some(core.Preview { name: "Marombas", members: 2 })
         assert preview_group("XXXXXX")? is .None
         assert (try {
             let _ = join_group(beto, "XXXXXX", "Beto")?

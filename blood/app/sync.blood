@@ -1,0 +1,282 @@
+/// Talking to the server: what each screen needs, what is on its way, and what waits for a signal.
+namespace app
+
+/// How long to wait after a request fails.
+priv const RETRY_MS: i64 = 3000
+
+/// What the open screen needs, whether or not it is already here.
+pub fn State.wants(s: State) -> Vec<core.Ask> {
+    if s.user is .None { return [] }
+    let out: Vec<core.Ask> = [.Groups]
+    if s.entering() is .Some(_) && !s.form.creating && s.form.code.len() == 6 { out.push(.Preview { code: s.form.code.clone() }) }
+    if s.group == 0 { return out }
+    let today = s.today.clone()
+    out.push(.Day { date: today.clone() })
+    out.push(.Loads { date: today.clone() })
+    out.push(.Records { date: today.clone() })
+    if s.is_admin() { out.push(.Requests) }
+    match s.route {
+        .Ranking => if !(s.span is .Today) { out.push(totals_ask(s.range(s.span))) },
+        .Profile => out.push(.Profile { today }),
+        .Exercise { name } => out.push(.Exercise { name: name.clone(), today }),
+        .Day { date, .. } | .Fix { date, .. } => if date != today { out.push(.Day { date: date.clone() }) },
+        .Admin { .. } => {
+            if s.admin.date != today { out.push(.Day { date: s.admin.date.clone() }) }
+            out.push(s.planned_ask())
+            out.push(.Names)
+            if s.admin.copying { out.push(.Recent { before: s.admin.date.clone() }) }
+        }
+        _ => {}
+    }
+    if s.repeating { out.push(s.planned_ask()) }
+    if s.sheet is .Some(sheet) {
+        match sheet {
+            .Share { .. } => {
+                out.push(totals_ask(s.range(.Week)))
+                out.push(totals_ask(all_time()))
+            }
+            .Recap { period, .. } => out.push(recap_ask(find_period(s.today, period))),
+        }
+    }
+    out
+}
+
+/// What the next tap will likely need. It is asked for once the screen is complete, so the tap has nothing to wait for.
+pub fn State.next_wants(s: State) -> Vec<core.Ask> {
+    if s.group == 0 { return [] }
+    let solo = if s.day(s.today) is .Some(.Some(day)) { day.group.solo } else { return [] }
+    let out: Vec<core.Ask> = [.Profile { today: s.today.clone() }]
+    if !solo {
+        out.push(totals_ask(s.range(.Week)))
+        out.push(totals_ask(all_time()))
+    }
+    if s.is_admin() {
+        out.push(s.planned_ask())
+        out.push(.Names)
+    }
+    match s.route {
+        .Admin { .. } => {
+            for d in s.next_days() { out.push(.Day { date: d.clone() }) }
+            out.push(.Recent { before: s.admin.date.clone() })
+        }
+        .Day { date, .. } => {
+            out.push(.Day { date: core.shift_day(date, -1) })
+            if date < s.today { out.push(.Day { date: core.shift_day(date, 1) }) }
+        }
+        _ => {}
+    }
+    out
+}
+
+priv fn totals_ask(range: core.Range) -> core.Ask { .Totals { from: range.from.clone(), to: range.to.clone() } }
+
+pub fn State.is_admin(s: State) -> bool { if s.day(s.today) is .Some(.Some(day)) { day.is_admin } else { false } }
+
+/// Whether an answer as new as the state is already on its way.
+priv fn State.is_coming(s: State, ask: core.Ask) -> bool {
+    for call in s.in_flight { if call.version >= s.version && call.group == s.group { for a in call.asks { if a == ask { return true } } } }
+    false
+}
+
+/// Asks for what is missing or old, and sends the sets that are waiting.
+pub fn State.sync(mut s: State) {
+    if s.user is .None || !s.online || s.paused { return }
+    s.send_waiting()
+    let missing = [ask.clone() for ask in s.wants() if !s.is_fresh(ask) && !s.is_coming(ask)]
+    if missing.len() > 0 {
+        s.send(.None, move missing, .Nothing)
+        return
+    }
+    if !s.connected || s.in_flight.len() > 0 { return }
+    let soon = [ask.clone() for ask in s.next_wants() if s.answer(ask) is .None]
+    if soon.len() > 0 { s.send(.None, move soon, .Nothing) }
+}
+
+priv fn State.send_waiting(mut s: State) {
+    let user = s.user ?? return
+    for w in s.waiting.clone() {
+        if w.user != user || s.is_on_its_way(w) { continue }
+        let change = core.Change.SaveSets { exercise: w.pending.exercise_id, person: .None, sets: w.pending.sets.clone() }
+        s.send(.Some(move change), s.wants(), .SetsSent { waiting: w.clone() })
+    }
+}
+
+/// Only one save per exercise at a time, so an older one never lands last.
+priv fn State.is_on_its_way(s: State, w: Waiting) -> bool {
+    for call in s.in_flight { if call.then is .SetsSent { waiting } { if waiting.pending.exercise_id == w.pending.exercise_id { return true } } }
+    false
+}
+
+pub fn State.send(mut s: State, move change: Option<core.Change>, move asks: Vec<core.Ask>, move then: Then) {
+    let changes = change is .Some(_)
+    if changes { s.version += 1 }
+    s.calls += 1
+    let body = std.json.encode(core.Call { group: s.group, change, asks: asks.clone() })
+    s.effects.push(.Call { id: s.calls, body })
+    s.in_flight.push(InFlight { id: s.calls, group: s.group, asks, then, version: s.version, changes })
+}
+
+/// Makes a change the person is waiting for.
+pub fn State.change(mut s: State, move change: core.Change, move then: Then) {
+    s.error = .None
+    if !s.online {
+        s.error = .Some(core.Refusal.Offline.message())
+        return
+    }
+    s.busy = true
+    s.send(.Some(move change), s.wants(), move then)
+}
+
+priv fn State.take_call(mut s: State, id: i64) -> Option<InFlight> {
+    for i in 0..s.in_flight.len() {
+        if s.in_flight[i].id == id {
+            let call = s.in_flight[i].clone()
+            s.in_flight.retain { c => c.id != id }
+            return .Some(call)
+        }
+    }
+    .None
+}
+
+/// Puts the server's answers away. An answer never replaces a newer one.
+pub fn State.receive(mut s: State, group: i64, asks: [core.Ask], answers: [core.Answer], version: i64) {
+    for i in 0..asks.len() {
+        if i >= answers.len() { break }
+        let key = ask_key(group, asks[i])
+        if s.cache.lookup_str(key) is .Some(old) { if old.version > version { continue } }
+        let same = if s.cache.lookup_str(key) is .Some(old) { old.answer == answers[i] } else { false }
+        s.cache.insert(key.clone(), Cached { answer: answers[i].clone(), version })
+        if !same && !(asks[i] is .Preview { .. }) {
+            s.effects.push(.Store { key: "$KEPT$key", value: std.json.encode(Kept { on: s.today.clone(), answer: answers[i].clone() }) })
+        }
+    }
+    s.choose_group()
+}
+
+/// Keeps the open group while the person is in it, and otherwise opens the first one.
+priv fn State.choose_group(mut s: State) {
+    if !s.is_fresh(.Groups) { return }
+    let groups = s.groups() ?? return
+    for g in groups { if g.id == s.group { return } }
+    s.open_group(if groups.len() > 0 { groups[0].id } else { 0 })
+}
+
+pub fn State.open_group(mut s: State, group: i64) {
+    if s.group == group { return }
+    s.group = group
+    s.effects.push(.Group { id: group })
+}
+
+/// The server answered.
+pub fn State.answered(mut s: State, id: i64, reply: core.Reply) {
+    let call = s.take_call(id) ?? return
+    s.connected = true
+    // Two changes crossed: this answer may miss the other one.
+    if call.changes && call.version != s.version { s.version += 1 }
+    if reply.outcome is .Refused { why } { s.refused(call, why) } else {
+        if reply.outcome is .Entered { group, pending } { if !pending { s.open_group(group) } }
+        s.done(call, reply.outcome)
+    }
+    s.receive(call.group, call.asks, reply.answers, call.version)
+}
+
+/// The server could not be reached. Sets keep waiting; anything else is up to the person.
+pub fn State.failed(mut s: State, id: i64) {
+    let call = s.take_call(id) ?? return
+    if !s.paused {
+        s.paused = true
+        s.effects.push(.Later { ms: RETRY_MS, then: .Retry })
+    }
+    if call.changes && !(call.then is .SetsSent { .. }) { s.refused(call, .Offline) }
+}
+
+priv fn State.refused(mut s: State, call: InFlight, why: core.Refusal) {
+    match call.then {
+        .SetsSent { waiting } => {
+            if why is .NotSignedIn { return }
+            s.rejected = .Some(why)
+            s.drop_waiting(waiting)
+            s.keep_as_draft(waiting)
+        }
+        .Imported => {
+            s.busy = false
+            if s.import_step.clone() is .Sending { file, imported, .. } {
+                let entered = if imported > 0 { " ${core.count(imported, "dia entrou", "dias entraram")}; mande o arquivo de novo pra continuar." } else { "" }
+                s.error = .Some("${why.message()}$entered")
+                s.import_step = .Ready { file }
+            }
+        }
+        .Removed { .. } => {
+            s.admin.removing = .None
+            s.error = .Some(why.message())
+        }
+        .Nothing => s.error = .Some(why.message()),
+        _ => {
+            s.busy = false
+            s.error = .Some(why.message())
+        }
+    }
+}
+
+priv fn State.done(mut s: State, call: InFlight, outcome: core.Outcome) {
+    if call.then is .Nothing { return }
+    if call.then is .SetsSent { waiting } {
+        s.drop_waiting(waiting)
+        return
+    }
+    if call.then is .Removed { exercise } {
+        if s.admin.removing is .Some(r) { if r.exercise == exercise { s.admin.removing = .None } }
+        return
+    }
+    s.busy = false
+    match call.then {
+        .SetsFixed { stay, back } => if stay { s.log.saved = true } else { s.effects.push(.Back { hash: back.clone(), anywhere: false }) },
+        .Added => s.admin.name = "",
+        .Edited => s.admin.editing = .None,
+        .CopiedWorkout => s.admin.copying = false,
+        .Repeated { date } => s.effects.push(.Go { hash: "#/montar/$date" }),
+        .Renamed { nickname } => {
+            s.renaming = false
+            s.remember_nickname(nickname)
+        }
+        .Entered { to, extra } => {
+            let pending = if outcome is .Entered { pending, .. } { pending } else { false }
+            s.effects.push(.Go { hash: if pending && extra { "#/convidar" } else if pending { "#/" } else { to.clone() } })
+        }
+        .MemberDone => s.menu = .None,
+        .Left => {
+            s.leaving = false
+            s.effects.push(.Go { hash: "#/" })
+        }
+        .Imported => if outcome is .Imported { imported, skipped } { s.imported(imported, skipped) },
+        _ => {}
+    }
+}
+
+pub fn State.remember_nickname(mut s: State, nickname: str) {
+    s.nickname = nickname.clone()
+    s.effects.push(.Store { key: "$NICKNAME", value: nickname.clone() })
+}
+
+priv const IMPORT_BATCH: u64 = 10
+
+/// Sends the next days of an import.
+pub fn State.import_next(mut s: State) {
+    if s.import_step.clone() is .Sending { file, sent, .. } {
+        let n = file.days.len()
+        let end = if sent + IMPORT_BATCH < n { sent + IMPORT_BATCH } else { n }
+        s.change(.Import { days: file.days[sent..end].to_vec() }, .Imported)
+    }
+}
+
+priv fn State.imported(mut s: State, new: i64, old: i64) {
+    if s.import_step.clone() is .Sending { file, sent, imported, skipped } {
+        let next = sent + IMPORT_BATCH
+        if next >= file.days.len() {
+            s.import_step = .Done { imported: imported + new, skipped: skipped + old }
+            return
+        }
+        s.import_step = .Sending { file, sent: next, imported: imported + new, skipped: skipped + old }
+        s.import_next()
+    }
+}

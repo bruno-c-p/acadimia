@@ -1,0 +1,108 @@
+/// One exercise over time.
+namespace app
+
+priv const WIDTH: f64 = 320.0
+priv const HEIGHT: f64 = 140.0
+
+pub fn view_exercise(s: State, name: str) -> html.Html {
+    let shown = name.clone()
+    let body = bones(["h-[92px]", "h-[200px]", "h-14", "h-14", "h-14"])
+    if s.answer(.Exercise { name: name.clone(), today: s.today.clone() }) is .Some(.Exercise { history }) {
+        body = if history is .Some(h) {
+            shown = h.name.clone()
+            if h.points.len() == 0 { notice(html"Você ainda não registrou séries deste exercício.") } else { evolution(h) }
+        } else { error_note(.Some("Você não está mais neste grupo.")) }
+    }
+    screen(html"${top_row(back_link("#/perfil", "Voltar", true), "Evolução")}${title(shown, "mt-1 text-[40px]")}$body")
+}
+
+priv fn load_kg(value: f64) -> str { "${core.load_text(value)} kg" }
+
+/// One decimal is plenty for a drawing 320 units wide.
+priv fn tenths(value: f64) -> str {
+    let n = std.f64.round(value * 10.0).to_i64()
+    "${n / 10}.${n % 10}"
+}
+
+priv fn evolution(h: core.ExerciseHistory) -> html.Html {
+    let n = h.points.len()
+    let first = h.points[0].clone()
+    let last = h.points[n - 1].clone()
+    let kgs = [p.lift.kg for p in h.points]
+    let top = 0.0
+    for value in kgs { if value > top { top = value } }
+    let record_date = if h.record is .Some(r) { r.date.clone() } else { "" }
+    let record_text = if h.record is .Some(r) { lift_text(r.lift) } else { "–" }
+    let record_day = if h.record is .Some(r) { core.short_date(r.date) } else { "" }
+    let change = last.lift.kg - first.lift.kg
+    let change_note = if n > 1 {
+        let color = if change > 0.0 { "font-semibold text-lime" } else if change < 0.0 { "font-semibold text-warn" } else { "" }
+        let sign = if change > 0.0 { "+" } else if change < 0.0 { "-" } else { "" }
+        html"<span class=\"$color\">$sign${load_kg(std.f64.abs(change))} desde o primeiro</span>"
+    } else { html.none() }
+    html"""
+        <div class="mt-4 grid grid-cols-2 gap-2.5">
+            <div class="flex flex-col gap-1 rounded-2xl bg-lime px-3.5 py-3 text-ink">
+                <span class="text-xs font-semibold tracking-[0.08em] uppercase">Recorde</span>
+                <span class="font-display text-[30px] leading-none font-bold">$record_text</span>
+                <span class="text-xs">$record_day</span>
+            </div>
+            <div class="flex flex-col gap-1 rounded-2xl bg-surface px-3.5 py-3">
+                <span class="$EYEBROW">Última vez</span>
+                <span class="font-display text-[30px] leading-none font-bold">${lift_text(last.lift)}</span>
+                <span class="text-xs text-muted">${core.short_date(last.date)}</span>
+            </div>
+        </div>
+        ${section_head("Carga máxima por treino", core.count(n.to_i64(), "treino", "treinos"))}
+        <div class="rounded-2xl bg-surface px-3 pt-3 pb-2">
+            <div class="flex justify-between text-[11px] text-muted"><span>${load_kg(top)}</span>$change_note</div>
+            ${chart(h.points, kgs, record_date)}
+            <div class="mt-1 flex justify-between text-[11px] text-muted">
+                <span>${core.short_date(first.date)}</span>${if n > 1 { html"<span>${core.short_date(last.date)}</span>" } else { html.none() }}
+            </div>
+        </div>
+        ${section_head("Últimas vezes", "carga × reps")}
+        <ol class="m-0 flex list-none flex-col gap-1.5 p-0">${[session_row(session, session.date == record_date) for session in h.sessions]}</ol>
+        """
+}
+
+priv fn chart(points: [core.Best], kgs: [f64], record_date: str) -> html.Html {
+    let dots = core.chart_points(kgs, WIDTH, HEIGHT)
+    let n = dots.len()
+    let line = ""
+    for i in 0..n { line.push("${pick(i == 0, "M", " L")}${tenths(dots[i].x)},${tenths(dots[i].y)}") }
+    let curve = if n > 1 {
+        html"""
+            <path d="$line L${tenths(dots[n - 1].x)},140 L${tenths(dots[0].x)},140 Z" class="fill-lime/10"/>
+            <path d="$line" fill="none" class="stroke-lime" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+            """
+    } else { html.none() }
+    let record_at = n
+    for i in 0..n { if points[i].date == record_date && record_at == n { record_at = i } }
+    // Past 30 points the dots would cover the line.
+    let marks = [chart_dot(dots[i], i == record_at) for i in 0..n if i == record_at || n <= 30]
+    html"""
+        <svg viewBox="0 0 320 140" class="mt-1 block h-[140px] w-full overflow-visible" role="img" aria-label="Carga máxima em $n treinos, de ${core.load_text(kgs[0])} a ${load_kg(kgs[n - 1])}">$curve$marks</svg>
+        """
+}
+
+priv fn chart_dot(dot: core.Dot, record: bool) -> html.Html {
+    html"""
+        <circle cx="${tenths(dot.x)}" cy="${tenths(dot.y)}" r="${pick(record, "5", "3")}" stroke-width="${pick(record, "2", "0")}" class="${pick(record, "fill-lime stroke-ink", "fill-chalk")}"/>
+        """
+}
+
+priv fn session_row(session: core.Session, record: bool) -> html.Html {
+    let sets = std.text.join(["${core.load_text(set.kg)}×${set.reps}" for set in session.sets], "  ·  ")
+    html"""
+        <li>
+            <a href="${core.day_href(session.date)}" class="flex flex-col gap-1 rounded-xl bg-surface px-3.5 py-2.5 text-chalk no-underline">
+                <span class="flex items-baseline justify-between gap-3">
+                    <span class="text-[15px] font-semibold">${core.short_date(session.date)}${when(record, "<span class=\"ml-2 rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-bold text-ink\">PR</span>")}</span>
+                    <span class="font-display text-lg font-bold">${kg(session.volume)}</span>
+                </span>
+                <span class="text-[13px] text-muted">$sets</span>
+            </a>
+        </li>
+        """
+}

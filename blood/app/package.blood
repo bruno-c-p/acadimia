@@ -1,0 +1,8 @@
+/// The app itself: what it knows, how it reacts, and the HTML of every screen. Pure, so the server and the browser
+/// draw the same page.
+Package {
+    name: "app"
+    version: "0.1.0"
+    entry: "app"
+    deps: [Dep { name: "core" }, Dep { name: "html" }]
+}

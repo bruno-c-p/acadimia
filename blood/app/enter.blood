@@ -1,0 +1,91 @@
+/// Signing in, and joining or making a group.
+namespace app
+
+pub fn view_sign_in(s: State) -> html.Html {
+    screen(html"""
+        <div class="flex flex-col gap-3.5 pt-12">
+            <div class="flex h-16 w-16 items-center justify-center rounded-[18px] bg-lime text-ink">${icon("M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12", 36, "", "2.2")}</div>
+            <h1 class="m-0 font-display text-7xl leading-[0.9] font-bold tracking-[0.01em] uppercase">Acadimia</h1>
+            <p class="m-0 text-base leading-[1.45] text-muted">Um treino por dia, o mesmo pra todo mundo. Quem move mais peso, sobe no ranking.</p>
+        </div>
+        <form${on(.SignIn)} class="mt-10 flex flex-col gap-5">
+            ${field("apelido", "Seu apelido", .Username, s.username, "placeholder=\"Como te chamam na academia\" autocomplete=\"username webauthn\" autocapitalize=\"none\" maxlength=\"16\" required", "", html"Apelido novo cria sua conta. Se já for seu, você entra com a passkey deste aparelho.")}
+            ${error_note(s.error)}
+            ${submit_button(pick(s.busy, "Confirme no aparelho…", "Entrar com passkey"), s.busy || s.username.trim() == "")}
+        </form>
+        <p class="mt-auto mb-0 rounded-[14px] bg-surface px-4 py-3.5 text-[13px] leading-[1.4] text-muted">Sem senha: você confirma com digital, rosto ou o bloqueio de tela do celular.</p>
+        """)
+}
+
+priv const INTRO: str = "m-0 text-[15px] leading-[1.45] text-muted"
+
+/// `extra` when the person already has a group or asked for one.
+pub fn view_enter(s: State, extra: bool) -> html.Html {
+    if s.form.creating { return view_create(s, extra) }
+    let hint = if s.form.code.len() < 6 { "\u{a0}" } else if s.answer(.Preview { code: s.form.code.clone() }) is .Some(.Preview { group }) {
+        if group is .Some(g) {
+            "Grupo \"${g.name}\" · ${if g.members == 1 { "1 pessoa já está dentro" } else { "${g.members} pessoas já estão dentro" }}"
+        } else { "Não achei nenhum grupo com esse código." }
+    } else { "Procurando o grupo…" }
+    let install = if extra || s.installed { html.none() } else {
+        html"""
+            <div class="mb-3 flex items-center gap-3 rounded-[14px] bg-surface px-4 py-3.5">
+                ${icon(DOWNLOAD, 22, "shrink-0 text-muted")}<span class="text-[13px] leading-[1.4] text-muted">Adicione à tela inicial pra abrir como app e funcionar sem sinal na academia.</span>
+            </div>
+            """
+    }
+    screen(html"""
+        ${if extra { html"<div class=\"-mt-2\">${back_link("#/convidar", "Voltar para o grupo")}</div>" } else { html.none() }}
+        <div class="flex flex-col gap-1.5 ${pick(extra, "pt-2", "pt-6")}">
+            ${eyebrow(html"${pick(extra, "Mais um grupo", "Falta só o grupo")}")}${title("Entrar no grupo")}
+            <p class="$INTRO">Peça o código de 6 letras pra quem criou o grupo. O admin aceita seu pedido.</p>
+        </div>
+        <form${on(.EnterGroup)} class="mt-7 flex flex-1 flex-col gap-[18px]">
+            ${field("codigo", "Código do grupo", .GroupCode, s.form.code, "autocomplete=\"off\" autocapitalize=\"characters\" required", "h-16 text-center font-display text-4xl font-bold tracking-[0.3em] uppercase", html"$hint")}
+            ${nickname_field(s)}
+            <div class="mt-auto flex flex-col gap-1 pt-6">
+                $install${error_note(s.error)}
+                ${submit_button("Pedir pra entrar", s.busy || s.form.code.len() != 6 || s.nickname.trim() == "")}
+                ${text_button("Criar um grupo novo (você vira admin)", .NewGroup { yes: true })}
+                ${text_button("Treinar sozinho, sem grupo", .TrainAlone, "text-lime", s.busy)}
+                ${if extra { html.none() } else { sign_out_button() }}
+            </div>
+        </form>
+        """)
+}
+
+priv fn view_create(s: State, extra: bool) -> html.Html {
+    let facts = ["Só você monta e publica o treino de cada dia.", "Você também treina e entra no ranking como todo mundo.", "Quem tiver o código pede pra entrar, e você aceita ou recusa."]
+    screen(html"""
+        <div class="-mt-2 flex items-center justify-between">
+            <button type="button" aria-label="Voltar para entrar com código"${on(.NewGroup { yes: false })} class="-ml-2 flex h-11 w-11 items-center justify-center text-chalk">${icon(LEFT, 24)}</button>
+            ${eyebrow(html"Passo 1 de 2")}<span class="w-11"></span>
+        </div>
+        <div class="flex flex-col gap-1.5 pt-2">
+            ${title("Criar grupo")}<p class="$INTRO">Dê um nome pra disputa. O código de convite aparece no próximo passo.</p>
+        </div>
+        <form${on(.EnterGroup)} class="mt-7 flex flex-1 flex-col gap-[18px]">
+            ${field("grupo", "Nome do grupo", .GroupName, s.form.name, "maxlength=\"24\" autocomplete=\"off\" required", "text-lg font-semibold")}
+            ${nickname_field(s)}
+            <div class="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+                <span class="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Você vira o admin</span>
+                ${[admin_fact(fact) for fact in facts]}
+            </div>
+            <div class="mt-auto flex flex-col gap-1 pt-6">
+                ${error_note(s.error)}
+                ${submit_button("Criar grupo", s.busy || s.form.name.trim() == "" || s.nickname.trim() == "")}
+                ${if extra { html.none() } else { sign_out_button() }}
+            </div>
+        </form>
+        """)
+}
+
+priv fn nickname_field(s: State) -> html.Html {
+    field("apelido-placar", "Seu apelido no placar", .Nickname, s.nickname, "maxlength=\"16\" autocomplete=\"nickname\" required")
+}
+
+priv fn admin_fact(text: str) -> html.Html {
+    html"""
+        <div class="flex items-start gap-2.5 text-sm leading-[1.4]">${icon(CHECK, 18, "mt-px shrink-0 text-lime", "2.5")}<span>$text</span></div>
+        """
+}

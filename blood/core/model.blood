@@ -76,6 +76,10 @@ pub struct WaitingFor { pub group_id: i64, pub name: str }
 @derive(std.Json, std.Eq, std.Show)
 pub struct JoinRequest { pub id: i64, pub nickname: str }
 
+/// What someone holding a group's code sees before asking to join.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Preview { pub name: str, pub members: i64 }
+
 @derive(std.Json, std.Eq, std.Show)
 pub struct Planned { pub date: str, pub published: bool }
 

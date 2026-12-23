@@ -1,0 +1,2 @@
+/// Safe HTML from `html"..."` strings.
+Package { name: "html", version: "0.1.0", entry: "html" }

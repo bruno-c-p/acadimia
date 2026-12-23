@@ -1,0 +1,92 @@
+/// Which screen is open, and what floats over it.
+namespace app
+
+/// The whole page, inside `#root`.
+pub fn State.view(s: State) -> html.Html { html"${view_screen(s)}${update_banner(s)}${record_toast(s)}${view_sheet(s)}" }
+
+priv fn view_screen(s: State) -> html.Html {
+    if s.user is .None { return view_sign_in(s) }
+    if s.entering() is .Some(extra) { return view_enter(s, extra) }
+    if s.group == 0 { return if s.groups() is .None { view_loading(s) } else { view_waiting(s) } }
+    let today = s.day(s.today) ?? return view_loading(s)
+    let day = today ?? return view_removed()
+    match s.route {
+        .Today => view_today(s, day),
+        .Ranking => if day.group.solo { view_today(s, day) } else { view_ranking(s, day) },
+        .Profile => view_profile(s, day),
+        .Admin { .. } => if day.is_admin { view_admin(s, day) } else { view_today(s, day) },
+        .Import => if day.group.solo { view_import(s) } else { view_today(s, day) },
+        .Invite | .Groups => view_group(s, day),
+        .Exercise { name } => view_exercise(s, name),
+        .Day { date, user } => {
+            let other = s.day(date) ?? return view_loading(s)
+            if other is .Some(d) { view_past(s, d, date, user) } else { view_not_member() }
+        }
+        .Log { .. } | .Fix { .. } => view_open_log(s),
+    }
+}
+
+priv fn view_open_log(s: State) -> html.Html {
+    let target = s.log_target() ?? return view_loading(s)
+    let found = s.day(target.date) ?? return view_loading(s)
+    let day = found ?? return view_not_member()
+    // The rows are filled as soon as everything they start from has arrived.
+    if s.log.key == "" && day.exercise(target.exercise) is .Some(_) && log_person(day, target) is .Some(_) { return view_loading(s) }
+    view_log(s, day, target)
+}
+
+/// Whether the screen to join or make a group is open, and if so, whether the person has others.
+pub fn State.entering(s: State) -> Option<bool> {
+    let groups = s.groups() ?? return .None
+    let nothing = groups.len() == 0 && s.asked_to_join().len() == 0
+    if nothing { return .Some(false) }
+    if s.route is .Groups { .Some(true) } else { .None }
+}
+
+priv fn view_loading(s: State) -> html.Html {
+    let body = bones(["h-11", "h-[92px]", "h-[70px]", "h-[70px]", "h-[70px]", "h-[70px]"])
+    match s.route {
+        .Today => tab_screen(.Today, false, false, body),
+        .Ranking => tab_screen(.Ranking, false, false, body),
+        .Profile => tab_screen(.Profile, false, false, body),
+        .Admin { .. } => tab_screen(.Admin, true, false, body),
+        _ => screen(body),
+    }
+}
+
+priv fn view_removed() -> html.Html {
+    screen(html"<div class=\"m-auto flex flex-col gap-2\">${error_note(.Some("Você não está mais neste grupo."))}${sign_out_button()}</div>")
+}
+
+priv fn view_not_member() -> html.Html {
+    screen(html"${back_link("#/perfil", "Voltar para o perfil")}${error_note(.Some("Você não está mais neste grupo."))}")
+}
+
+priv const TOAST: str = "toast-top pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+
+priv fn update_banner(s: State) -> html.Html {
+    if !s.update_found { return html.none() }
+    html"""
+        <div id="update-banner" class="$TOAST">
+            <div role="status" class="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-line-strong bg-surface-2 py-2.5 pr-2.5 pl-4 shadow-lg shadow-black/40">
+                <p class="m-0 flex-1 text-sm leading-snug text-chalk"><span class="font-semibold">Nova versão disponível.</span> <span class="text-muted">Atualize pra ver as novidades.</span></p>
+                <button type="button"${on(.Reload)} class="h-10 shrink-0 rounded-xl bg-lime px-4 font-display text-[17px] font-bold tracking-[0.03em] text-ink uppercase">Atualizar</button>
+            </div>
+        </div>
+        """
+}
+
+priv fn record_toast(s: State) -> html.Html {
+    let r = s.record ?? return html.none()
+    html"""
+        <div id="record-toast" class="$TOAST">
+            <button type="button" role="status"${on(.HideRecord)} class="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-lime py-3 pr-4 pl-4 text-left text-ink shadow-lg shadow-black/40">
+                <span aria-hidden="true" class="font-display text-[34px] leading-none font-bold">PR</span>
+                <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate text-[15px] font-semibold">Recorde novo em ${mid_sentence(r.name)}!</span>
+                    <span class="text-[13px]">${lift_text(r.set)}. Antes: ${lift_text(r.before)}.</span>
+                </span>
+            </button>
+        </div>
+        """
+}

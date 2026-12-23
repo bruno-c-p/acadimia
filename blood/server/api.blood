@@ -1,0 +1,85 @@
+/// Answers calls: makes the change, then reads what the screen asked for.
+namespace server
+
+/// Whose screens a change made old.
+@derive(std.Eq, std.Show)
+pub enum Audience {
+    Nobody,
+    Group { id: i64 },
+    /// The group, and someone who is not in it (anymore, or yet).
+    GroupAnd { id: i64, person: i64 },
+}
+
+pub struct Handled { pub reply: core.Reply, pub audience: Audience }
+
+/// Makes the call's change and reads its asks. A refused change still gets its asks answered, so the screen ends up right.
+pub fn handle_call(user: i64, call: core.Call) -> Handled needs { sql.Db, std.sys.Random } fails { sql.Error, std.os.Errno } {
+    let outcome = core.Outcome.Done
+    let audience = Audience.Nobody
+    if call.change is .Some(change) {
+        try {
+            // One transaction, so a change that fails halfway leaves nothing behind.
+            let done = sql.tx_write { t => provide { sql.InTx(t.id()) } { make_change(user, call.group, change)? } }?
+            outcome = done.0
+            audience = done.1.clone()
+        } catch { Refused { why } => outcome = .Refused { why }, _ => ? }
+    }
+    let answers: Vec<core.Answer> = []
+    for ask in call.asks { answers.push(read_answer(user, call.group, ask)?) }
+    Handled { reply: core.Reply { user, outcome, answers }, audience }
+}
+
+priv fn make_change(user: i64, group: i64, change: core.Change) -> (core.Outcome, Audience) needs { sql.Db, std.sys.Random } fails { sql.Error, std.os.Errno, Refused } {
+    let here = Audience.Group { id: group }
+    match change {
+        .AddExercise { date, name, sets } => { let _ = add_exercise(user, group, date, name, sets)? }
+        .RemoveExercise { exercise } => { let _ = remove_exercise(user, exercise)? }
+        .UpdateExercise { exercise, name, sets } => { let _ = update_exercise(user, exercise, name, sets)? }
+        .MoveExercise { exercise, up } => { let _ = move_exercise(user, exercise, up)? }
+        .CopyWorkout { date, from } => { let _ = copy_workout(user, group, date, from)? }
+        .Publish { date } => publish_workout(user, group, date)?,
+        .SaveSets { exercise, person, sets } => return (.Done, .Group { id: save_sets(user, exercise, person, sets)? }),
+        .Import { days } => return (import_days(user, group, days)?, here),
+        .CreateGroup { name, nickname } => return (.Entered { group: create_group(user, name, nickname)?, pending: false }, .Nobody),
+        .CreateSolo { nickname } => return (.Entered { group: create_solo(user, nickname)?, pending: false }, .Nobody),
+        .JoinGroup { code, nickname } => {
+            let entered = join_group(user, code, nickname)?
+            let joined = if entered is .Entered { group: id, .. } { id } else { group }
+            return (entered, .Group { id: joined })
+        }
+        .Rename { nickname } => rename_me(user, group, nickname)?,
+        .CancelRequest { group: asked } => {
+            cancel_request(user, asked)?
+            return (.Done, .Group { id: asked })
+        }
+        .AnswerRequest { request, accept } => {
+            let (id, person) = answer_request(user, request, accept)?
+            return (.Done, .GroupAnd { id, person })
+        }
+        .Leave => { let _ = leave_group(user, group)? }
+        .RemoveMember { person } => {
+            remove_member(user, group, person)?
+            return (.Done, .GroupAnd { id: group, person })
+        }
+        .TransferAdmin { person } => transfer_admin(user, group, person)?,
+    }
+    (.Done, here)
+}
+
+pub fn read_answer(user: i64, group: i64, ask: core.Ask) -> core.Answer needs { sql.Db } fails { sql.Error } {
+    match ask {
+        .Groups => .Groups { mine: my_groups(user)?, waiting: waiting_for(user)? },
+        .Day { date } => .Day { day: read_day(user, group, date)? },
+        .Loads { date } => .Loads { loads: read_loads(user, group, date)? },
+        .Records { date } => .Records { records: read_records(user, group, date)? },
+        .Totals { from, to } => .Totals { totals: read_totals(user, group, from, to)? },
+        .Planned { from, to } => .Planned { days: read_planned(user, group, from, to)? },
+        .Recent { before } => .Recent { days: read_recent(user, group, before)? },
+        .Names => .Names { names: read_names(user, group)? },
+        .Requests => .Requests { requests: requests_for(user, group)? },
+        .Profile { today } => .Profile { profile: read_profile(user, group, today)? },
+        .Exercise { name, today } => .Exercise { history: read_exercise(user, group, name, today)? },
+        .Recap { from, to } => .Recap { recap: read_recap(user, group, from, to)? },
+        .Preview { code } => .Preview { group: preview_group(code)? },
+    }
+}

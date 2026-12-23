@@ -1,0 +1,248 @@
+/// Everything the app knows.
+namespace app
+
+/// An answer from the server, kept to draw a screen at once. It is fresh when nothing changed since: its version is the
+/// state's. An older one is drawn while a new one is on its way.
+@derive(std.Eq, std.Show)
+pub struct Cached { pub answer: core.Answer, pub version: i64 }
+
+/// What the phone keeps of an answer. It opens the app at once, and offline, until the day ends.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Kept { pub on: str, pub answer: core.Answer }
+
+/// Rows typed and not saved. `base` is what was saved when typing began: if that changes, the draft is dropped.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Draft { pub user: i64, pub exercise: i64, pub date: str, pub base: str, pub rows: Vec<core.Row> }
+
+/// Sets saved on this phone that the server has not taken yet. They wait for the person who logged them.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Waiting { pub user: i64, pub pending: core.Pending }
+
+@derive(std.Eq, std.Show)
+pub struct NewRecord { pub name: str, pub set: core.Lift, pub before: core.Lift }
+
+/// What to do when a call comes back.
+@derive(std.Eq, std.Show)
+pub enum Then {
+    Nothing,
+    SetsSent { waiting: Waiting },
+    SetsFixed { stay: bool, back: str },
+    Added,
+    Edited,
+    CopiedWorkout,
+    Removed { exercise: i64 },
+    Repeated { date: str },
+    Renamed { nickname: str },
+    /// Joined or made a group. Opens the address `to`, or the groups when it still depends on the admin.
+    Entered { to: str, extra: bool },
+    MemberDone,
+    Left,
+    Imported,
+}
+
+@derive(std.Eq, std.Show)
+pub struct InFlight {
+    pub id: i64,
+    pub group: i64,
+    pub asks: Vec<core.Ask>,
+    pub then: Then,
+    /// The state's version when it was sent.
+    pub version: i64,
+    /// Whether it changes something.
+    pub changes: bool,
+}
+
+/// What is typed in the logging screen.
+@derive(std.Eq, std.Show)
+pub struct LogForm {
+    /// Which sets these are. The rows are filled once per screen, when its data is there.
+    pub key: str = "",
+    pub rows: Vec<core.Row> = [], pub base: str = "", pub saved: bool = false,
+}
+
+@derive(std.Eq, std.Show)
+pub struct Editing { pub exercise: i64, pub name: str, pub sets: i64 }
+
+@derive(std.Eq, std.Show)
+pub struct Removing {
+    pub exercise: i64,
+    pub name: str,
+    /// Past the time to undo: stays hidden while the server removes it.
+    pub sent: bool = false,
+}
+
+/// The workout builder.
+@derive(std.Eq, std.Show)
+pub struct AdminForm {
+    pub date: str = "",
+    pub name: str = "",
+    pub sets: i64 = 3,
+    pub editing: Option<Editing> = .None,
+    pub copying: bool = false,
+    pub removing: Option<Removing> = .None,
+}
+
+@derive(std.Eq, std.Show)
+pub struct GroupForm { pub creating: bool = false, pub code: str = "", pub name: str = "" }
+
+@derive(std.Eq, std.Show)
+pub struct MemberMenu { pub person: i64, pub ask: Option<MemberAsk> }
+
+@derive(std.Eq, std.Show)
+pub enum ImportStep {
+    Pick,
+    Ready { file: core.HevyImport },
+    Sending { file: core.HevyImport, sent: u64, imported: i64, skipped: i64 },
+    Done { imported: i64, skipped: i64 },
+}
+
+/// The sheet that slides up with a picture to share.
+@derive(std.Eq, std.Show)
+pub enum Sheet {
+    /// The day as it was when the sheet opened, so the picture does not change under the finger.
+    Share { day: core.Day, date: str, span: Option<Span>, shape: Shape },
+    Recap { period: str, shape: Shape },
+}
+
+@derive(std.Eq, std.Show)
+pub enum Picture { Drawing, Ready { url: str }, Failed }
+
+pub struct State {
+    pub today: str,
+    pub user: Option<i64>,
+    /// The open group, or 0 before there is one.
+    pub group: i64,
+    pub route: core.Route,
+    pub cache: Map<str, Cached>,
+    pub in_flight: Vec<InFlight>,
+    pub calls: i64,
+    /// Goes up whenever something may have changed in the group.
+    pub version: i64,
+    /// Whether requests wait a little because the last one failed.
+    pub paused: bool,
+    pub online: bool,
+    /// Whether the server has answered since the app opened.
+    pub connected: bool,
+    pub waiting: Vec<Waiting>,
+    pub rejected: Option<core.Refusal>,
+    pub drafts: Vec<Draft>,
+    pub record: Option<NewRecord>,
+    pub update_found: bool,
+    pub installed: bool,
+    pub can_share: bool,
+    pub can_share_files: bool,
+
+    // What the open screen is doing.
+    pub busy: bool,
+    pub error: Option<str>,
+    pub username: str,
+    pub nickname: str,
+    pub log: LogForm,
+    pub span: Span,
+    pub admin: AdminForm,
+    pub repeating: bool,
+    pub renaming: bool,
+    pub import_step: ImportStep,
+    pub form: GroupForm,
+    pub menu: Option<MemberMenu>,
+    pub leaving: bool,
+    pub copied: bool,
+    pub sheet: Option<Sheet>,
+    pub pictures: Map<str, Picture>,
+    pub note: Option<str>,
+
+    pub effects: Vec<Effect>,
+}
+
+/// What the page says about itself when the app starts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Start {
+    pub today: str,
+    pub hash: str,
+    pub code: str,
+    pub online: bool,
+    pub installed: bool,
+    pub can_share: bool,
+    pub can_share_files: bool,
+    pub group: i64,
+    pub nickname: str,
+    /// What the phone kept from before.
+    pub kept: Vec<Item>,
+    /// What came with the page. Missing when the page opened from the phone's own copy.
+    pub boot: Option<Boot>,
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Item { pub key: str, pub value: str }
+
+/// The answers the server put in the page. No `user` when nobody is signed in.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Boot { pub user: Option<i64>, pub group: i64, pub asks: Vec<core.Ask>, pub answers: Vec<core.Answer> }
+
+pub fn State.new(start: Start) -> State {
+    State {
+        today: start.today.clone(), user: .None, group: start.group, route: core.parse_route(start.hash),
+        cache: Map.new(), in_flight: [], calls: 0, version: 0, paused: false, online: start.online, connected: false,
+        waiting: [], rejected: .None, drafts: [], record: .None, update_found: false,
+        installed: start.installed, can_share: start.can_share, can_share_files: start.can_share_files,
+        busy: false, error: .None, username: "", nickname: start.nickname.clone(), log: LogForm {}, span: .Today,
+        admin: AdminForm { date: start.today.clone() }, repeating: false, renaming: false, import_step: .Pick,
+        form: GroupForm { code: clean_code(start.code) }, menu: .None, leaving: false, copied: false,
+        sheet: .None, pictures: Map.new(), note: .None, effects: [],
+    }
+}
+
+/// Group codes are six capital letters or digits.
+pub fn clean_code(text: str) -> str {
+    let out = ""
+    for c in std.text.upper(text).chars() { if (c >= 65 && c <= 90) || (c >= 48 && c <= 57) { out.push_scalar(c) } }
+    core.clip(out, 6)
+}
+
+pub fn ask_key(group: i64, ask: core.Ask) -> str {
+    let of = match ask { .Groups | .Preview { .. } => 0, _ => group }
+    "$of ${std.json.encode(ask)}"
+}
+
+pub fn State.answer(s: State, ask: core.Ask) -> Option<core.Answer> {
+    if s.cache.lookup_str(ask_key(s.group, ask)) is .Some(hit) { .Some(hit.answer.clone()) } else { .None }
+}
+
+pub fn State.is_fresh(s: State, ask: core.Ask) -> bool {
+    if s.cache.lookup_str(ask_key(s.group, ask)) is .Some(hit) { hit.version >= s.version } else { false }
+}
+
+pub fn State.groups(s: State) -> Option<Vec<core.MyGroup>> {
+    if s.answer(.Groups) is .Some(.Groups { mine, .. }) { .Some(mine) } else { .None }
+}
+
+pub fn State.asked_to_join(s: State) -> Vec<core.WaitingFor> {
+    if s.answer(.Groups) is .Some(.Groups { waiting, .. }) { waiting } else { [] }
+}
+
+/// A day of the group, with the sets that are still on the phone. The outer `None` is a day not loaded yet.
+pub fn State.day(s: State, date: str) -> Option<Option<core.Day>> {
+    if s.answer(.Day { date: date.clone() }) is .Some(.Day { day }) {
+        if day is .Some(d) { return .Some(.Some(core.with_pending(d, s.my_waiting()))) }
+        return .Some(.None)
+    }
+    .None
+}
+
+pub fn State.my_waiting(s: State) -> Vec<core.Pending> {
+    let user = s.user ?? return []
+    [w.pending.clone() for w in s.waiting if w.user == user]
+}
+
+pub fn State.totals(s: State, range: core.Range) -> Option<Vec<core.Total>> {
+    if s.answer(.Totals { from: range.from.clone(), to: range.to.clone() }) is .Some(.Totals { totals }) { totals } else { .None }
+}
+
+pub fn State.profile(s: State) -> Option<Option<core.Profile>> {
+    if s.answer(.Profile { today: s.today.clone() }) is .Some(.Profile { profile }) { .Some(profile) } else { .None }
+}
+
+pub fn all_time() -> core.Range { core.Range { from: core.FIRST_DAY, to: core.LAST_DAY } }
+
+/// The days a workout can be built for: today and the next four.
+pub fn State.next_days(s: State) -> Vec<str> { [core.shift_day(s.today, i.to_i64()) for i in 0..5] }

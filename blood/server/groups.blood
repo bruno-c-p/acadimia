@@ -34,24 +34,21 @@ pub fn create_solo(user: i64, nickname: str) -> i64 needs { sql.Db, std.sys.Rand
     open_group(user, "Treino solo", nick, true)?
 }
 
-@derive(std.Json, std.Eq, std.Show)
-pub struct Joined { pub group_id: i64, pub pending: bool }
-
 priv fn group_by_code(code: str) -> Option<i64> needs { sql.Db } fails { sql.Error } {
     let clean = std.text.upper(code.trim())
     sql"SELECT id FROM groups WHERE code = $clean AND solo = 0".scalar_opt<i64>()?
 }
 
 /// Asks to join. Someone already in the group only changes their nickname.
-pub fn join_group(user: i64, code: str, nickname: str) -> Joined needs { sql.Db } fails { sql.Error, Refused } {
+pub fn join_group(user: i64, code: str, nickname: str) -> core.Outcome needs { sql.Db } fails { sql.Error, Refused } {
     let nick = clean_name(nickname, core.MAX_NICKNAME)?
     let group = group_by_code(code)? ?? fail Refused { why: .GroupNotFound }
     if is_member(group, user)? {
         let _ = sql"UPDATE members SET nickname = $nick WHERE group_id = $group AND user_id = $user".exec()?
-        return Joined { group_id: group, pending: false }
+        return .Entered { group, pending: false }
     }
     let _ = sql"INSERT INTO join_requests(group_id, user_id, nickname) VALUES($group, $user, $nick) ON CONFLICT(group_id, user_id) DO UPDATE SET nickname = excluded.nickname".exec()?
-    Joined { group_id: group, pending: true }
+    .Entered { group, pending: true }
 }
 
 pub fn rename_me(user: i64, group: i64, nickname: str) needs { sql.Db } fails { sql.Error, Refused } {
@@ -78,13 +75,10 @@ pub fn answer_request(user: i64, request: i64, accept: bool) -> (i64, i64) needs
     (row.group_id, row.user_id)
 }
 
-@derive(std.Json, std.Eq, std.Show)
-pub struct Preview { pub name: str, pub members: i64 }
-
-pub fn preview_group(code: str) -> Option<Preview> needs { sql.Db } fails { sql.Error } {
+pub fn preview_group(code: str) -> Option<core.Preview> needs { sql.Db } fails { sql.Error } {
     let id = group_by_code(code)? ?? return .None
     let group = find_group(id)? ?? return .None
-    .Some(Preview { name: group.name, members: sql"SELECT count(*) FROM members WHERE group_id = $id".scalar<i64>()? })
+    .Some(core.Preview { name: group.name, members: sql"SELECT count(*) FROM members WHERE group_id = $id".scalar<i64>()? })
 }
 
 /// Leaves the group. The last one out takes everything with them. Returns whether the group is gone.

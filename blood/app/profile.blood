@@ -1,0 +1,177 @@
+namespace app
+
+pub fn view_profile(s: State, day: core.Day) -> html.Html {
+    let solo = day.group.solo
+    let profile: Option<core.Profile> = .None
+    let loading = true
+    if s.profile() is .Some(answer) {
+        loading = false
+        profile = answer
+    }
+    let nickname = ""
+    for m in day.members { if m.is_me { nickname = m.nickname.clone() } }
+    let trained = false
+    if profile is .Some(p) {
+        nickname = p.nickname.clone()
+        for d in p.days { if d.volume > 0 { trained = true } }
+    }
+    let numbers = if profile is .Some(p) { profile_numbers(p, s.today, solo) } else if loading { bones(["h-[124px]", "h-[78px]", "h-[96px]", "h-14", "h-14"]) } else { html.none() }
+    tab_screen(.Profile, day.is_admin, solo, html"""
+        ${heading(html"${day.group.name}", "Perfil")}
+        ${if s.renaming { rename_form(s) } else { profile_head(s, day, nickname) }}
+        ${if trained { recap_button(s.today) } else { html.none() }}
+        $numbers
+        <div class="mt-6 flex flex-col gap-1">
+            ${wide_link(core.day_href(s.today), pick(day.is_admin && !solo, "Corrigir séries (suas ou do grupo)", "Corrigir séries de outro dia"))}
+            ${if solo { wide_link("#/importar", "Importar treinos do Hevy") } else { html.none() }}
+            ${wide_link("#/convidar", pick(solo, "Grupos", "Grupos e convites"))}
+            ${sign_out_button()}
+        </div>
+        """)
+}
+
+priv fn profile_head(s: State, day: core.Day, nickname: str) -> html.Html {
+    let groups = if s.groups() is .Some(list) { list.len() } else { 0 }
+    let what = if day.group.solo { "treino solo" } else if groups > 1 { "em $groups grupos" } else { "${people_text(day.members.len())} no grupo" }
+    html"""
+        <div class="mt-[18px] flex items-center gap-3.5">
+            ${initials_badge(nickname, "h-16 w-16 border-2 border-lime text-2xl")}
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <span class="truncate font-display text-[30px] leading-none font-bold">$nickname</span>
+                <span class="flex items-center gap-2 text-[13px] text-muted">${when(day.is_admin && !day.group.solo, "<span class=\"rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime\">Admin</span>")}$what</span>
+            </div>
+            <button type="button" aria-label="Editar nome"${on(.EditNickname { yes: true })} class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk">
+                ${icon("M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4", 18)}
+            </button>
+        </div>
+        """
+}
+
+priv fn rename_form(s: State) -> html.Html {
+    html"""
+        <form${on(.SaveNickname)} class="mt-[18px] flex flex-col gap-3">
+            ${field("profile-nickname", "Seu nome no grupo", .Nickname, s.nickname, "maxlength=\"16\" autofocus autocomplete=\"nickname\" enterkeyhint=\"done\"", "", html"É assim que você aparece no ranking e nos cards deste grupo.")}
+            ${error_note(s.error)}
+            ${submit_button(pick(s.busy, "Salvando…", "Salvar"), s.busy || s.nickname.trim() == "")}
+            ${text_button("Cancelar", .EditNickname { yes: false }, "text-muted", s.busy)}
+        </form>
+        """
+}
+
+priv fn recap_button(today: str) -> html.Html {
+    let periods = core.recap_periods(today)
+    let label = periods.initial.clone()
+    for p in periods.list { if p.id == periods.initial { label = std.text.lower(p.label) } }
+    html"""
+        <button type="button"${on(.OpenRecap)} class="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
+            <span class="flex min-w-0 flex-1 flex-col gap-1">
+                <span class="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Retrospectiva</span>
+                <span class="font-display text-[26px] leading-none font-bold">Seu $label num card</span>
+                <span class="text-[13px] leading-[1.35] text-muted">Volume, exercício favorito, maior carga e recordes, pronto pros Stories.</span>
+            </span>
+            ${icon(RIGHT, 18, "shrink-0 text-muted")}
+        </button>
+        """
+}
+
+priv fn profile_numbers(p: core.Profile, today: str, solo: bool) -> html.Html {
+    if p.days.len() == 0 {
+        return if solo {
+            notice(html"Nenhum treino ainda. Monte o de hoje na aba Montar ou ${text_link("#/importar", "importe seu histórico do Hevy")}.", "mt-6")
+        } else {
+            notice(html"Ainda não teve treino publicado neste grupo. Seus números aparecem aqui depois do primeiro.", "mt-6")
+        }
+    }
+    let stats = core.profile_stats(p.days, today)
+    let best = if stats.best is .Some(b) { "Melhor dia: ${kg(b.volume)} em ${core.short_date(b.date)}." } else { "Nada registrado ainda." }
+    let week_ago = core.shift_day(today, -6)
+    let week = [d.volume for d in p.days if d.volume > 0 && d.date >= week_ago && d.date <= today].len()
+    let boxes = if solo {
+        [
+            stat("${stats.trained}", pick(stats.trained == 1, "treino", "treinos")),
+            stat("$week", "nos últimos 7 dias", week >= 3),
+            stat("${p.records.len()}", pick(p.records.len() == 1, "exercício", "exercícios")),
+        ].to_vec()
+    } else {
+        [
+            stat("${stats.trained}", "de ${stats.workouts} treinos"),
+            stat("${stats.streak}", pick(stats.streak == 1, "treino seguido", "seguidos"), stats.streak >= 3),
+            stat("${stats.wins}", pick(stats.wins == 1, "vez em 1º", "vezes em 1º"), stats.wins > 0),
+        ].to_vec()
+    }
+    let n = p.days.len()
+    let recent = p.days[(if n > 10 { n - 10 } else { 0 })..n]
+    let tallest: i64 = 1
+    for d in recent { if d.volume > tallest { tallest = d.volume } }
+    let history: Vec<html.Html> = []
+    for back in 1..=n {
+        let d = p.days[n - back].clone()
+        if d.volume > 0 && history.len() < 8 { history.push(history_row(d, today, solo)) }
+    }
+    let records = if p.records.len() == 0 { html.none() } else {
+        html"""
+            ${section_head("Recordes", "toque pra ver a evolução")}
+            <ul class="m-0 flex list-none flex-col gap-1.5 p-0">${[record_row(r) for r in p.records]}</ul>
+            """
+    }
+    let days = if history.len() == 0 { html.none() } else {
+        html"""
+            ${section_head("Histórico", "toque pra corrigir")}
+            <ol class="m-0 flex list-none flex-col gap-1.5 p-0">$history</ol>
+            """
+    }
+    html"""
+        <div class="mt-5 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+            <span class="text-xs font-semibold tracking-[0.08em] uppercase">${pick(solo, "Volume total", "Volume total no grupo")}</span>
+            <span class="font-display text-[56px] leading-[0.95] font-bold">${kg(stats.total)}</span>
+            <span class="text-[13px] leading-[1.35]">$best</span>
+        </div>
+        <div class="mt-2.5 grid grid-cols-3 gap-2.5">$boxes</div>
+        ${section_head("Últimos treinos", pick(solo, "", "lima = 1º lugar"))}
+        <div class="flex h-[96px] items-end gap-1.5 rounded-2xl bg-surface px-3 pt-3 pb-2" role="img" aria-label="Volume nos últimos treinos">${[volume_bar(d, tallest) for d in recent]}</div>
+        $records$days
+        """
+}
+
+priv fn volume_bar(d: core.ProfileDay, tallest: i64) -> html.Html {
+    let share = d.volume * 100 / tallest
+    let height = if d.volume <= 0 { "3px" } else if share < 6 { "6%" } else { "$share%" }
+    let color = if d.volume <= 0 { "bg-line" } else if d.position == .Some(1) { "bg-lime" } else { "bg-line-strong" }
+    html"""
+        <div class="flex h-full flex-1 flex-col items-center justify-end gap-1">
+            <div class="w-full rounded-t-md $color" style="height:$height"></div>
+            <span class="text-[10px] leading-none text-muted">${core.day_number(d.date)}</span>
+        </div>
+        """
+}
+
+priv fn record_row(r: core.NamedBest) -> html.Html {
+    html"""
+        <li>
+            <a href="${core.exercise_href(r.name)}" class="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
+                <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate text-[15px] font-semibold">${r.name}</span>
+                    <span class="text-xs text-muted">${core.short_date(r.best.date)}</span>
+                </span>
+                <span class="font-display text-[22px] font-bold">${core.load_text(r.best.lift.kg)} kg <span class="text-muted">× ${r.best.lift.reps}</span></span>
+                ${icon(RIGHT, 16, "shrink-0 text-muted")}
+            </a>
+        </li>
+        """
+}
+
+priv fn history_row(d: core.ProfileDay, today: str, solo: bool) -> html.Html {
+    let place = if solo { html.none() } else { html"<span class=\"w-9 font-display text-xl font-bold ${pick(d.position == .Some(1), "text-lime", "")}\">${d.position ?? 0}º</span>" }
+    let people = if solo { html.none() } else { html"<span class=\"text-xs text-muted\">de ${core.count(d.people, "pessoa", "pessoas")}</span>" }
+    html"""
+        <li>
+            <a href="${core.day_href(d.date)}" class="flex h-[52px] items-center gap-3 rounded-xl bg-surface px-3.5 text-chalk no-underline">
+                $place
+                <span class="flex flex-1 flex-col">
+                    <span class="text-[15px] font-semibold">${if d.date == today { "Hoje" } else { core.short_date(d.date) }}</span>$people
+                </span>
+                <span class="font-display text-[22px] font-bold">${kg(d.volume)}</span>
+            </a>
+        </li>
+        """
+}

@@ -1,0 +1,194 @@
+namespace app
+
+const TODAY: str = "2026-03-10"
+
+fn lift(kg: f64, reps: i64) -> core.Lift { core.Lift { kg, reps } }
+
+/// Ana, who runs the group, and Bia. Ana did the bench press.
+fn a_day() -> core.Day {
+    core.Day {
+        group: core.GroupInfo { name: "Turma", code: "ABC234", solo: false },
+        is_admin: true,
+        members: [
+            core.Member { user_id: 1, nickname: "Ana", is_me: true, is_admin: true },
+            core.Member { user_id: 2, nickname: "Bia <3", is_me: false, is_admin: false },
+        ].to_vec(),
+        workout: .Some(core.Workout { id: 1, date: TODAY.clone(), published: true }),
+        exercises: [core.Exercise { id: 7, name: "Supino", sets: 2 }, core.Exercise { id: 8, name: "Remada", sets: 3 }].to_vec(),
+        entries: [
+            core.Entry { exercise_id: 7, user_id: 1, set_index: 0, kg: 40.0, reps: 10 },
+            core.Entry { exercise_id: 7, user_id: 2, set_index: 0, kg: 50.0, reps: 10 },
+        ].to_vec(),
+    }
+}
+
+fn answer_for(ask: core.Ask) -> core.Answer {
+    match ask {
+        .Groups => .Groups { mine: [core.MyGroup { id: 5, name: "Turma", code: "ABC234", nickname: "Ana", is_admin: true, solo: false }].to_vec(), waiting: [] },
+        .Day { .. } => .Day { day: .Some(a_day()) },
+        .Loads { .. } => .Loads { loads: [core.LastLoad { exercise_id: 8, date: "2026-03-01", sets: [Option<core.Lift>.Some(lift(30.0, 12))].to_vec() }].to_vec() },
+        .Records { .. } => .Records { records: [core.Record { exercise_id: 8, best: core.Best { lift: lift(30.0, 12), date: "2026-03-01" } }].to_vec() },
+        .Totals { .. } => .Totals { totals: .Some([core.Total { user_id: 1, nickname: "Ana", is_me: true, volume: 40000 }].to_vec()) },
+        .Planned { .. } => .Planned { days: [] },
+        .Recent { .. } => .Recent { days: [] },
+        .Names => .Names { names: ["Supino"].to_vec() },
+        .Requests => .Requests { requests: [] },
+        .Profile { .. } => .Profile { profile: .Some(core.Profile { nickname: "Ana", is_admin: true, group_name: "Turma", days: [core.ProfileDay { date: TODAY.clone(), volume: 40000, position: .Some(2), people: 2 }].to_vec(), records: [] }) },
+        .Exercise { name, .. } => .Exercise { history: .Some(core.ExerciseHistory { name: name.clone(), points: [core.Best { lift: lift(40.0, 10), date: TODAY.clone() }].to_vec(), record: .None, sessions: [] }) },
+        .Recap { .. } => .Recap { recap: .None },
+        .Preview { .. } => .Preview { group: .None },
+    }
+}
+
+fn a_start(hash: str) -> Start {
+    Start { today: TODAY.clone(), hash: hash.clone(), code: "", online: true, installed: false, can_share: true, can_share_files: true, group: 5, nickname: "Ana", kept: [], boot: .None }
+}
+
+/// Answers every request until the app asks for nothing more. Returns how many it took.
+fn settle_calls(mut s: State, outcome: core.Outcome) -> i64 {
+    let n: i64 = 0
+    while s.in_flight.len() > 0 && n < 20 {
+        let call = s.in_flight[0].clone()
+        let answers = [answer_for(ask) for ask in call.asks]
+        s.answered(call.id, core.Reply { user: 1, outcome: if call.changes { outcome } else { .Done }, answers })
+        s.settle()
+        n += 1
+    }
+    n
+}
+
+fn opened(hash: str) -> State {
+    let start = a_start(hash)
+    start.kept = [Item { key: "blood.eu", value: "1" }].to_vec()
+    let s = State.start(start)
+    s.settle()
+    let _ = settle_calls(mut s, .Done)
+    s
+}
+
+fn shows(s: State, text: str) -> bool { s.view().to_str().contains(text) }
+
+test "nobody signed in sees the sign-in screen and asks for nothing" {
+    let s = State.start(a_start("#/"))
+    s.settle()
+    assert shows(s, "Entrar com passkey")
+    assert s.in_flight.len() == 0
+}
+
+test "the day opens with one request, and the next screens come right after" {
+    let start = a_start("#/")
+    start.kept = [Item { key: "blood.eu", value: "1" }].to_vec()
+    let s = State.start(start)
+    s.settle()
+    assert s.in_flight.len() == 1
+    assert settle_calls(mut s, .Done) <= 3
+    assert shows(s, "Bia &lt;3 lidera com 500 kg.")
+    assert s.totals(all_time()) is .Some(_)
+}
+
+test "every address draws its screen" {
+    for (hash, text) in [
+        ("#/ranking", "Compartilhar ranking"), ("#/perfil", "Volume total no grupo"), ("#/montar", "Montar treino"),
+        ("#/convidar", "ABC234"), ("#/grupos", "Mais um grupo"), ("#/exercicio/Supino", "Evolução"),
+        ("#/dia/2026-03-09", "Corrigir séries"), ("#/registrar/8", "Exercício 2 de 2"), ("#/registrar/99", "não está mais no treino de hoje"),
+        ("#/dia/2026-03-09/registrar/7/2", "Corrigindo as séries de Bia"), ("#/importar", "Treino do dia"), ("#/nada", "Treino do dia"),
+    ] {
+        let s = opened(hash)
+        assert shows(s, text)
+        assert !shows(s, "aria-busy")
+    }
+}
+
+test "sets typed offline show at once, wait, and go up when there is a signal" {
+    let s = opened("#/registrar/8")
+    s.update(.Online { yes: false })
+    s.update(.Typed { field: .Kg { row: 0 }, value: "32,5x" })
+    assert s.log.rows[0].kg == "32,5"
+    assert s.drafts.len() == 1
+    s.update(.SaveSets { stay: false })
+    assert s.waiting.len() == 1 && s.drafts.len() == 0 && s.in_flight.len() == 0
+    // The reps came from last time, and it beats the record.
+    assert s.waiting[0].pending.sets[0] == .Some(lift(32.5, 12))
+    assert shows(s, "Recorde novo em remada!")
+    s.update(.Opened { hash: "#/" })
+    assert shows(s, "1 exercício seu ainda não subiu")
+    assert shows(s, "390 kg")
+    s.update(.Online { yes: true })
+    assert s.in_flight.len() > 0
+    let _ = settle_calls(mut s, .Done)
+    assert s.waiting.len() == 0
+}
+
+test "refused sets become a draft again" {
+    let s = opened("#/registrar/8")
+    s.update(.Typed { field: .Kg { row: 0 }, value: "50" })
+    s.update(.SaveSets { stay: true })
+    assert s.waiting.len() == 1
+    let _ = settle_calls(mut s, .Refused { why: .TooManySets })
+    assert s.waiting.len() == 0 && s.drafts.len() == 1
+    assert s.rejected == .Some(.TooManySets)
+}
+
+test "a request that fails keeps the sets and tries again later" {
+    let s = opened("#/registrar/8")
+    s.update(.Typed { field: .Kg { row: 0 }, value: "50" })
+    s.update(.SaveSets { stay: true })
+    s.update(.Failed { call: s.in_flight[0].id })
+    assert s.waiting.len() == 1 && s.in_flight.len() == 0
+    s.update(.Retry)
+    assert s.in_flight.len() == 1
+}
+
+test "an answer from before a change does not count as fresh" {
+    let s = opened("#/")
+    s.update(.Changed)
+    let old = s.in_flight[0].clone()
+    s.update(.Changed)
+    s.answered(old.id, core.Reply { user: 1, outcome: .Done, answers: [answer_for(ask) for ask in old.asks] })
+    assert !s.is_fresh(.Groups)
+    let _ = settle_calls(mut s, .Done)
+    assert s.is_fresh(.Groups)
+}
+
+test "a wrong tap on remove can be undone, and leaving the screen goes through with it" {
+    let s = opened("#/montar")
+    s.update(.Remove { exercise: 7 })
+    assert !shows(s, "Editar Supino") && shows(s, "Desfazer")
+    s.update(.UndoRemove)
+    assert shows(s, "Editar Supino")
+    s.update(.Remove { exercise: 7 })
+    s.update(.Opened { hash: "#/" })
+    assert s.in_flight[0].then == .Removed { exercise: 7 }
+}
+
+test "what was kept opens the app without the server, for the same person and day" {
+    let s = opened("#/")
+    let kept: Vec<Item> = []
+    for effect in s.effects { if effect is .Store { key, value } { kept.push(Item { key: key.clone(), value: value.clone() }) } }
+    kept.push(Item { key: "blood.eu", value: "1" })
+    let start = a_start("#/")
+    start.kept = kept.clone()
+    start.online = false
+    assert shows(State.start(start), "Sem sinal: este é o placar")
+    start.today = "2026-03-11"
+    assert shows(State.start(start), "aria-busy")
+    start.today = TODAY.clone()
+    start.boot = .Some(Boot { user: .Some(2), group: 5, asks: [], answers: [] })
+    assert shows(State.start(start), "aria-busy")
+}
+
+test "the sheet draws every picture, the one on show first" {
+    let s = opened("#/")
+    s.effects = []
+    s.update(.OpenShare { span: .Some(.Today) })
+    let keys: Vec<str> = []
+    for effect in s.effects { if effect is .Draw { key, .. } { keys.push(key.clone()) } }
+    assert keys.len() == 8
+    assert keys[0] == "ranking-dia-quadrado"
+}
+
+test "a long ranking always shows me" {
+    let people = [core.Standing { user_id: i.to_i64(), nickname: "P$i", is_me: i == 9, volume: 100 - i.to_i64(), position: .Some(i.to_i64() + 1) } for i in 0..12]
+    assert visible_rows(people, 5) == [0u64, 1, 2, 9].to_vec()
+    assert visible_rows(people, 12).len() == 12
+}

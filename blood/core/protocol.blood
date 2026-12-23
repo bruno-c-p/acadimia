@@ -1,0 +1,82 @@
+/// What the screens ask the server for, and what it answers. One request carries a change and everything the screen
+/// needs afterwards, so each tap costs one round trip.
+namespace core
+
+/// Something to read. Dates are the person's own calendar days.
+@derive(std.Json, std.Eq, std.Show)
+pub enum Ask {
+    Groups,
+    Day { date: str },
+    Loads { date: str },
+    Records { date: str },
+    Totals { from: str, to: str },
+    Planned { from: str, to: str },
+    Recent { before: str },
+    Names,
+    Requests,
+    Profile { today: str },
+    Exercise { name: str, today: str },
+    Recap { from: str, to: str },
+    Preview { code: str },
+}
+
+/// The answer to an `Ask`, in the variant of the same name. `None` means the person cannot see it.
+@derive(std.Json, std.Eq, std.Show)
+pub enum Answer {
+    Groups { mine: Vec<MyGroup>, waiting: Vec<WaitingFor> },
+    Day { day: Option<Day> },
+    Loads { loads: Vec<LastLoad> },
+    Records { records: Vec<Record> },
+    Totals { totals: Option<Vec<Total>> },
+    Planned { days: Vec<Planned> },
+    Recent { days: Vec<Recent> },
+    Names { names: Vec<str> },
+    Requests { requests: Vec<JoinRequest> },
+    Profile { profile: Option<Profile> },
+    Exercise { history: Option<ExerciseHistory> },
+    Recap { recap: Option<Recap> },
+    Preview { group: Option<Preview> },
+}
+
+/// Something to do in a group.
+@derive(std.Json, std.Eq, std.Show)
+pub enum Change {
+    AddExercise { date: str, name: str, sets: i64 },
+    RemoveExercise { exercise: i64 },
+    UpdateExercise { exercise: i64, name: str, sets: i64 },
+    MoveExercise { exercise: i64, up: bool },
+    CopyWorkout { date: str, from: str },
+    Publish { date: str },
+    /// `person` is who the sets belong to when an admin fixes someone else's.
+    SaveSets { exercise: i64, person: Option<i64>, sets: Vec<Option<Lift>> },
+    Import { days: Vec<ImportDay> },
+    CreateGroup { name: str, nickname: str },
+    CreateSolo { nickname: str },
+    JoinGroup { code: str, nickname: str },
+    Rename { nickname: str },
+    CancelRequest { group: i64 },
+    AnswerRequest { request: i64, accept: bool },
+    Leave,
+    RemoveMember { person: i64 },
+    TransferAdmin { person: i64 },
+}
+
+@derive(std.Json, std.Eq, std.Show, Copy)
+pub enum Outcome {
+    Done,
+    /// The group that was made or joined. When `pending`, its admin still has to accept.
+    Entered { group: i64, pending: bool },
+    Imported { imported: i64, skipped: i64 },
+    Refused { why: Refusal },
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Call { pub group: i64, pub change: Option<Change>, pub asks: Vec<Ask> }
+
+/// `answers` are in the order of the call's `asks`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Reply { pub user: i64, pub outcome: Outcome, pub answers: Vec<Answer> }
+
+/// Everything all of a group's history falls between.
+pub const FIRST_DAY: str = "0000-00-00"
+pub const LAST_DAY: str = "9999-99-99"

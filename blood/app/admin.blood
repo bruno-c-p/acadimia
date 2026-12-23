@@ -1,0 +1,183 @@
+/// Building a day's workout.
+namespace app
+
+pub fn view_admin(s: State, today: core.Day) -> html.Html {
+    let date = s.admin.date.clone()
+    let solo = today.group.solo
+    let day: Option<core.Day> = .None
+    if s.day(date) is .Some(.Some(d)) { day = .Some(d) }
+    let removing: i64 = if s.admin.removing is .Some(r) { r.exercise } else { 0 }
+    let exercises: Vec<core.Exercise> = []
+    let status = ""
+    if day is .Some(d) {
+        exercises = [e.clone() for e in d.exercises if e.id != removing]
+        if !solo && d.workout is .Some(w) { status = pick(w.published, " · publicado", " · rascunho") }
+    }
+    let n = exercises.len()
+    let list = if day is .None { bones(["h-[60px]", "h-[60px]", "h-[60px]"]) } else if n == 0 {
+        html"<p class=\"m-0 rounded-[14px] bg-surface px-4 py-3.5 text-sm text-muted\">Nenhum exercício neste dia ainda. Adicione o primeiro abaixo.</p>"
+    } else {
+        html"""
+            <ul class="m-0 flex list-none flex-col gap-2 p-0">${[admin_row(s, exercises[i], i == 0, i == n - 1) for i in 0..n]}</ul>
+            """
+    }
+    tab_screen(.Admin, true, solo, html"""
+        ${heading(html"${pick(solo, "Treino solo", "Só o admin vê esta aba")}", "Montar treino")}
+        <div role="group" aria-label="Dia do treino" class="mt-4 grid grid-cols-5 gap-1.5">
+            ${[day_button(s, d, .PickDay { date: d.clone() }, d == date, "text-muted") for d in s.next_days()]}
+        </div>
+        <div class="mt-5 mb-2.5">${section_label("${core.long_date(date)} · ${exercises_text(n)}$status")}</div>
+        $list
+        ${if s.admin.copying { copy_list(s, n > 0) } else { copy_button(s.busy) }}
+        ${new_exercise(s)}
+        <div class="mt-4 flex flex-col gap-2">${error_note(s.error)}${finish(s, day, n, solo)}</div>
+        ${undo_toast(s.admin.removing)}
+        """)
+}
+
+priv fn finish(s: State, day: Option<core.Day>, exercises: u64, solo: bool) -> html.Html {
+    let d = day ?? return html.none()
+    let today = s.admin.date == s.today
+    if solo {
+        if exercises == 0 { return html.none() }
+        return html"""
+            <a href="#/" class="$PRIMARY no-underline">${pick(today, "Bora treinar", "Pronto")}</a>
+            """
+    }
+    if d.workout is .Some(w) {
+        if w.published { return html"<p class=\"m-0 text-center text-[13px] text-muted\">Treino publicado. Exercícios novos aparecem pra todo mundo na hora.</p>" }
+    }
+    primary_button("Publicar treino de ${if today { "hoje" } else { core.weekday_name(s.admin.date) }}", .Publish, s.busy || exercises == 0)
+}
+
+priv fn admin_row(s: State, e: core.Exercise, first: bool, last: bool) -> html.Html {
+    if s.admin.editing is .Some(edit) { if edit.exercise == e.id { return edit_exercise(s, e, edit) } }
+    html"""
+        <li class="flex h-[60px] items-center rounded-[14px] bg-surface pr-1">
+            <button type="button" aria-label="Editar ${e.name}"${on(.Edit { exercise: e.id })}${when(s.busy, " disabled")} class="flex h-full min-w-0 flex-1 flex-col items-start justify-center gap-0.5 pl-4 text-left">
+                <span class="w-full truncate text-base font-semibold">${e.name}</span>
+                <span class="text-xs text-muted">${sets_text(e.sets)} · toque pra editar</span>
+            </button>
+            ${icon_button("Subir ${e.name}", "M6 15l6-6 6 6", .Move { exercise: e.id, up: true }, s.busy || first)}
+            ${icon_button("Descer ${e.name}", "M6 9l6 6 6-6", .Move { exercise: e.id, up: false }, s.busy || last)}
+            ${icon_button("Remover ${e.name}", "M6 6l12 12M18 6L6 18", .AskRemove { exercise: e.id }, s.busy)}
+        </li>
+        """
+}
+
+priv fn icon_button(label: str, d: str, msg: Msg, disabled: bool) -> html.Html {
+    html"""
+        <button type="button" aria-label="$label"${on(msg)}${when(disabled, " disabled")} class="flex h-11 w-10 shrink-0 items-center justify-center text-muted disabled:opacity-30">${icon(d)}</button>
+        """
+}
+
+priv fn edit_exercise(s: State, e: core.Exercise, edit: Editing) -> html.Html {
+    let choices: Vec<i64> = [1, 2, 3, 4, 5, 6]
+    if e.sets > 6 { choices.push(e.sets) }
+    let name = edit.name.trim()
+    let same = name == e.name && edit.sets == e.sets
+    html"""
+        <li class="m-0 list-none">
+            <form${on(.SaveEdit)} class="flex flex-col gap-2.5 rounded-[14px] border-2 border-lime bg-surface p-3">
+                <label for="editar-exercicio" class="$EYEBROW">Editar exercício</label>
+                <input id="editar-exercicio" type="text" value="${edit.name}"${typed(.EditedExercise)} maxlength="40" autocomplete="off" autofocus class="h-12 rounded-xl border border-line-strong bg-ink px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime">
+                ${if edit.name == e.name { html.none() } else { suggestions(s, edit.name, true) }}
+                ${set_choices(choices, edit.sets, true)}
+                <span class="text-xs text-muted">As séries já lançadas continuam valendo.</span>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button"${on(.StopEditing)} class="h-11 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk">Cancelar</button>
+                    <button type="submit"${when(s.busy || name == "" || same, " disabled")} class="h-11 rounded-[10px] bg-lime text-sm font-semibold text-ink disabled:bg-surface-2 disabled:text-muted">Salvar</button>
+                </div>
+            </form>
+        </li>
+        """
+}
+
+priv fn new_exercise(s: State) -> html.Html {
+    html"""
+        <form${on(.AddExercise)} class="mt-3.5 flex flex-col gap-2.5 rounded-2xl border border-dashed border-line-strong p-3.5">
+            <label for="novo-exercicio" class="$EYEBROW">Novo exercício</label>
+            <input id="novo-exercicio" type="text" value="${s.admin.name}"${typed(.NewExercise)} placeholder="Ex.: Supino reto" maxlength="40" autocomplete="off" class="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-chalk outline-none focus:border-2 focus:border-lime">
+            ${suggestions(s, s.admin.name, false)}
+            ${set_choices([1, 2, 3, 4, 5, 6], s.admin.sets, false)}
+            <button type="submit"${when(s.busy || s.admin.name.trim() == "", " disabled")} class="h-11 rounded-[10px] bg-surface-2 text-sm font-semibold text-chalk disabled:text-muted">Adicionar ao treino</button>
+        </form>
+        """
+}
+
+priv fn suggestions(s: State, typed_name: str, editing: bool) -> html.Html {
+    let used: Vec<str> = if s.answer(.Names) is .Some(.Names { names }) { names } else { [] }
+    let names = core.suggest_names(typed_name, used)
+    if names.len() == 0 { return html.none() }
+    let buttons = [name_button(name, if editing { Msg.PickEditedName { name: name.clone() } } else { Msg.PickName { name: name.clone() } }) for name in names]
+    html"""
+        <div role="group" aria-label="Nomes que você já usou" class="flex flex-col gap-1.5">
+            <span class="text-xs text-muted">Já usou um destes? Escolha pra juntar o histórico.</span>
+            <div class="flex flex-wrap gap-1.5">$buttons</div>
+        </div>
+        """
+}
+
+priv fn name_button(name: str, msg: Msg) -> html.Html {
+    html"""
+        <button type="button"${on(msg)} class="h-10 max-w-full truncate rounded-full border border-line-strong bg-surface-2 px-3.5 text-sm font-semibold text-chalk">$name</button>
+        """
+}
+
+priv fn set_choices(choices: [i64], value: i64, editing: bool) -> html.Html {
+    let buttons = [set_choice(n, n == value, if editing { Msg.PickEditedSets { sets: n } } else { Msg.PickSets { sets: n } }) for n in choices]
+    html"""
+        <div role="group" aria-label="Número de séries" class="flex flex-col gap-1.5">
+            <span aria-hidden="true" class="text-xs text-muted">Séries</span>
+            <div class="grid auto-cols-fr grid-flow-col gap-1.5">$buttons</div>
+        </div>
+        """
+}
+
+priv fn set_choice(n: i64, open: bool, msg: Msg) -> html.Html {
+    html"""
+        <button type="button" aria-pressed="$open" aria-label="${sets_text(n)}"${on(msg)} class="h-11 rounded-[10px] font-display text-xl font-bold ${pick(open, "bg-lime text-ink", "border border-line-strong text-chalk")}">$n</button>
+        """
+}
+
+priv fn copy_button(busy: bool) -> html.Html {
+    html"""
+        <button type="button"${on(.ShowCopies { yes: true })}${when(busy, " disabled")} class="mt-3.5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong text-sm font-semibold text-chalk">
+            ${icon("M9 9h11v11H9zM5 15H4V4h11v1", 18)}Copiar de outro dia
+        </button>
+        """
+}
+
+priv fn copy_list(s: State, has_exercises: bool) -> html.Html {
+    let body = bones(["h-[58px]", "h-[58px]", "h-[58px]"])
+    let after = html.none()
+    if s.answer(.Recent { before: s.admin.date.clone() }) is .Some(.Recent { days }) {
+        body = if days.len() == 0 { html"<p class=\"m-0 text-sm text-muted\">Nenhum treino antes deste dia pra copiar.</p>" } else { html"${[copy_row(d, s.busy) for d in days]}" }
+        if has_exercises && days.len() > 0 { after = html"<span class=\"text-xs text-muted\">Os exercícios entram depois dos que já estão aqui.</span>" }
+    }
+    html"""
+        <div class="mt-3.5 flex flex-col gap-2 rounded-2xl border border-line-strong p-3.5">${closable("Copiar de outro dia", .ShowCopies { yes: false })}$body$after</div>
+        """
+}
+
+priv fn copy_row(d: core.Recent, busy: bool) -> html.Html {
+    html"""
+        <button type="button"${on(.CopyFrom { date: d.date.clone() })}${when(busy, " disabled")} class="flex flex-col items-start gap-0.5 rounded-xl bg-surface px-3.5 py-2.5 text-left">
+            <span class="text-sm font-semibold">${core.short_date(d.date)} · ${exercises_text(d.exercises.len())}</span>
+            <span class="line-clamp-2 text-xs text-muted">${std.text.join([e.name.clone() for e in d.exercises], ", ")}</span>
+        </button>
+        """
+}
+
+priv fn undo_toast(removing: Option<Removing>) -> html.Html {
+    let r = removing ?? return html.none()
+    if r.sent { return html.none() }
+    html"""
+        <div class="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-3">
+            <div role="status" class="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-chalk py-1.5 pr-1.5 pl-4 text-ink shadow-lg shadow-black/40">
+                <span class="min-w-0 flex-1 truncate text-sm font-semibold">${r.name} removido.</span>
+                <button type="button"${on(.UndoRemove)} class="press h-11 shrink-0 rounded-xl bg-ink px-4 text-sm font-semibold text-lime">Desfazer</button>
+            </div>
+        </div>
+        """
+}

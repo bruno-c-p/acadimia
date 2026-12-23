@@ -1,0 +1,59 @@
+/// Bringing in workouts exported by the Hevy app.
+namespace app
+
+pub fn view_import(s: State) -> html.Html {
+    let (body, end) = match s.import_step {
+        .Pick => (html"""
+            <label class="mt-6 flex h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-[15px] font-semibold text-chalk">
+                ${icon(UPLOAD, 26)}Escolher o arquivo .csv<input type="file" data-csv accept=".csv,text/csv" class="sr-only">
+            </label>
+            """, html.none()),
+        .Ready { file } => (import_preview(file), html"${primary_button("Importar ${days_text(file.days.len().to_i64())}", .StartImport)}${text_button("Escolher outro arquivo", .PickAgain, "text-muted")}"),
+        .Sending { file, sent, .. } => (import_preview(file), primary_button("Importando… $sent de ${file.days.len()}", .StartImport, true)),
+        .Done { imported, skipped } => (html"""
+            <div class="mt-6 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
+                <span class="font-display text-[44px] leading-[0.95] font-bold">${days_text(imported)}</span>
+                <span class="text-[13px] leading-[1.35]">${pick(imported > 0, "de treino importados. Seus recordes e o histórico já estão no perfil.", "novos: esses treinos já estavam aqui.")}${if skipped > 0 { " ${core.count(skipped, "dia já tinha", "dias já tinham")} treino aqui e ficou como estava." } else { "" }}</span>
+            </div>
+            """, html"""
+            <a href="#/perfil" class="flex h-14 items-center justify-center rounded-2xl bg-chalk font-display text-[22px] font-bold tracking-[0.03em] text-ink uppercase no-underline">Ver meu perfil</a>
+            """),
+    }
+    screen(html"""
+        <div class="-mt-2">${back_link("#/perfil", "Voltar para o perfil")}</div>
+        <div class="mt-1 flex flex-col gap-1.5">
+            ${eyebrow(html"Treino solo")}${title("Importar do Hevy")}
+            <p class="m-0 text-[15px] leading-[1.45] text-muted">No Hevy: Perfil, engrenagem, <b class="text-chalk">Export &amp; Import Data</b>, <b class="text-chalk">Export Workouts</b>. Depois escolha aqui o arquivo workout_data.csv.</p>
+        </div>
+        $body
+        <div class="mt-auto flex flex-col gap-2 pt-6">${error_note(s.error)}$end</div>
+        """)
+}
+
+pub fn days_text(n: i64) -> str { core.count(n, "dia", "dias") }
+
+priv fn import_preview(file: core.HevyImport) -> html.Html {
+    let names: Map<str, bool> = Map.new()
+    for day in file.days { for e in day.exercises { names.insert(e.name.clone(), true) } }
+    let merged = file.workouts - file.days.len().to_i64()
+    let notes: Vec<str> = []
+    if file.warmup > 0 { notes.push("${core.count(file.warmup, "série de aquecimento fica", "séries de aquecimento ficam")} de fora do volume.") }
+    if file.no_weight > 0 { notes.push("${core.count(file.no_weight, "série sem carga", "séries sem carga")} (peso do corpo, cardio ou tempo) ${pick(file.no_weight == 1, "fica", "ficam")} de fora.") }
+    if file.extra > 0 { notes.push("${core.count(file.extra, "série passa", "séries passam")} de ${core.MAX_SETS} no mesmo exercício e ${pick(file.extra == 1, "fica", "ficam")} de fora.") }
+    if merged > 0 { notes.push("${core.count(merged, "dia teve", "dias tiveram")} dois treinos: viram um só.") }
+    notes.push("Dias que já têm treino aqui ficam como estão.")
+    let last = file.days.len() - 1
+    html"""
+        <div class="mt-6 grid grid-cols-3 gap-2.5">
+            ${stat("${file.days.len()}", "dias de treino")}${stat("${file.sets}", "séries")}${stat("${names.len()}", "exercícios")}
+        </div>
+        <p class="mt-3 mb-0 text-sm text-muted">De ${core.full_date(file.days[0].date)} a ${core.full_date(file.days[last].date)}. Nomes em português quando o app conhece o exercício.</p>
+        <ul class="mt-3 mb-0 flex list-none flex-col gap-1.5 p-0">${[import_note(note) for note in notes]}</ul>
+        """
+}
+
+priv fn import_note(text: str) -> html.Html {
+    html"""
+        <li class="flex items-start gap-2 text-[13px] leading-[1.4] text-muted">${icon(CHECK, 16, "mt-0.5 shrink-0 text-lime", "2.5")}$text</li>
+        """
+}
