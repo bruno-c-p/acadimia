@@ -1,5 +1,7 @@
 /// The tables. Volumes are hundredths of a kilo. `day_totals` and `bests` are summaries of `sets`, rewritten
-/// each time someone's sets of a workout change, so rankings and records never add up every set.
+/// each time someone's sets of a workout change, so rankings and records never add up every set. Every
+/// `DELETE` and `UPDATE` finds its rows by the integers of a unique key or index: otherwise Blood's SQLite reads the
+/// whole table, and in a `WITHOUT ROWID` one it always does.
 namespace server
 
 pub fn migrations() -> Vec<sql.Migration> {
@@ -10,8 +12,8 @@ priv const START: str = r#"
 CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
 CREATE TABLE passkeys(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, credential_id TEXT NOT NULL UNIQUE, public_key BLOB NOT NULL, transports TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX passkeys_by_user ON passkeys(user_id);
-CREATE TABLE challenges(challenge TEXT PRIMARY KEY, user_id INTEGER, username TEXT NOT NULL, handle TEXT NOT NULL, expires_at INTEGER NOT NULL) WITHOUT ROWID;
-CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE challenges(challenge TEXT PRIMARY KEY, user_id INTEGER, username TEXT NOT NULL, handle TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
 CREATE INDEX sessions_by_user ON sessions(user_id);
 CREATE TABLE groups(id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, admin_id INTEGER NOT NULL, solo INTEGER NOT NULL);
 CREATE TABLE members(id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, nickname TEXT NOT NULL, UNIQUE(group_id, user_id));
@@ -21,9 +23,11 @@ CREATE INDEX join_requests_by_user ON join_requests(user_id);
 CREATE TABLE workouts(id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL, date TEXT NOT NULL, published INTEGER NOT NULL, UNIQUE(group_id, date));
 CREATE TABLE exercises(id INTEGER PRIMARY KEY, workout_id INTEGER NOT NULL, name TEXT NOT NULL, name_key TEXT NOT NULL, sets INTEGER NOT NULL, ord INTEGER NOT NULL);
 CREATE INDEX exercises_by_workout ON exercises(workout_id, ord);
-CREATE TABLE sets(exercise_id INTEGER NOT NULL, user_id INTEGER NOT NULL, set_index INTEGER NOT NULL, workout_id INTEGER NOT NULL, kg REAL NOT NULL, reps INTEGER NOT NULL, PRIMARY KEY(exercise_id, user_id, set_index)) WITHOUT ROWID;
+CREATE TABLE sets(exercise_id INTEGER NOT NULL, user_id INTEGER NOT NULL, set_index INTEGER NOT NULL, workout_id INTEGER NOT NULL, kg REAL NOT NULL, reps INTEGER NOT NULL, UNIQUE(exercise_id, user_id, set_index));
 CREATE INDEX sets_by_workout ON sets(workout_id, user_id);
-CREATE TABLE day_totals(group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, date TEXT NOT NULL, workout_id INTEGER NOT NULL, volume INTEGER NOT NULL, PRIMARY KEY(group_id, user_id, date)) WITHOUT ROWID;
+CREATE TABLE day_totals(group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, date TEXT NOT NULL, workout_id INTEGER NOT NULL, volume INTEGER NOT NULL, UNIQUE(workout_id, user_id));
+CREATE INDEX day_totals_by_person ON day_totals(group_id, user_id, date);
 CREATE INDEX day_totals_by_date ON day_totals(group_id, date, user_id, volume);
-CREATE TABLE bests(group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, date TEXT NOT NULL, exercise_id INTEGER NOT NULL, workout_id INTEGER NOT NULL, kg REAL NOT NULL, reps INTEGER NOT NULL, PRIMARY KEY(group_id, user_id, date, exercise_id)) WITHOUT ROWID;
+CREATE TABLE bests(group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, date TEXT NOT NULL, exercise_id INTEGER NOT NULL, workout_id INTEGER NOT NULL, kg REAL NOT NULL, reps INTEGER NOT NULL, UNIQUE(workout_id, user_id, exercise_id));
+CREATE INDEX bests_by_person ON bests(group_id, user_id, date);
 "#

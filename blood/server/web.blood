@@ -24,10 +24,10 @@ priv const BRAZIL_OFFSET: i64 = 180
 @derive(std.Json, std.Eq, std.Show)
 pub struct SignInStart { pub username: str }
 
-@derive(std.Json, std.Eq, std.Show)
+@derive(std.Json, std.Eq, std.Show, Copy)
 pub struct SignInEnd { pub user: i64 }
 
-@derive(std.Json, std.Eq, std.Show)
+@derive(std.Json, std.Eq, std.Show, Copy)
 pub struct Why { pub why: core.Refusal }
 
 @derive(std.Json, std.Eq, std.Show)
@@ -99,6 +99,7 @@ priv fn broken(req: http.Request, what: str) -> http.Outcome needs { std.sys.Std
     .Reply(http.Response.json(500, Why { why: .Unexpected }))
 }
 
+@derive(Copy)
 pub struct BadBody {}
 
 priv fn read_body<T: std.Json>(req: http.Request) -> T fails { BadBody } {

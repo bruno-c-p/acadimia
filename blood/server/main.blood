@@ -7,7 +7,8 @@ pub fn main() fails { sql.Error, std.sys.IoError, std.Malformed, http.RouteConfl
         let port = std.text.parse_u64(setting("PORT", "5173")) ?? 5173
         let site = Site { rp_id: setting("RP_ID", "localhost"), origins: std.text.split(setting("SITE_URL", "http://localhost:5173"), ",") }
         let files = Files.read(setting("FILES", "dist"))?
-        provide { sql.sqlite.Open(setting("DATABASE", "acadimia.db"), .{ readers: 3 }), http.SseHub.Memory(http.SseHubConfig {}) } {
+        // Only this program writes to the file, so it need not check all of it before the first change.
+        provide { sql.sqlite.Open(setting("DATABASE", "acadimia.db"), .{ readers: 3, trusted: true }), http.SseHub.Memory(http.SseHubConfig {}) } {
             let _ = sql.migrate(migrations())?
             std.sys.Stdio.eprintln("Acadimia em ${site.origins[0]}, porta $port")
             provide { Web(site, files), http.Ticker.None, http.WorkerLane.None, http.PipeLane.None } {

@@ -27,11 +27,11 @@ async function load() {
 
 const utf8 = (text) => new TextEncoder().encode(text)
 
-function withBytes(bytes, use) {
+function withBytes(bytes, work) {
   const at = wasm.blood_alloc(bytes.length, 16) >>> 0
   new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes)
   try {
-    return use(at, bytes.length)
+    return work(at, bytes.length)
   } finally {
     wasm.blood_free(at, bytes.length)
   }

@@ -85,7 +85,7 @@ pub struct AdminForm {
 @derive(std.Eq, std.Show)
 pub struct GroupForm { pub creating: bool = false, pub code: str = "", pub name: str = "" }
 
-@derive(std.Eq, std.Show)
+@derive(std.Eq, std.Show, Copy)
 pub struct MemberMenu { pub person: i64, pub ask: Option<MemberAsk> }
 
 @derive(std.Eq, std.Show)

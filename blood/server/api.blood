@@ -2,7 +2,7 @@
 namespace server
 
 /// Whose screens a change made old.
-@derive(std.Eq, std.Show)
+@derive(std.Eq, std.Show, Copy)
 pub enum Audience {
     Nobody,
     Group { id: i64 },

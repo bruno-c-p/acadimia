@@ -29,6 +29,7 @@ pub fn screen(body: html.Html) -> html.Html {
         """
 }
 
+@derive(Copy)
 pub enum Tab { Today, Ranking, Admin, Profile }
 
 priv fn tab_link(name: str, href: str, d: str, current: bool) -> html.Html {

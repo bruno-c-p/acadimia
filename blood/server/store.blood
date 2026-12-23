@@ -81,14 +81,14 @@ pub fn refresh_totals(workout: WorkoutRow, user: i64) needs { sql.Db } fails { s
     let group = workout.group_id
     let date = workout.date.clone()
     let rows = sql"SELECT exercise_id, kg, reps FROM sets WHERE workout_id = ${workout.id} AND user_id = $user ORDER BY exercise_id, set_index".query_as<SetRow>()?
-    let _ = sql"DELETE FROM bests WHERE group_id = $group AND user_id = $user AND date = $date".exec()?
+    let _ = sql"DELETE FROM bests WHERE workout_id = ${workout.id} AND user_id = $user".exec()?
     if rows.len() == 0 {
-        let _ = sql"DELETE FROM day_totals WHERE group_id = $group AND user_id = $user AND date = $date".exec()?
+        let _ = sql"DELETE FROM day_totals WHERE workout_id = ${workout.id} AND user_id = $user".exec()?
         return
     }
     let lifts = [core.Lift { kg: row.kg, reps: row.reps } for row in rows]
     let volume = core.volume_of(lifts)
-    let _ = sql"INSERT INTO day_totals(group_id, user_id, date, workout_id, volume) VALUES($group, $user, $date, ${workout.id}, $volume) ON CONFLICT(group_id, user_id, date) DO UPDATE SET volume = excluded.volume".exec()?
+    let _ = sql"INSERT INTO day_totals(group_id, user_id, date, workout_id, volume) VALUES($group, $user, $date, ${workout.id}, $volume) ON CONFLICT(workout_id, user_id) DO UPDATE SET volume = excluded.volume".exec()?
     let best = 0u64
     for i in 0..rows.len() {
         if core.heavier(lifts[i], lifts[best]) || rows[i].exercise_id != rows[best].exercise_id { best = i }
