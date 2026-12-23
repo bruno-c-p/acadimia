@@ -1,0 +1,194 @@
+/// What the server answers over HTTP.
+namespace server
+
+const HOME: u32 = 1
+const CALL: u32 = 2
+const SIGN_IN: u32 = 3
+const SIGN_IN_END: u32 = 4
+const SIGN_OUT: u32 = 5
+const LIVE: u32 = 6
+const HEALTH: u32 = 7
+const PASSKEY_SITES: u32 = 8
+
+/// The largest body is a batch of imported workouts.
+priv const MAX_BODY: u64 = 2_000_000
+/// Smaller answers fit in one packet either way.
+priv const WORTH_SQUEEZING: u64 = 1400
+priv const HEARTBEAT_MS: u64 = 25_000
+priv const YEAR: str = "public, max-age=31536000, immutable"
+priv const SESSION: str = "sessao"
+/// Where the app is used, for the first visit, before the browser says its own.
+priv const BRAZIL_OFFSET: i64 = 180
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct SignInStart { pub username: str }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct SignInEnd { pub user: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Why { pub why: core.Refusal }
+
+@derive(std.Json, std.Eq, std.Show)
+priv struct PasskeySites { origins: Vec<str> }
+
+pub layer Web(site: Site, files: Files): http.Exchange needs { sql.Db, std.sys.Clock, std.sys.Random, std.sys.Stdio, http.SseHub } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        let small = http.BodyPlan.Buffer { max_bytes: Option.Some(64_000) }
+        b.add(.Get, "/", HOME)?
+        b.add_with_plan(.Post, "/api/chamar", CALL, .Buffer { max_bytes: Option.Some(MAX_BODY) })?
+        b.add_with_plan(.Post, "/api/entrar", SIGN_IN, small)?
+        b.add_with_plan(.Post, "/api/entrar/fim", SIGN_IN_END, small)?
+        b.add_with_plan(.Post, "/api/sair", SIGN_OUT, small)?
+        b.add_stream(.Get, "/api/aovivo", LIVE)?
+        b.add(.Get, "/api/saude", HEALTH)?
+        b.add(.Get, "/.well-known/webauthn", PASSKEY_SITES)?
+    }
+
+    fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        if req.route_id == http.NO_ROUTE {
+            if files.assets.get_view_str(std.bytes.to_str(req.path()) ?? "") is .Some(asset) { return .Reply(send_asset(req, asset)) }
+        }
+        if http.unmatched_response(req) is .Some(answer) { return .Reply(answer) }
+        if req.method() is .Post && !is_ours(site, req) { return .Reply(http.Response.status(403)) }
+        try {
+            match req.route_id {
+                HOME => .Reply(open_page(site, files, req)?),
+                CALL => .Reply(answer_call(req)?),
+                SIGN_IN => .Reply(http.Response.json(200, start_sign_in(site, read_body<SignInStart>(req)?.username)?)),
+                SIGN_IN_END => .Reply(end_sign_in(site, read_body<core.PasskeyAnswer>(req)?)?),
+                SIGN_OUT => {
+                    if session_of(req) is .Some(token) { close_session(token)? }
+                    .Reply(http.Response.no_content().with_added_header("Set-Cookie", session_cookie(site, "", 0)))
+                }
+                LIVE => listen(meta, req)?,
+                HEALTH => {
+                    let _ = sql"SELECT 1".scalar_opt<i64>()?
+                    .Reply(http.Response.text(200, "ok"))
+                }
+                PASSKEY_SITES => .Reply(http.Response.json(200, PasskeySites { origins: site.origins.clone() })),
+                _ => .Reply(http.Response.status(404)),
+            }
+        } catch {
+            Refused { why } => .Reply(http.Response.json(409, Why { why })),
+            BadPasskey {} => .Reply(http.Response.json(400, Why { why: .CeremonyAborted })),
+            BadBody {} => .Reply(http.Response.json(400, Why { why: .Unexpected })),
+            std.os.Errno { code } => broken(req, "errno $code"),
+            error => broken(req, "$error"),
+        }
+    }
+
+    fn on_send(_meta: http.RequestMeta, mut head: http.ResponseHead) {
+        let _ = try head.headers.set("X-Content-Type-Options", "nosniff")
+        let _ = try head.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+        let _ = try head.headers.set("Content-Security-Policy", "frame-ancestors 'none'")
+    }
+
+    fn on_close(meta: http.RequestMeta, _reason: http.StreamCloseReason) {
+        if meta.route_id == LIVE { http.SseHub.unsubscribe_all(meta.conn_id) }
+    }
+}
+
+/// Not the browser's fault. What went wrong goes to the server's log.
+priv fn broken(req: http.Request, what: str) -> http.Outcome needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("${std.bytes.to_str(req.path()) ?? ""}: $what")
+    .Reply(http.Response.json(500, Why { why: .Unexpected }))
+}
+
+pub struct BadBody {}
+
+priv fn read_body<T: std.Json>(req: http.Request) -> T fails { BadBody } {
+    let text = std.bytes.to_str(req.body_bytes()) ?? fail BadBody {}
+    std.json.decode<T>(text) ?? fail BadBody {}
+}
+
+/// Other sites can make a browser post here, but not as JSON and not from our address.
+priv fn is_ours(site: Site, req: http.Request) -> bool {
+    let json = (req.header("content-type") ?? "").starts_with("application/json")
+    json && if req.header("origin") is .Some(origin) { site.origins.contains(origin) } else { true }
+}
+
+priv fn cookie(req: http.Request, name: str) -> Option<str> { http.Cookie.get(req.header("cookie") ?? "", name) }
+
+/// A value from the address, or "".
+priv fn asked(req: http.Request, name: str) -> str { http.Form.get_cloned(http.Form.parse(std.bytes.to_str(req.query()) ?? ""), name) ?? "" }
+
+priv fn session_of(req: http.Request) -> Option<str> { cookie(req, SESSION) }
+
+priv fn session_cookie(site: Site, token: str, seconds: u64) -> str {
+    let secure = site.origins.len() > 0 && site.origins[0].starts_with("https:")
+    http.Cookie.format(SESSION, token, .{ secure, max_age: Option.Some(seconds) }) ?? ""
+}
+
+priv fn keep_session(site: Site, token: str) -> str { session_cookie(site, token, (SESSION_MS / 1000).to_u64()) }
+
+/// The day where the person is. `offset` is minutes behind UTC, as browsers count it.
+pub fn day_at(now: i64, offset: i64) -> str { core.shift_day("1970-01-01", (now - offset * 60_000) / 86_400_000) }
+
+priv fn takes(req: http.Request, coding: str) -> bool { (req.header("accept-encoding") ?? "").contains(coding) }
+
+/// Sends text, smaller when the browser can open it.
+priv fn send_text(req: http.Request, content_type: str, text: str) -> http.Response {
+    let bytes = std.bytes.of_str(text)
+    let squeeze = bytes.len() > WORTH_SQUEEZING && takes(req, "gzip")
+    let res = http.Response.bytes(200, if squeeze { std.compress.gzip.compress_level(bytes, 3) } else { bytes })
+        .with_content_type(content_type).with_header("Cache-Control", "no-store")
+    if squeeze { res.with_header("Content-Encoding", "gzip") } else { res }
+}
+
+priv fn send_asset(req: http.Request, asset: Asset) -> http.Response {
+    let path = std.bytes.to_str(req.path()) ?? ""
+    let (coding, bytes) = if takes(req, "br") && asset.brotli is .Some(small) { ("br", small.clone()) } else if takes(req, "gzip") && asset.gzip is .Some(small) { ("gzip", small.clone()) } else { ("", asset.plain.clone()) }
+    let res = http.Response.bytes(200, bytes).with_content_type(asset.content_type)
+        .with_header("Cache-Control", if path.starts_with("/a/") { YEAR } else { "no-cache" }).with_header("Vary", "Accept-Encoding")
+    if coding == "" { res } else { res.with_header("Content-Encoding", coding) }
+}
+
+priv fn open_page(site: Site, files: Files, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let token = session_of(req) ?? ""
+    let who = visitor(token)?
+    let offset = std.text.parse_i64(cookie(req, "fuso") ?? "") ?? BRAZIL_OFFSET
+    let code = asked(req, "codigo")
+    let page = files.page.fill(Opening {
+        user: if who is .Some(v) { .Some(v.user) } else { .None }, group: core.read_id(cookie(req, "grupo") ?? "") ?? 0,
+        today: day_at(now_ms(), if offset.abs() <= 900 { offset } else { BRAZIL_OFFSET }), code,
+    })?
+    let res = send_text(req, "text/html; charset=utf-8", page)
+    if who is .Some(v) { if v.renewed { return res.with_added_header("Set-Cookie", keep_session(site, token)) } }
+    res
+}
+
+priv fn answer_call(req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Random, http.SseHub } fails { sql.Error, std.os.Errno, BadBody } {
+    let who = visitor(session_of(req) ?? "")? ?? return http.Response.json(401, Why { why: .NotSignedIn })
+    let done = handle_call(who.user, read_body<core.Call>(req)?)?
+    let from = req.header("x-eu") ?? ""
+    match done.audience {
+        .Nobody => {}
+        .Group { id } => tell("g$id", from),
+        .GroupAnd { id, person } => {
+            tell("g$id", from)
+            tell("u$person", from)
+        }
+    }
+    send_text(req, "application/json", std.json.encode(done.reply))
+}
+
+/// Says that something changed, and which page changed it, since that one already knows.
+priv fn tell(topic: str, from: str) needs { http.SseHub } {
+    let clean = if from.len() <= 16 && !from.contains("\n") && !from.contains("\r") { from.clone() } else { "?" }
+    let _ = http.SseHub.publish(topic, http.SseFrame.data(clean))
+}
+
+priv fn end_sign_in(site: Site, answer: core.PasskeyAnswer) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Random } fails { sql.Error, std.os.Errno, Refused, BadPasskey } {
+    let user = finish_sign_in(site, answer)?
+    http.Response.json(200, SignInEnd { user }).with_added_header("Set-Cookie", keep_session(site, open_session(user)?))
+}
+
+/// Keeps the line open to say when the group, or the person's own groups, change.
+priv fn listen(meta: http.RequestMeta, req: http.Request) -> http.Outcome needs { sql.Db, std.sys.Clock, http.SseHub } fails { sql.Error } {
+    let who = visitor(session_of(req) ?? "")? ?? return .Reply(http.Response.status(401))
+    let group = core.read_id(asked(req, "grupo")) ?? 0
+    let _ = http.SseHub.subscribe(meta.conn_id, "u${who.user}")
+    if is_member(group, who.user)? { let _ = http.SseHub.subscribe(meta.conn_id, "g$group") }
+    .Sse { head: http.ResponseHead.sse(), config: http.SseConfig { heartbeat_ms: HEARTBEAT_MS }, flight: http.FlightId.new(meta.request_id) }
+}

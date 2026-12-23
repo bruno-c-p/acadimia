@@ -86,15 +86,15 @@ priv const OUTLINE: str = "mt-4 flex h-11 w-full items-center justify-center gap
 priv fn view_repeat(s: State, date: str) -> html.Html {
     if !s.repeating {
         return html"""
-            <button type="button"${on(.ShowRepeat { yes: true })} class="$OUTLINE">
+            <button type="button"${on(.Build(.ShowRepeat { yes: true }))} class="$OUTLINE">
                 ${icon("M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5", 18)}Repetir este treino
             </button>
             """
     }
-    let days = [day_button(s, d, .RepeatOn { date: d.clone() }, false, "text-chalk") for d in s.next_days() if d != date]
+    let days = [day_button(s, d, .Build(.RepeatOn { date: d.clone() }), false, "text-chalk") for d in s.next_days() if d != date]
     html"""
         <div class="mt-4 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5">
-            ${closable("Repetir em qual dia?", .ShowRepeat { yes: false })}
+            ${closable("Repetir em qual dia?", .Build(.ShowRepeat { yes: false }))}
             <div role="group" aria-label="Dia pra repetir o treino" class="grid grid-cols-5 gap-1.5">$days</div>
             <span class="text-xs text-muted">Só os exercícios e o número de séries são copiados. Se o dia já tiver treino, eles entram depois dos que já estão lá.</span>
             ${error_note(s.error)}

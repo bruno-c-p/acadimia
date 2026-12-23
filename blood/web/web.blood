@@ -1,0 +1,75 @@
+/// What the page calls. Everything crosses as UTF-8: a message comes in as JSON, and out go the effects as JSON followed
+/// by the page's HTML.
+namespace web
+
+struct Screen {
+    state: app.State,
+    /// The HTML the page has now, to skip drawing it again.
+    shown: str,
+    out: std.bytes.Bytes,
+    /// How much of `out` is effects.
+    effects: u32,
+}
+
+@export("ac_root")
+pub fn root() -> u32 { 1 }
+
+/// Opens the app from an `app.Start`. Returns a handle, or 0 if `start` is not one.
+@export("ac_start")
+pub fn ac_start(start: [u8]) -> u64 {
+    let text = std.bytes.to_str(start) ?? return 0
+    let from = std.json.decode<app.Start>(text) ?? return 0
+    let state = app.State.start(from)
+    state.settle()
+    let screen = Screen { state, shown: "", out: std.bytes.Bytes.new(), effects: 0 }
+    screen.draw()
+    std.hot.box_new<Screen>(screen)
+}
+
+/// Applies an `app.Msg`. Returns how many bytes there are to read.
+@export("ac_update")
+pub fn ac_update(h: u64, msg: [u8]) -> u32 {
+    std.hot.with_box_mut<Screen, u32>(h) { mut screen =>
+        let text = std.bytes.to_str(msg) ?? ""
+        try { screen.state.update(std.json.decode<app.Msg>(text)?) } catch { _ => {} }
+        screen.draw()
+        screen.out.len().to_u32()
+    }
+}
+
+/// The server answered the call `id` with a `core.Reply`.
+@export("ac_answer")
+pub fn ac_answer(h: u64, id: i64, reply: [u8]) -> u32 {
+    std.hot.with_box_mut<Screen, u32>(h) { mut screen =>
+        let text = std.bytes.to_str(reply) ?? ""
+        try { screen.state.answered(id, std.json.decode<core.Reply>(text)?) } catch { _ => screen.state.failed(id) }
+        screen.state.settle()
+        screen.draw()
+        screen.out.len().to_u32()
+    }
+}
+
+@export("ac_size")
+pub fn ac_size(h: u64) -> u32 { std.hot.with_box<Screen, u32>(h) { screen => screen.out.len().to_u32() } }
+
+@export("ac_effects")
+pub fn ac_effects(h: u64) -> u32 { std.hot.with_box<Screen, u32>(h) { screen => screen.effects } }
+
+@export("ac_read")
+pub fn ac_read(h: u64, mut into: [u8]) {
+    std.hot.with_box<Screen, ()>(h) { screen =>
+        let bytes = screen.out.view_of()
+        for i in 0..bytes.len() { if i < into.len() { into[i] = bytes[i] } }
+    }
+}
+
+priv fn Screen.draw(mut screen: Screen) {
+    screen.out.clear()
+    screen.out.push_str(std.json.encode(screen.state.effects))
+    screen.state.effects = []
+    screen.effects = screen.out.len().to_u32()
+    let html = screen.state.view().into_str()
+    if html == screen.shown { return }
+    screen.out.push_str(html)
+    screen.shown = html
+}

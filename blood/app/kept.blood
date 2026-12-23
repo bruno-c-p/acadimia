@@ -38,7 +38,8 @@ pub fn State.start(start: Start) -> State {
             s.effects.push(.Store { key: "$USER", value: "$id" })
             s.group = boot.group
             s.connected = true
-            s.receive(boot.group, boot.asks, boot.answers, 0)
+            for i in 0..boot.keys.len() { if i < boot.answers.len() { s.put(boot.keys[i], boot.answers[i], 0, true) } }
+            s.choose_group()
         } else { s.effects.push(.Forget { key: "$USER" }) }
     }
     s.open_route()

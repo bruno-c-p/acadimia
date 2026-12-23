@@ -31,3 +31,4 @@ dist-ssr
 
 # Banco local do Blood
 .blood/
+blood/dist/

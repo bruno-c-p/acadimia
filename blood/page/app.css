@@ -1,0 +1,7 @@
+@import '../../src/index.css' source(none);
+@source '../app/*.blood';
+@source './*.js';
+
+[data-wait] #root {
+  visibility: hidden;
+}

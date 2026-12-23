@@ -1,0 +1,107 @@
+/// The page, sent with today's workout already in it, and the files it loads.
+namespace server
+
+/// A file as it goes out: the bytes, and smaller copies for browsers that take them.
+pub struct Asset {
+    pub plain: Vec<u8>,
+    pub brotli: Option<Vec<u8>>,
+    pub gzip: Option<Vec<u8>>,
+    pub content_type: str,
+}
+
+/// The page around the screen, cut where the screen and its answers go.
+pub struct Template { pub head: str, pub middle: str, pub tail: str }
+
+/// What `page/build.mjs` made, kept in memory.
+pub struct Files { pub page: Template, pub assets: Map<str, Asset> }
+
+priv const VIEW: str = "<!--view-->"
+priv const BOOT: str = "<!--boot-->"
+
+pub fn Template.parse(text: str) -> Template {
+    let view_at = std.text.find_sub_in(text, 0, text.len(), VIEW) ?? return Template { head: text.clone(), middle: "", tail: "" }
+    let after_view = view_at + VIEW.len()
+    let boot_at = std.text.find_sub_in(text, after_view, text.len(), BOOT) ?? text.len()
+    let after_boot = if boot_at == text.len() { boot_at } else { boot_at + BOOT.len() }
+    Template { head: "${text[0..view_at]}", middle: "${text[after_view..boot_at]}", tail: "${text[after_boot..text.len()]}" }
+}
+
+/// Reads the built files. The page itself is not one of them: it only goes out filled in.
+pub fn Files.read(dir: str) -> Files needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let assets: Map<str, Asset> = Map.new()
+    for folder in ["", "a/"] {
+        let names = [entry.name.clone() for entry in std.sys.Fs.list("$dir/$folder")?]
+        for name in names {
+            let content_type = type_of(name) ?? continue
+            if name == "pagina.html" { continue }
+            assets.insert("/$folder$name", Asset {
+                plain: std.sys.Fs.read("$dir/$folder$name")?, brotli: read_if(names, "$dir/$folder", "$name.br")?, gzip: read_if(names, "$dir/$folder", "$name.gz")?, content_type,
+            })
+        }
+    }
+    Files { page: Template.parse(std.sys.Fs.read_text("$dir/pagina.html")?), assets }
+}
+
+priv fn read_if(names: Vec<str>, folder: str, name: str) -> Option<Vec<u8>> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if names.contains(name) { .Some(std.sys.Fs.read("$folder$name")?) } else { .None }
+}
+
+priv fn type_of(name: str) -> Option<str> {
+    let types = [
+        (".html", "text/html; charset=utf-8"), (".js", "text/javascript; charset=utf-8"), (".wasm", "application/wasm"), (".woff2", "font/woff2"),
+        (".png", "image/png"), (".svg", "image/svg+xml"), (".webmanifest", "application/manifest+json"),
+    ]
+    for (ending, content_type) in types { if name.ends_with(ending) { return .Some(content_type.clone()) } }
+    .None
+}
+
+/// What the browser says about itself when it asks for the page.
+@derive(std.Eq, std.Show)
+pub struct Opening {
+    pub user: Option<i64>,
+    /// The group it had open, or 0.
+    pub group: i64,
+    pub today: str,
+    /// From an invitation link.
+    pub code: str,
+}
+
+/// How many times the screen may ask for more after an answer: the groups say which day to read, and the day says if
+/// there are requests to answer.
+priv const ROUNDS: u64 = 4
+
+priv fn groups_only() -> Vec<core.Ask> { [.Groups] }
+
+/// Draws the first screen the way the browser would, but with the answers read right here.
+pub fn Template.fill(page: Template, opening: Opening) -> str needs { sql.Db } fails { sql.Error } {
+    let boot = app.Boot { user: opening.user, group: opening.group, keys: [], answers: [] }
+    let s = app.State.start(app.Start {
+        today: opening.today.clone(), hash: "", code: opening.code.clone(), online: true, installed: false, can_share: true, can_share_files: true,
+        group: opening.group, nickname: "", kept: [], boot: .Some(boot.clone()),
+    })
+    if opening.user is .Some(user) {
+        for _ in 0..ROUNDS {
+            // The groups go first and alone, because they decide which group is open.
+            let wanted = if s.is_fresh(.Groups) { [ask.clone() for ask in s.wants() if !s.is_fresh(ask)] } else { groups_only() }
+            if wanted.len() == 0 { break }
+            let group = s.group
+            let answers: Vec<core.Answer> = []
+            for ask in wanted {
+                let answer = read_answer(user, group, ask)?
+                boot.keys.push(app.ask_key(group, ask))
+                boot.answers.push(answer.clone())
+                answers.push(answer)
+            }
+            s.receive(group, wanted, answers, 0)
+        }
+        boot.group = s.group
+    }
+    let out = std.bytes.Bytes.with_capacity(page.head.len() + 65536)
+    out.push_str(page.head)
+    out.push_str(s.view().into_str())
+    out.push_str(page.middle)
+    // A `<` could close the script it sits in.
+    out.push_str(std.text.replace(std.json.encode(boot), "<", "\\u003c"))
+    out.push_str(page.tail)
+    out.to_str() ?? ""
+}

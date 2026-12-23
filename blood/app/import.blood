@@ -8,8 +8,8 @@ pub fn view_import(s: State) -> html.Html {
                 ${icon(UPLOAD, 26)}Escolher o arquivo .csv<input type="file" data-csv accept=".csv,text/csv" class="sr-only">
             </label>
             """, html.none()),
-        .Ready { file } => (import_preview(file), html"${primary_button("Importar ${days_text(file.days.len().to_i64())}", .StartImport)}${text_button("Escolher outro arquivo", .PickAgain, "text-muted")}"),
-        .Sending { file, sent, .. } => (import_preview(file), primary_button("Importando… $sent de ${file.days.len()}", .StartImport, true)),
+        .Ready { file } => (import_preview(file), html"${primary_button("Importar ${days_text(file.days.len().to_i64())}", .Profile(.StartImport))}${text_button("Escolher outro arquivo", .Profile(.PickAgain), "text-muted")}"),
+        .Sending { file, sent, .. } => (import_preview(file), primary_button("Importando… $sent de ${file.days.len()}", .Profile(.StartImport), true)),
         .Done { imported, skipped } => (html"""
             <div class="mt-6 flex flex-col gap-1 rounded-[18px] bg-lime px-[18px] py-4 text-ink">
                 <span class="font-display text-[44px] leading-[0.95] font-bold">${days_text(imported)}</span>

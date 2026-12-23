@@ -95,9 +95,9 @@ pub fn view_log(s: State, day: core.Day, target: LogTarget) -> html.Html {
         <div class="sticky bottom-0 z-10 -mx-5 mt-auto flex flex-col gap-2 bg-ink px-5 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-16px_16px_-4px_var(--color-ink)]">
             $warning${error_note(s.error)}
             ${when(s.log.saved, "<span role=\"status\" class=\"text-center text-[13px] font-semibold text-muted\">Salvo.</span>")}
-            ${primary_button(if s.busy { "Salvando…" } else if deleting { "Apagar séries" } else { "Salvar e voltar pra lista" }, .SaveSets { stay: false }, !can_save)}
+            ${primary_button(if s.busy { "Salvando…" } else if deleting { "Apagar séries" } else { "Salvar e voltar pra lista" }, .Log(.SaveSets { stay: false }), !can_save)}
         </div>
-        <div class="flex flex-col">${if deleting { html.none() } else { text_button("Salvar", .SaveSets { stay: true }, "text-lime", !can_save) }}</div>
+        <div class="flex flex-col">${if deleting { html.none() } else { text_button("Salvar", .Log(.SaveSets { stay: true }), "text-lime", !can_save) }}</div>
         """)
 }
 
@@ -151,7 +151,7 @@ priv fn set_row(i: u64, row: core.Row, set: Option<core.Lift>, hint: Option<core
     } else if blank && hint is .Some(h) {
         html"""
             <span class="flex flex-1 justify-end">
-                <button type="button" aria-label="Repetir na $nª série ${core.typed_kg(h.kg)} kg × ${h.reps}, como da última vez"${on(.RepeatSet { row: i })} class="press h-11 rounded-xl border border-line-strong px-3 text-sm font-semibold text-lime">Igual</button>
+                <button type="button" aria-label="Repetir na $nª série ${core.typed_kg(h.kg)} kg × ${h.reps}, como da última vez"${on(.Log(.RepeatSet { row: i }))} class="press h-11 rounded-xl border border-line-strong px-3 text-sm font-semibold text-lime">Igual</button>
             </span>
             """
     } else {

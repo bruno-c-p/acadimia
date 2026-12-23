@@ -105,7 +105,7 @@ test "sets typed offline show at once, wait, and go up when there is a signal" {
     s.update(.Typed { field: .Kg { row: 0 }, value: "32,5x" })
     assert s.log.rows[0].kg == "32,5"
     assert s.drafts.len() == 1
-    s.update(.SaveSets { stay: false })
+    s.update(.Log(.SaveSets { stay: false }))
     assert s.waiting.len() == 1 && s.drafts.len() == 0 && s.in_flight.len() == 0
     // The reps came from last time, and it beats the record.
     assert s.waiting[0].pending.sets[0] == .Some(lift(32.5, 12))
@@ -122,7 +122,7 @@ test "sets typed offline show at once, wait, and go up when there is a signal" {
 test "refused sets become a draft again" {
     let s = opened("#/registrar/8")
     s.update(.Typed { field: .Kg { row: 0 }, value: "50" })
-    s.update(.SaveSets { stay: true })
+    s.update(.Log(.SaveSets { stay: true }))
     assert s.waiting.len() == 1
     let _ = settle_calls(mut s, .Refused { why: .TooManySets })
     assert s.waiting.len() == 0 && s.drafts.len() == 1
@@ -132,7 +132,7 @@ test "refused sets become a draft again" {
 test "a request that fails keeps the sets and tries again later" {
     let s = opened("#/registrar/8")
     s.update(.Typed { field: .Kg { row: 0 }, value: "50" })
-    s.update(.SaveSets { stay: true })
+    s.update(.Log(.SaveSets { stay: true }))
     s.update(.Failed { call: s.in_flight[0].id })
     assert s.waiting.len() == 1 && s.in_flight.len() == 0
     s.update(.Retry)
@@ -152,11 +152,11 @@ test "an answer from before a change does not count as fresh" {
 
 test "a wrong tap on remove can be undone, and leaving the screen goes through with it" {
     let s = opened("#/montar")
-    s.update(.Remove { exercise: 7 })
+    s.update(.Build(.Remove { exercise: 7 }))
     assert !shows(s, "Editar Supino") && shows(s, "Desfazer")
-    s.update(.UndoRemove)
+    s.update(.Build(.UndoRemove))
     assert shows(s, "Editar Supino")
-    s.update(.Remove { exercise: 7 })
+    s.update(.Build(.Remove { exercise: 7 }))
     s.update(.Opened { hash: "#/" })
     assert s.in_flight[0].then == .Removed { exercise: 7 }
 }
@@ -173,14 +173,14 @@ test "what was kept opens the app without the server, for the same person and da
     start.today = "2026-03-11"
     assert shows(State.start(start), "aria-busy")
     start.today = TODAY.clone()
-    start.boot = .Some(Boot { user: .Some(2), group: 5, asks: [], answers: [] })
+    start.boot = .Some(Boot { user: .Some(2), group: 5, keys: [], answers: [] })
     assert shows(State.start(start), "aria-busy")
 }
 
 test "the sheet draws every picture, the one on show first" {
     let s = opened("#/")
     s.effects = []
-    s.update(.OpenShare { span: .Some(.Today) })
+    s.update(.Share(.OpenShare { span: .Some(.Today) }))
     let keys: Vec<str> = []
     for effect in s.effects { if effect is .Draw { key, .. } { keys.push(key.clone()) } }
     assert keys.len() == 8
@@ -191,4 +191,10 @@ test "a long ranking always shows me" {
     let people = [core.Standing { user_id: i.to_i64(), nickname: "P$i", is_me: i == 9, volume: 100 - i.to_i64(), position: .Some(i.to_i64() + 1) } for i in 0..12]
     assert visible_rows(people, 5) == [0u64, 1, 2, 9].to_vec()
     assert visible_rows(people, 12).len() == 12
+}
+
+test "messages keep the shape the page writes them in" {
+    assert std.json.encode(Msg.Typed { field: .Kg { row: 0 }, value: "1" }) == "{\"Typed\":{\"field\":{\"Kg\":{\"row\":0}},\"value\":\"1\"}}"
+    assert std.json.encode(Msg.SignOut) == "\"SignOut\""
+    assert std.json.encode(Msg.Share(.CloseSheet)) == "{\"Share\":{\"0\":\"CloseSheet\"}}"
 }

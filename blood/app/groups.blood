@@ -37,14 +37,14 @@ priv fn list_label(text: str) -> html.Html { html"<div class=\"mt-[26px] mb-2.5\
 priv fn invite_card(s: State, day: core.Day) -> html.Html {
     let share = if s.can_share {
         html"""
-            <button type="button"${on(.ShareInvite)} class="mt-2.5 flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">${icon(UPLOAD, 18)}Compartilhar link de convite</button>
+            <button type="button"${on(.Group(.ShareInvite))} class="mt-2.5 flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-line-strong text-[15px] font-semibold text-chalk">${icon(UPLOAD, 18)}Compartilhar link de convite</button>
             """
     } else { html.none() }
     html"""
         <div class="mt-6 flex flex-col items-center gap-1 rounded-[20px] bg-lime px-4 pt-5 pb-4 text-ink">
             <span class="text-xs font-semibold tracking-[0.08em] uppercase">Código do grupo</span>
             <span class="mr-[-0.16em] font-display text-7xl leading-none font-bold tracking-[0.16em]">${day.group.code}</span>
-            <button type="button"${on(.CopyCode)} class="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
+            <button type="button"${on(.Group(.CopyCode))} class="mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-chalk">
                 ${icon("M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2M5 15V6a2 2 0 0 1 2-2h9", 18)}<span aria-live="polite">${pick(s.copied, "Código copiado", "Copiar código")}</span>
             </button>
         </div>
@@ -65,8 +65,8 @@ priv fn request_row(r: core.JoinRequest) -> html.Html {
     html"""
         <li class="flex h-14 items-center gap-2 rounded-xl border border-warn pr-1.5 pl-3.5">
             <span class="flex-1 truncate text-[15px] font-semibold">${r.nickname}</span>
-            <button type="button" aria-label="Recusar ${r.nickname}"${on(.AnswerRequest { request: r.id, accept: false })} class="h-11 px-3 text-[13px] font-semibold text-muted">Recusar</button>
-            <button type="button" aria-label="Aceitar ${r.nickname}"${on(.AnswerRequest { request: r.id, accept: true })} class="h-11 rounded-[10px] bg-lime px-4 text-sm font-semibold text-ink">Aceitar</button>
+            <button type="button" aria-label="Recusar ${r.nickname}"${on(.Group(.AnswerRequest { request: r.id, accept: false }))} class="h-11 px-3 text-[13px] font-semibold text-muted">Recusar</button>
+            <button type="button" aria-label="Aceitar ${r.nickname}"${on(.Group(.AnswerRequest { request: r.id, accept: true }))} class="h-11 rounded-[10px] bg-lime px-4 text-sm font-semibold text-ink">Aceitar</button>
         </li>
         """
 }
@@ -93,7 +93,7 @@ priv fn member_row(s: State, m: core.Member, manageable: bool) -> html.Html {
     let open = menu is .Some(_)
     html"""
         <li class="flex flex-col rounded-xl bg-surface">
-            <button type="button" aria-expanded="$open" aria-label="Opções de ${m.nickname}"${on(.OpenMember { person: m.user_id })} class="flex h-14 items-center gap-3 px-3.5 text-left text-chalk">
+            <button type="button" aria-expanded="$open" aria-label="Opções de ${m.nickname}"${on(.Group(.OpenMember { person: m.user_id }))} class="flex h-14 items-center gap-3 px-3.5 text-left text-chalk">
                 $badge${icon("M6 9l6 6 6-6", 18, "shrink-0 text-muted transition-transform ${pick(open, "rotate-180", "")}")}
             </button>
             ${if menu is .Some(shown) { member_actions(m, shown.ask, s.busy) } else { html.none() }}
@@ -104,17 +104,17 @@ priv fn member_row(s: State, m: core.Member, manageable: bool) -> html.Html {
 priv fn member_actions(m: core.Member, ask: Option<MemberAsk>, busy: bool) -> html.Html {
     let asked = ask ?? return html"""
         <div class="grid grid-cols-2 gap-1.5 px-2 pb-2">
-            <button type="button"${on(.AskMember { what: .Some(.Transfer) })} class="h-11 rounded-[10px] border border-line-strong text-[13px] font-semibold text-chalk">Passar admin</button>
-            <button type="button"${on(.AskMember { what: .Some(.Remove) })} class="h-11 rounded-[10px] border border-warn text-[13px] font-semibold text-warn">Remover do grupo</button>
+            <button type="button"${on(.Group(.AskMember { what: .Some(.Transfer) }))} class="h-11 rounded-[10px] border border-line-strong text-[13px] font-semibold text-chalk">Passar admin</button>
+            <button type="button"${on(.Group(.AskMember { what: .Some(.Remove) }))} class="h-11 rounded-[10px] border border-warn text-[13px] font-semibold text-warn">Remover do grupo</button>
         </div>
         """
     let removing = asked is .Remove
     let what = if removing { "${m.nickname} sai do grupo e do ranking. Dá pra pedir pra entrar de novo com o código." } else { "${m.nickname} vira admin e passa a montar os treinos. Você continua no grupo, sem a aba Montar." }
-    let yes = if removing { Msg.RemoveMember { person: m.user_id } } else { Msg.TransferAdmin { person: m.user_id } }
+    let yes = if removing { Msg.Group(.RemoveMember { person: m.user_id }) } else { Msg.Group(.TransferAdmin { person: m.user_id }) }
     html"""
         <div class="flex flex-col gap-2.5 px-3.5 pb-2.5">
             <p class="m-0 text-[13px] leading-[1.45] text-muted">$what</p>
-            ${choice(.AskMember { what: .None }, "Cancelar", yes, if removing { "Remover ${m.nickname}" } else { "Passar admin" }, pick(removing, "bg-warn", "bg-lime"), busy)}
+            ${choice(.Group(.AskMember { what: .None }), "Cancelar", yes, if removing { "Remover ${m.nickname}" } else { "Passar admin" }, pick(removing, "bg-warn", "bg-lime"), busy)}
         </div>
         """
 }
@@ -144,7 +144,7 @@ priv fn my_groups(s: State, created: bool) -> html.Html {
 priv fn group_row(g: core.MyGroup, open: bool) -> html.Html {
     html"""
         <li>
-            <button type="button" aria-pressed="$open"${on(.PickGroup { group: g.id })} class="flex h-14 w-full items-center gap-3 rounded-xl px-3.5 text-left text-[15px] font-semibold text-chalk ${pick(open, "bg-surface", "border border-line-strong")}">
+            <button type="button" aria-pressed="$open"${on(.Group(.PickGroup { group: g.id }))} class="flex h-14 w-full items-center gap-3 rounded-xl px-3.5 text-left text-[15px] font-semibold text-chalk ${pick(open, "bg-surface", "border border-line-strong")}">
                 <span class="flex-1 truncate">${g.name}</span>
                 ${when(open, "<span class=\"rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold text-lime\">Aberto</span>")}
             </button>
@@ -160,7 +160,7 @@ priv fn waiting_row(w: core.WaitingFor, cancel: str, dashed: bool) -> html.Html 
                 <span class="truncate text-[15px] font-semibold">${w.name}</span>
                 ${when(dashed, "<span class=\"text-xs text-warn\">falta o admin aceitar</span>")}
             </span>
-            <button type="button"${on(.CancelRequest { group: w.group_id })} class="h-11 px-3 text-[13px] font-semibold text-muted">$cancel</button>
+            <button type="button"${on(.Group(.CancelRequest { group: w.group_id }))} class="h-11 px-3 text-[13px] font-semibold text-muted">$cancel</button>
         </li>
         """
 }
@@ -168,7 +168,7 @@ priv fn waiting_row(w: core.WaitingFor, cancel: str, dashed: bool) -> html.Html 
 priv fn leave_group(s: State, day: core.Day) -> html.Html {
     let solo = day.group.solo
     let alone = day.members.len() == 1
-    if !s.leaving { return text_button(pick(solo, "Apagar treino solo", "Sair do grupo"), .AskLeave { yes: true }, "text-warn") }
+    if !s.leaving { return text_button(pick(solo, "Apagar treino solo", "Sair do grupo"), .Group(.AskLeave { yes: true }), "text-warn") }
     let blocked = day.is_admin && !alone
     let name = day.group.name.clone()
     let what = if blocked {
@@ -182,9 +182,9 @@ priv fn leave_group(s: State, day: core.Day) -> html.Html {
     }
     let buttons = if blocked {
         html"""
-            <button type="button"${on(.AskLeave { yes: false })} class="h-11 rounded-[10px] bg-surface-2 text-[13px] font-semibold text-chalk">Entendi</button>
+            <button type="button"${on(.Group(.AskLeave { yes: false }))} class="h-11 rounded-[10px] bg-surface-2 text-[13px] font-semibold text-chalk">Entendi</button>
             """
-    } else { choice(.AskLeave { yes: false }, "Ficar", .Leave, pick(alone, "Apagar e sair", "Sair do grupo"), "bg-warn", s.busy) }
+    } else { choice(.Group(.AskLeave { yes: false }), "Ficar", .Group(.Leave), pick(alone, "Apagar e sair", "Sair do grupo"), "bg-warn", s.busy) }
     html"""
         <div class="mb-1 flex flex-col gap-2.5 rounded-2xl border border-line-strong p-3.5"><p class="m-0 text-sm leading-[1.45]">$what</p>$buttons</div>
         """

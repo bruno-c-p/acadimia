@@ -1,2 +1,20 @@
 namespace server
-pub fn main() {}
+
+/// Starts the  Settings come from the environment: `PORT`, `DATABASE` (the file), `FILES` (what `page/build.mjs`
+/// made), `SITE_URL` (the addresses people use, separated by commas) and `RP_ID` (the domain passkeys belong to).
+pub fn main() fails { sql.Error, std.sys.IoError, std.Malformed, http.RouteConflict } {
+    provide { std.sys.Host } {
+        let port = std.text.parse_u64(setting("PORT", "5173")) ?? 5173
+        let site = Site { rp_id: setting("RP_ID", "localhost"), origins: std.text.split(setting("SITE_URL", "http://localhost:5173"), ",") }
+        let files = Files.read(setting("FILES", "dist"))?
+        provide { sql.sqlite.Open(setting("DATABASE", "acadimia.db"), .{ readers: 3 }), http.SseHub.Memory(http.SseHubConfig {}) } {
+            let _ = sql.migrate(migrations())?
+            std.sys.Stdio.eprintln("Acadimia em ${site.origins[0]}, porta $port")
+            provide { Web(site, files), http.Ticker.None, http.WorkerLane.None, http.PipeLane.None } {
+                http.serve_exchange(port.to_u16(), http.ServeOptions { addr: http.ANY_ADDR })?
+            }
+        }
+    }
+}
+
+priv fn setting(name: str, usual: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? usual.clone() }

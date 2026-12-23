@@ -38,7 +38,7 @@ pub fn view_ranking(s: State, day: core.Day) -> html.Html {
 priv fn span_button(span: Span, open: Span) -> html.Html {
     let on_now = span == open
     html"""
-        <button type="button" aria-pressed="$on_now"${on(.ShowSpan { span })} class="h-11 rounded-[10px] text-sm font-semibold ${pick(on_now, "bg-chalk text-ink", "text-muted")}">${span.label()}</button>
+        <button type="button" aria-pressed="$on_now"${on(.Share(.ShowSpan { span }))} class="h-11 rounded-[10px] text-sm font-semibold ${pick(on_now, "bg-chalk text-ink", "text-muted")}">${span.label()}</button>
         """
 }
 

@@ -40,14 +40,14 @@ pub fn view_enter(s: State, extra: bool) -> html.Html {
             ${eyebrow(html"${pick(extra, "Mais um grupo", "Falta só o grupo")}")}${title("Entrar no grupo")}
             <p class="$INTRO">Peça o código de 6 letras pra quem criou o grupo. O admin aceita seu pedido.</p>
         </div>
-        <form${on(.EnterGroup)} class="mt-7 flex flex-1 flex-col gap-[18px]">
+        <form${on(.Group(.EnterGroup))} class="mt-7 flex flex-1 flex-col gap-[18px]">
             ${field("codigo", "Código do grupo", .GroupCode, s.form.code, "autocomplete=\"off\" autocapitalize=\"characters\" required", "h-16 text-center font-display text-4xl font-bold tracking-[0.3em] uppercase", html"$hint")}
             ${nickname_field(s)}
             <div class="mt-auto flex flex-col gap-1 pt-6">
                 $install${error_note(s.error)}
                 ${submit_button("Pedir pra entrar", s.busy || s.form.code.len() != 6 || s.nickname.trim() == "")}
-                ${text_button("Criar um grupo novo (você vira admin)", .NewGroup { yes: true })}
-                ${text_button("Treinar sozinho, sem grupo", .TrainAlone, "text-lime", s.busy)}
+                ${text_button("Criar um grupo novo (você vira admin)", .Group(.NewGroup { yes: true }))}
+                ${text_button("Treinar sozinho, sem grupo", .Group(.TrainAlone), "text-lime", s.busy)}
                 ${if extra { html.none() } else { sign_out_button() }}
             </div>
         </form>
@@ -58,13 +58,13 @@ priv fn view_create(s: State, extra: bool) -> html.Html {
     let facts = ["Só você monta e publica o treino de cada dia.", "Você também treina e entra no ranking como todo mundo.", "Quem tiver o código pede pra entrar, e você aceita ou recusa."]
     screen(html"""
         <div class="-mt-2 flex items-center justify-between">
-            <button type="button" aria-label="Voltar para entrar com código"${on(.NewGroup { yes: false })} class="-ml-2 flex h-11 w-11 items-center justify-center text-chalk">${icon(LEFT, 24)}</button>
+            <button type="button" aria-label="Voltar para entrar com código"${on(.Group(.NewGroup { yes: false }))} class="-ml-2 flex h-11 w-11 items-center justify-center text-chalk">${icon(LEFT, 24)}</button>
             ${eyebrow(html"Passo 1 de 2")}<span class="w-11"></span>
         </div>
         <div class="flex flex-col gap-1.5 pt-2">
             ${title("Criar grupo")}<p class="$INTRO">Dê um nome pra disputa. O código de convite aparece no próximo passo.</p>
         </div>
-        <form${on(.EnterGroup)} class="mt-7 flex flex-1 flex-col gap-[18px]">
+        <form${on(.Group(.EnterGroup))} class="mt-7 flex flex-1 flex-col gap-[18px]">
             ${field("grupo", "Nome do grupo", .GroupName, s.form.name, "maxlength=\"24\" autocomplete=\"off\" required", "text-lg font-semibold")}
             ${nickname_field(s)}
             <div class="flex flex-col gap-3 rounded-2xl bg-surface p-4">

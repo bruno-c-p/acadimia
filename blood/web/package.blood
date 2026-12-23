@@ -1,0 +1,9 @@
+/// The app in the browser: `app` compiled to WebAssembly, driven by `page/app.js`.
+Package {
+    name: "web"
+    version: "0.1.0"
+    entry: "web.root"
+    caps: []
+    ffi: Ffi { symbols: ["ac_*"] }
+    deps: [Dep { name: "app" }, Dep { name: "core" }, Dep { name: "html" }]
+}

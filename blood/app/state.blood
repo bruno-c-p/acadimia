@@ -175,9 +175,9 @@ pub struct Start {
 @derive(std.Json, std.Eq, std.Show)
 pub struct Item { pub key: str, pub value: str }
 
-/// The answers the server put in the page. No `user` when nobody is signed in.
+/// The answers the server put in the page, and the [[ask_key]] of each. No `user` when nobody is signed in.
 @derive(std.Json, std.Eq, std.Show)
-pub struct Boot { pub user: Option<i64>, pub group: i64, pub asks: Vec<core.Ask>, pub answers: Vec<core.Answer> }
+pub struct Boot { pub user: Option<i64>, pub group: i64, pub keys: Vec<str>, pub answers: Vec<core.Answer> }
 
 pub fn State.new(start: Start) -> State {
     State {

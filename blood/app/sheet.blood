@@ -39,7 +39,7 @@ pub fn view_sheet(s: State) -> html.Html {
     let sheet = s.sheet ?? return html.none()
     match sheet {
         .Share { day, span, shape, .. } => {
-            let kinds = [option(share_label(kind), kind == span, .ShareSpan { span: kind }, true) for kind in share_spans(day)]
+            let kinds = [option(share_label(kind), kind == span, .Share(.ShareSpan { span: kind }), true) for kind in share_spans(day)]
             let what = if span is .Some(_) { std.text.lower(share_label(span)) } else { "o seu treino de hoje" }
             let key = share_key(span, shape)
             sheet_frame("Compartilhar", html"""
@@ -50,7 +50,7 @@ pub fn view_sheet(s: State) -> html.Html {
         }
         .Recap { period: id, shape } => {
             let period = find_period(s.today, id)
-            let periods = [option(p.label, p.id == period.id, .RecapPeriod { id: p.id.clone() }, true) for p in core.recap_periods(s.today).list]
+            let periods = [option(p.label, p.id == period.id, .Share(.RecapPeriod { id: p.id.clone() }), true) for p in core.recap_periods(s.today).list]
             let empty = ""
             if s.answer(recap_ask(period)) is .Some(.Recap { recap }) {
                 empty = if recap is .Some(r) { if r.days == 0 { "Nenhum treino ${period.phrase} ainda." } else { "" } } else { "Não deu pra carregar a retrospectiva." }
@@ -92,8 +92,8 @@ priv fn option(label: str, open: bool, msg: Msg, bright: bool) -> html.Html {
 
 priv fn shape_options(shape: Shape) -> html.Html {
     options("Formato da imagem", [
-        option("Quadrado 1:1", shape is .Square, .CardShape { shape: .Square }, false),
-        option("Stories 9:16", shape is .Story, .CardShape { shape: .Story }, false),
+        option("Quadrado 1:1", shape is .Square, .Share(.CardShape { shape: .Square }), false),
+        option("Stories 9:16", shape is .Story, .Share(.CardShape { shape: .Story }), false),
     ].to_vec())
 }
 
@@ -122,7 +122,7 @@ priv fn sheet_actions(s: State, picture: Option<Picture>) -> html.Html {
     let ready = if picture is .Some(.Ready { .. }) { true } else { false }
     let note = if s.note is .Some(text) { html"<span role=\"status\" class=\"text-center text-[13px] font-semibold text-lime\">$text</span>" } else { html.none() }
     html"""
-        $note${primary_button(pick(s.can_share_files, "Compartilhar", "Baixar imagem"), .ShareCard, !ready)}
+        $note${primary_button(pick(s.can_share_files, "Compartilhar", "Baixar imagem"), .Share(.ShareCard), !ready)}
         <button type="button" data-close class="press flex h-10 w-full items-center justify-center text-[15px] font-semibold text-lime">Fechar</button>
         """
 }

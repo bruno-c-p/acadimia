@@ -40,7 +40,7 @@ priv fn profile_head(s: State, day: core.Day, nickname: str) -> html.Html {
                 <span class="truncate font-display text-[30px] leading-none font-bold">$nickname</span>
                 <span class="flex items-center gap-2 text-[13px] text-muted">${when(day.is_admin && !day.group.solo, "<span class=\"rounded-md bg-surface-2 px-2 py-0.5 text-xs font-semibold text-lime\">Admin</span>")}$what</span>
             </div>
-            <button type="button" aria-label="Editar nome"${on(.EditNickname { yes: true })} class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk">
+            <button type="button" aria-label="Editar nome"${on(.Profile(.EditNickname { yes: true }))} class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-chalk">
                 ${icon("M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4", 18)}
             </button>
         </div>
@@ -49,11 +49,11 @@ priv fn profile_head(s: State, day: core.Day, nickname: str) -> html.Html {
 
 priv fn rename_form(s: State) -> html.Html {
     html"""
-        <form${on(.SaveNickname)} class="mt-[18px] flex flex-col gap-3">
+        <form${on(.Profile(.SaveNickname))} class="mt-[18px] flex flex-col gap-3">
             ${field("profile-nickname", "Seu nome no grupo", .Nickname, s.nickname, "maxlength=\"16\" autofocus autocomplete=\"nickname\" enterkeyhint=\"done\"", "", html"É assim que você aparece no ranking e nos cards deste grupo.")}
             ${error_note(s.error)}
             ${submit_button(pick(s.busy, "Salvando…", "Salvar"), s.busy || s.nickname.trim() == "")}
-            ${text_button("Cancelar", .EditNickname { yes: false }, "text-muted", s.busy)}
+            ${text_button("Cancelar", .Profile(.EditNickname { yes: false }), "text-muted", s.busy)}
         </form>
         """
 }
@@ -63,7 +63,7 @@ priv fn recap_button(today: str) -> html.Html {
     let label = periods.initial.clone()
     for p in periods.list { if p.id == periods.initial { label = std.text.lower(p.label) } }
     html"""
-        <button type="button"${on(.OpenRecap)} class="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
+        <button type="button"${on(.Share(.OpenRecap))} class="mt-5 flex w-full items-center gap-3 rounded-[18px] border border-line-strong bg-surface px-[18px] py-3.5 text-left text-chalk">
             <span class="flex min-w-0 flex-1 flex-col gap-1">
                 <span class="text-xs font-semibold tracking-[0.08em] text-lime uppercase">Retrospectiva</span>
                 <span class="font-display text-[26px] leading-none font-bold">Seu $label num card</span>

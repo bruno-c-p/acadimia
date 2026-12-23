@@ -64,11 +64,25 @@ priv fn State.apply(mut s: State, msg: Msg) {
         .Reload => s.effects.push(.Reload),
         .Typed { field, value } => s.typed(field, value),
         .Back { hash, anywhere } => s.effects.push(.Back { hash: hash.clone(), anywhere }),
+        .CsvPicked { text } => s.read_csv(text),
+        .Log(what) => s.apply_log(what),
+        .Share(what) => s.apply_share(what),
+        .Build(what) => s.apply_build(what),
+        .Profile(what) => s.apply_profile(what),
+        .Group(what) => s.apply_group(what),
+    }
+}
 
+priv fn State.apply_log(mut s: State, msg: LogMsg) {
+    match msg {
         .RepeatSet { row } => s.repeat_set(row),
         .SaveSets { stay } => s.save_sets(stay),
         .HideRecord => s.record = .None,
+    }
+}
 
+priv fn State.apply_share(mut s: State, msg: ShareMsg) {
+    match msg {
         .ShowSpan { span } => s.span = span,
         .OpenShare { span } => s.open_share(span),
         .ShareSpan { span } => {
@@ -99,7 +113,11 @@ priv fn State.apply(mut s: State, msg: Msg) {
             s.pictures = Map.new()
             s.effects.push(.DropCards)
         }
+    }
+}
 
+priv fn State.apply_build(mut s: State, msg: BuildMsg) {
+    match msg {
         .PickDay { date } => {
             s.commit_removal()
             s.error = .None
@@ -147,7 +165,11 @@ priv fn State.apply(mut s: State, msg: Msg) {
         .RepeatOn { date } => if s.route is .Day { date: from, .. } {
             s.change(.CopyWorkout { date: date.clone(), from: from.clone() }, .Repeated { date: date.clone() })
         },
+    }
+}
 
+priv fn State.apply_profile(mut s: State, msg: ProfileMsg) {
+    match msg {
         .EditNickname { yes } => {
             s.error = .None
             s.renaming = yes
@@ -157,7 +179,6 @@ priv fn State.apply(mut s: State, msg: Msg) {
             let name = core.squeeze(s.nickname)
             if s.my_nickname() == .Some(name.clone()) { s.renaming = false } else { s.change(.Rename { nickname: name.clone() }, .Renamed { nickname: name }) }
         }
-        .CsvPicked { text } => s.read_csv(text),
         .StartImport => if s.import_step.clone() is .Ready { file } {
             s.import_step = .Sending { file: file.clone(), sent: 0, imported: 0, skipped: 0 }
             s.import_next()
@@ -167,7 +188,11 @@ priv fn State.apply(mut s: State, msg: Msg) {
             s.error = .None
             s.import_step = .Pick
         }
+    }
+}
 
+priv fn State.apply_group(mut s: State, msg: GroupMsg) {
+    match msg {
         .CopyCode => if s.group_info() is .Some(g) { s.effects.push(.Copy { text: g.code }) },
         .ShareInvite => if s.group_info() is .Some(g) {
             s.effects.push(.Share { title: "Acadimia", text: "Entra no ${g.name} no Acadimia. Código: ${g.code}", path: "/?codigo=${g.code}" })
@@ -325,7 +350,7 @@ priv fn State.save_sets(mut s: State, stay: bool) {
         if best_lift(saved) is .Some(earlier) { if core.heavier(earlier, before) { before = earlier } }
         if core.new_record(read.sets, .Some(core.Best { lift: before, date: record.date.clone() })) is .Some(set) {
             s.record = .Some(NewRecord { name: exercise.name.clone(), set, before })
-            s.effects.push(.Later { ms: RECORD_MS, then: .HideRecord })
+            s.effects.push(.Later { ms: RECORD_MS, then: .Log(.HideRecord) })
         }
     }
     s.save_mine(person.user_id, core.Pending { exercise_id: exercise.id, sets: read.sets.clone() })
@@ -349,7 +374,7 @@ priv fn State.ask_remove(mut s: State, exercise: i64) {
     let e = s.building(exercise) ?? return
     if s.day(s.admin.date) is .Some(.Some(day)) {
         if day.entries.len() > 0 {
-            s.effects.push(.Confirm { text: "Remover ${e.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.", then: .Remove { exercise } })
+            s.effects.push(.Confirm { text: "Remover ${e.name}? As séries já registradas nele são apagadas. Pra corrigir nome ou séries, toque no exercício.", then: .Build(.Remove { exercise }) })
             return
         }
     }
@@ -361,7 +386,7 @@ priv fn State.remove(mut s: State, exercise: i64) {
     let e = s.building(exercise) ?? return
     s.commit_removal()
     s.admin.removing = .Some(Removing { exercise, name: e.name })
-    s.effects.push(.Later { ms: UNDO_MS, then: .RemoveNow { exercise } })
+    s.effects.push(.Later { ms: UNDO_MS, then: .Build(.RemoveNow { exercise }) })
 }
 
 priv fn State.commit_removal(mut s: State) {

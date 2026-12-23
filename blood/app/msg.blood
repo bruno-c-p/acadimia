@@ -52,12 +52,25 @@ pub enum Msg {
     SignOut,
     Reload,
 
-    // Logging sets.
+    // One part of the app.
+    Log(LogMsg),
+    Share(ShareMsg),
+    Build(BuildMsg),
+    Profile(ProfileMsg),
+    Group(GroupMsg),
+}
+
+/// Typing the sets of an exercise.
+@derive(std.Json, std.Eq, std.Show)
+pub enum LogMsg {
     RepeatSet { row: u64 },
     SaveSets { stay: bool },
     HideRecord,
+}
 
-    // Ranking and sharing.
+/// The ranking, and pictures to share.
+@derive(std.Json, std.Eq, std.Show)
+pub enum ShareMsg {
     ShowSpan { span: Span },
     OpenShare { span: Option<Span> },
     ShareSpan { span: Option<Span> },
@@ -66,8 +79,11 @@ pub enum Msg {
     CardShape { shape: Shape },
     ShareCard,
     CloseSheet,
+}
 
-    // Building the workout.
+/// Building a workout.
+@derive(std.Json, std.Eq, std.Show)
+pub enum BuildMsg {
     PickDay { date: str },
     PickSets { sets: i64 },
     PickEditedSets { sets: i64 },
@@ -88,14 +104,20 @@ pub enum Msg {
     Publish,
     ShowRepeat { yes: bool },
     RepeatOn { date: str },
+}
 
-    // Profile and import.
+/// The profile, and importing.
+@derive(std.Json, std.Eq, std.Show)
+pub enum ProfileMsg {
     EditNickname { yes: bool },
     SaveNickname,
     StartImport,
     PickAgain,
+}
 
-    // Groups.
+/// Groups: joining, inviting, managing.
+@derive(std.Json, std.Eq, std.Show)
+pub enum GroupMsg {
     CopyCode,
     ShareInvite,
     AnswerRequest { request: i64, accept: bool },

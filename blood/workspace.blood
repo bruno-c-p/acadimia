@@ -1,6 +1,6 @@
 /// The app rewritten in Blood. `core` holds the rules, shared by the server and the browser.
 Workspace {
-    members: ["app", "core", "html", "server"]
+    members: ["app", "core", "html", "server", "web"]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
         Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }

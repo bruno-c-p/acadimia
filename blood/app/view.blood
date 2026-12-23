@@ -80,7 +80,7 @@ priv fn record_toast(s: State) -> html.Html {
     let r = s.record ?? return html.none()
     html"""
         <div id="record-toast" class="$TOAST">
-            <button type="button" role="status"${on(.HideRecord)} class="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-lime py-3 pr-4 pl-4 text-left text-ink shadow-lg shadow-black/40">
+            <button type="button" role="status"${on(.Log(.HideRecord))} class="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-lime py-3 pr-4 pl-4 text-left text-ink shadow-lg shadow-black/40">
                 <span aria-hidden="true" class="font-display text-[34px] leading-none font-bold">PR</span>
                 <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate text-[15px] font-semibold">Recorde novo em ${mid_sentence(r.name)}!</span>
