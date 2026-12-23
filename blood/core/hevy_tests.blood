@@ -1,0 +1,69 @@
+namespace core
+
+priv const HEADER: str = "\"title\",\"start_time\",\"exercise_title\",\"set_index\",\"set_type\",\"weight_kg\",\"reps\""
+
+priv fn row(start: str, exercise: str, kind: str, kg: str, reps: str) -> str {
+    "\n\"Treino\",\"$start\",\"$exercise\",0,\"$kind\",$kg,$reps"
+}
+
+test "one day per date, oldest first, names translated, warm-ups and bodyweight left out" {
+    let csv = HEADER.clone()
+    csv.push(row("4 Dec 2026, 07:47", "Leg Press (Machine)", "warmup", "60", "12"))
+    csv.push(row("4 Dec 2026, 07:47", "Leg Press (Machine)", "normal", "120", "10"))
+    csv.push(row("4 Dec 2026, 07:47", "Leg Press (Machine)", "failure", "120", "12"))
+    csv.push(row("2 Dec 2026, 07:30", "Seated Dip Machine", "failure", "0", "20"))
+    csv.push(row("2 Dec 2026, 07:30", "Some New Exercise", "normal", "22.5", "10"))
+    let r = parse_hevy(csv)?
+    assert r.days == [
+        ImportDay { date: "2026-12-02", exercises: [ImportExercise { name: "Some New Exercise", sets: [Lift { kg: 22.5, reps: 10 }] }] },
+        ImportDay { date: "2026-12-04", exercises: [ImportExercise { name: "Leg press", sets: [Lift { kg: 120.0, reps: 10 }, Lift { kg: 120.0, reps: 12 }] }] },
+    ]
+    assert r.workouts == 2 && r.sets == 3 && r.warmup == 1 && r.no_weight == 1 && r.extra == 0
+}
+
+test "two workouts on one day become one, in the order they happened" {
+    let csv = HEADER.clone()
+    csv.push(row("8 Apr 2025, 06:28", "T Bar Row", "normal", "40", "10"))
+    csv.push(row("8 Apr 2025, 06:24", "Chest Fly (Machine)", "normal", "50", "12"))
+    let r = parse_hevy(csv.replace("\n", "\r\n"))?
+    assert r.workouts == 2 && r.days.len() == 1
+    assert r.days[0].exercises[0].name == "Crucifixo (máquina)"
+    assert r.days[0].exercises[1].name == "Remada cavalinho"
+}
+
+test "pounds become kg, and sets past 10 are counted out" {
+    let csv = HEADER.replace("weight_kg", "weight_lbs")
+    for _ in 0..12 { csv.push(row("1 Jan 2026, 10:00", "Squat (Barbell)", "normal", "100", "5")) }
+    let r = parse_hevy(csv)?
+    assert r.days[0].exercises[0].sets.len() == 10
+    assert r.days[0].exercises[0].sets[0] == Lift { kg: 45.36, reps: 5 }
+    assert r.extra == 2
+}
+
+test "a file that is not the workout export is refused" {
+    let refused = try { parse_hevy("\"date\",\"weight_kg\"\n\"19 Nov 2026\",100")?.sets } catch { NotHevy {} => -1 }
+    assert refused == -1
+    assert (try { parse_hevy("")?.sets } catch { NotHevy {} => -1 }) == -1
+}
+
+test "dates in English, Portuguese or ISO" {
+    assert hevy_date("4 Dec 2026, 07:47") == .Some("2026-12-04")
+    assert hevy_date("15 fev 2026, 18:00") == .Some("2026-02-15")
+    assert hevy_date("15 de março") == .None
+    assert hevy_date("2026-03-09T10:00:00Z") == .Some("2026-03-09")
+    assert hevy_date("31 Feb 2026, 10:00") == .None
+    assert hevy_date("ontem") == .None
+}
+
+test "csv fields with commas, quotes and line breaks" {
+    let rows = parse_csv("a,\"b, c\",\"d \"\"e\"\"\",\"f\ng\"\n\n1,2,3,4\n")
+    assert rows.len() == 2
+    assert rows[0] == ["a", "b, c", "d \"e\"", "f\ng"]
+    assert rows[1] == ["1", "2", "3", "4"]
+}
+
+test "names are translated or kept, never longer than 40" {
+    assert exercise_name("Triceps Rope Pushdown") == "Tríceps corda"
+    assert exercise_name("  Face   Pull ") == "Face pull"
+    assert exercise_name("x".repeat(60)).len() == 40
+}

@@ -1,0 +1,331 @@
+/// What the screens show. Every read checks that the person is in the group.
+namespace server
+
+@derive(sql.Row)
+priv struct MemberRow { user_id: i64, nickname: str }
+
+priv fn members_of(group: i64) -> Vec<MemberRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT user_id, nickname FROM members WHERE group_id = $group ORDER BY id".query_as<MemberRow>()?
+}
+
+@derive(sql.Row, Copy)
+priv struct EntryRow { exercise_id: i64, user_id: i64, set_index: i64, kg: f64, reps: i64 }
+
+/// A group's day. Only the admin sees a draft. `None` for who is not in the group.
+pub fn read_day(user: i64, group: i64, date: str) -> Option<core.Day> needs { sql.Db } fails { sql.Error } {
+    if !is_member(group, user)? { return .None }
+    let row = find_group(group)? ?? return .None
+    let admin = row.admin_id == user
+    let day = core.Day {
+        group: core.GroupInfo { name: row.name, code: row.code, solo: row.solo },
+        is_admin: admin,
+        members: [],
+        workout: .None,
+        exercises: [],
+        entries: [],
+    }
+    for m in members_of(group)? {
+        day.members.push(core.Member { user_id: m.user_id, nickname: m.nickname.clone(), is_me: m.user_id == user, is_admin: m.user_id == row.admin_id })
+    }
+    if workout_on(group, date)? is .Some(w) {
+        if !w.published && !admin { return .Some(day) }
+        let id = w.id
+        day.workout = .Some(core.Workout { id, date: w.date.clone(), published: w.published })
+        for e in exercises_of(id)? { day.exercises.push(core.Exercise { id: e.id, name: e.name.clone(), sets: e.sets }) }
+        for s in sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE workout_id = $id".query_as<EntryRow>()? {
+            day.entries.push(core.Entry { exercise_id: s.exercise_id, user_id: s.user_id, set_index: s.set_index, kg: s.kg, reps: s.reps })
+        }
+    }
+    .Some(day)
+}
+
+@derive(sql.Row)
+priv struct TotalRow { user_id: i64, nickname: str, volume: i64 }
+
+/// Everyone's volume from one day to another, both included.
+pub fn read_totals(user: i64, group: i64, from: str = "0000-00-00", to: str = "9999-99-99") -> Option<Vec<core.Total>> needs { sql.Db } fails { sql.Error } {
+    if !is_member(group, user)? { return .None }
+    let out: Vec<core.Total> = []
+    let rows = sql"SELECT m.user_id, m.nickname, coalesce(sum(d.volume), 0) AS volume FROM members m LEFT JOIN day_totals d ON d.group_id = m.group_id AND d.user_id = m.user_id AND d.date >= $from AND d.date <= $to WHERE m.group_id = $group GROUP BY m.id ORDER BY m.id".query_as<TotalRow>()?
+    for r in rows { out.push(core.Total { user_id: r.user_id, nickname: r.nickname.clone(), is_me: r.user_id == user, volume: r.volume }) }
+    .Some(out)
+}
+
+@derive(sql.Row)
+priv struct PlannedRow { date: str, published: bool }
+
+pub fn read_planned(user: i64, group: i64, from: str, to: str) -> Vec<core.Planned> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.Planned> = []
+    if !is_admin(group, user)? { return out }
+    for r in sql"SELECT date, published FROM workouts WHERE group_id = $group AND date >= $from AND date <= $to ORDER BY date".query_as<PlannedRow>()? {
+        out.push(core.Planned { date: r.date.clone(), published: r.published })
+    }
+    out
+}
+
+@derive(sql.Row)
+priv struct RecentRow { date: str, name: str, sets: i64 }
+
+/// The last eight workouts before a day, to copy from.
+pub fn read_recent(user: i64, group: i64, before: str) -> Vec<core.Recent> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.Recent> = []
+    if !is_admin(group, user)? { return out }
+    let rows = sql"SELECT w.date, e.name, e.sets FROM (SELECT id, date FROM workouts WHERE group_id = $group AND date < $before ORDER BY date DESC LIMIT 8) w JOIN exercises e ON e.workout_id = w.id ORDER BY w.date DESC, e.ord".query_as<RecentRow>()?
+    for r in rows {
+        if out.len() == 0 || out[out.len() - 1].date != r.date { out.push(core.Recent { date: r.date.clone(), exercises: [] }) }
+        out[out.len() - 1].exercises.push(core.PlanItem { name: r.name.clone(), sets: r.sets })
+    }
+    out
+}
+
+@derive(sql.Row)
+priv struct NameRow { name: str, name_key: str }
+
+@derive(sql.Row)
+priv struct UsedName { name: str, uses: i64 }
+
+/// Exercise names of the last sixty workouts, the most used first, spelled as they were last time.
+pub fn read_names(user: i64, group: i64) -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<str> = []
+    if !is_admin(group, user)? { return out }
+    let rows = sql"SELECT e.name, e.name_key FROM (SELECT id, date FROM workouts WHERE group_id = $group ORDER BY date DESC LIMIT 60) w JOIN exercises e ON e.workout_id = w.id ORDER BY w.date DESC, e.id".query_as<NameRow>()?
+    let at: Map<str, u64> = Map.new()
+    let used: Vec<UsedName> = []
+    for r in rows {
+        if at.lookup_str(r.name_key) is .Some(i) {
+            used[i].uses += 1
+        } else {
+            at.insert(r.name_key.clone(), used.len())
+            used.push(UsedName { name: r.name.clone(), uses: 1 })
+        }
+    }
+    used.sort_by { (a: UsedName, b: UsedName) -> std.Ordering => b.uses.cmp(a.uses) }
+    for u in used { out.push(u.name.clone()) }
+    out
+}
+
+@derive(sql.Row)
+priv struct LoadRow { today: i64, date: str, exercise_id: i64, set_index: i64, kg: f64, reps: i64 }
+
+/// What the person lifted the last time they did each exercise of a day, within the sixty workouts before it.
+pub fn read_loads(user: i64, group: i64, date: str) -> Vec<core.LastLoad> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.LastLoad> = []
+    if !is_member(group, user)? { return out }
+    let today = workout_on(group, date)? ?? return out
+    let oldest = sql"SELECT date FROM workouts WHERE group_id = $group AND date < $date ORDER BY date DESC LIMIT 1 OFFSET 59".scalar_opt<str>()? ?? ""
+    for e in exercises_of(today.id)? {
+        let key = core.exercise_key(e.name)
+        let last = sql"SELECT b.exercise_id AS id FROM bests b JOIN exercises x ON x.id = b.exercise_id WHERE b.group_id = $group AND b.user_id = $user AND b.date < $date AND b.date >= $oldest AND x.name_key = $key ORDER BY b.date DESC, b.exercise_id LIMIT 1".scalar_opt<i64>()?
+        if last is .Some(id) {
+            let when = sql"SELECT w.date FROM exercises x JOIN workouts w ON w.id = x.workout_id WHERE x.id = $id".scalar<str>()?
+            let load = core.LastLoad { exercise_id: e.id, date: when, sets: [] }
+            for s in sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE exercise_id = $id AND user_id = $user ORDER BY set_index".query_as<EntryRow>()? {
+                while load.sets.len().to_i64() < s.set_index { load.sets.push(.None) }
+                load.sets.push(.Some(core.Lift { kg: s.kg, reps: s.reps }))
+            }
+            out.push(load)
+        }
+    }
+    out
+}
+
+/// The best set someone did in some exercise on some day.
+@derive(sql.Row)
+priv struct BestRow { date: str, exercise_id: i64, name: str, name_key: str, kg: f64, reps: i64 }
+
+priv fn BestRow.best(r: BestRow) -> core.Best { core.Best { lift: core.Lift { kg: r.kg, reps: r.reps }, date: r.date.clone() } }
+
+/// Someone's daily bests up to a day, oldest first.
+priv fn bests_until(user: i64, group: i64, to: str) -> Vec<BestRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT b.date, b.exercise_id, x.name, x.name_key, b.kg, b.reps FROM bests b JOIN exercises x ON x.id = b.exercise_id WHERE b.group_id = $group AND b.user_id = $user AND b.date <= $to ORDER BY b.date, b.exercise_id".query_as<BestRow>()?
+}
+
+/// The person's record in each exercise of a day, from the days before it.
+pub fn read_records(user: i64, group: i64, date: str) -> Vec<core.Record> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.Record> = []
+    if !is_member(group, user)? { return out }
+    let today = workout_on(group, date)? ?? return out
+    let before = core.shift_day(date, -1)
+    let rows = bests_until(user, group, before)?
+    for e in exercises_of(today.id)? {
+        let key = core.exercise_key(e.name)
+        let best: Option<core.Best> = .None
+        for r in rows { if r.name_key == key { best = keep_best(best, r) } }
+        if best is .Some(found) { out.push(core.Record { exercise_id: e.id, best: found.clone() }) }
+    }
+    out
+}
+
+priv fn keep_best(old: Option<core.Best>, row: BestRow) -> Option<core.Best> {
+    let next = row.best()
+    if old is .Some(o) { if !core.heavier(next.lift, o.lift) { return .Some(o.clone()) } }
+    .Some(next)
+}
+
+
+pub fn read_profile(user: i64, group: i64, today: str) -> Option<core.Profile> needs { sql.Db } fails { sql.Error } {
+    let nickname = nickname_in(group, user)? ?? return .None
+    let row = find_group(group)? ?? return .None
+    let out = core.Profile { nickname, is_admin: row.admin_id == user, group_name: row.name, days: [], records: [] }
+    // One pass over the group's days: each person's volume beside mine.
+    let volumes = sql"SELECT d.date, d.user_id, d.volume FROM day_totals d JOIN members m ON m.group_id = d.group_id AND m.user_id = d.user_id WHERE d.group_id = $group AND d.date <= $today ORDER BY d.date".query_as<DateVolume>()?
+    let at: u64 = 0
+    for w in sql"SELECT date, published FROM workouts WHERE group_id = $group AND date <= $today AND published = 1 ORDER BY date".query_as<PlannedRow>()? {
+        while at < volumes.len() && std.text.cmp(volumes[at].date, w.date) == .Less { at += 1 }
+        let start = at
+        let mine: i64 = 0
+        let people: i64 = 0
+        while at < volumes.len() && volumes[at].date == w.date {
+            if volumes[at].user_id == user { mine = volumes[at].volume }
+            if volumes[at].volume > 0 { people += 1 }
+            at += 1
+        }
+        let place: i64 = 1
+        for i in start..at { if volumes[i].volume > mine { place += 1 } }
+        out.days.push(core.ProfileDay { date: w.date.clone(), volume: mine, position: if mine > 0 { .Some(place) } else { .None }, people })
+    }
+    let index: Map<str, u64> = Map.new()
+    for r in bests_until(user, group, today)? {
+        if index.lookup_str(r.name_key) is .Some(i) {
+            let next = r.best()
+            if core.heavier(next.lift, out.records[i].best.lift) { out.records[i] = core.NamedBest { name: r.name.clone(), best: next } }
+        } else {
+            index.insert(r.name_key.clone(), out.records.len())
+            out.records.push(core.NamedBest { name: r.name.clone(), best: r.best() })
+        }
+    }
+    out.records.sort_by { (a: core.NamedBest, b: core.NamedBest) -> std.Ordering =>
+        if a.best.lift.kg > b.best.lift.kg { std.Ordering.Less } else if a.best.lift.kg < b.best.lift.kg { std.Ordering.Greater } else { core.name_order(a.name, b.name) }
+    }
+    .Some(out)
+}
+
+@derive(sql.Row)
+priv struct DateVolume { date: str, user_id: i64, volume: i64 }
+
+/// How an exercise went over time: the best of each day, the record, and the last twelve days set by set.
+pub fn read_exercise(user: i64, group: i64, name: str, today: str) -> Option<core.ExerciseHistory> needs { sql.Db } fails { sql.Error } {
+    if !is_member(group, user)? { return .None }
+    let key = core.exercise_key(name)
+    let days: Vec<BestRow> = []
+    for r in bests_until(user, group, today)? {
+        if r.name_key != key { continue }
+        let n = days.len()
+        if n > 0 {
+            if days[n - 1].date == r.date {
+                if core.heavier(r.best().lift, days[n - 1].best().lift) { days[n - 1] = r.clone() }
+                continue
+            }
+        }
+        days.push(r.clone())
+    }
+    let out = core.ExerciseHistory { name: name.clone(), points: [], record: .None, sessions: [] }
+    for d in days {
+        out.name = d.name.clone()
+        out.points.push(d.best())
+        out.record = keep_best(out.record, d)
+    }
+    let n = days.len()
+    while n > 0 && out.sessions.len() < 12 {
+        n -= 1
+        let id = days[n].exercise_id
+        let sets: Vec<core.Lift> = []
+        for s in sql"SELECT exercise_id, user_id, set_index, kg, reps FROM sets WHERE exercise_id = $id AND user_id = $user ORDER BY set_index".query_as<EntryRow>()? {
+            sets.push(core.Lift { kg: s.kg, reps: s.reps })
+        }
+        let volume = core.volume_of(sets)
+        out.sessions.push(core.Session { date: days[n].date.clone(), sets, volume })
+    }
+    .Some(out)
+}
+
+priv struct Fav { name: str, days: i64, best: core.Lift }
+
+/// A month or a year looked back on. A record is a day's best that beat every day before it; the first time is not one.
+pub fn read_recap(user: i64, group: i64, from: str, to: str) -> Option<core.Recap> needs { sql.Db } fails { sql.Error } {
+    let nickname = nickname_in(group, user)? ?? return .None
+    let row = find_group(group)? ?? return .None
+    if !core.is_day(from) || !core.is_day(to) || std.text.cmp(from, to) == .Greater { return .None }
+    let out = core.Recap {
+        group_name: row.name, solo: row.solo, nickname, volume: 0, days: 0, volume_position: .None, favorite: .None, heaviest: .None,
+        records: 0, record_exercises: 0, best_day: .None, timeline: [], members: [], group_volume: 0, group_days: 0,
+    }
+    let volumes = sql"SELECT date, user_id, volume FROM day_totals WHERE group_id = $group AND date >= $from AND date <= $to AND volume > 0 ORDER BY date".query_as<DateVolume>()?
+    let people = members_of(group)?
+    for m in people { out.members.push(core.RecapMember { nickname: m.nickname.clone(), is_me: m.user_id == user, days: 0, volume: 0 }) }
+    let last_day = ""
+    for v in volumes {
+        for i in 0..people.len() {
+            if people[i].user_id != v.user_id { continue }
+            out.members[i].days += 1
+            out.members[i].volume += v.volume
+            out.group_volume += v.volume
+            if last_day != v.date { out.group_days += 1 }
+            last_day = v.date.clone()
+        }
+        if v.user_id == user {
+            out.volume += v.volume
+            out.days += 1
+            out.timeline.push(core.DayVolume { date: v.date.clone(), volume: v.volume })
+            let better = if out.best_day is .Some(b) { v.volume > b.volume } else { true }
+            if better { out.best_day = .Some(core.DayVolume { date: v.date.clone(), volume: v.volume }) }
+        }
+    }
+    if out.volume > 0 {
+        let place: i64 = 1
+        for m in out.members { if m.volume > out.volume { place += 1 } }
+        out.volume_position = .Some(place)
+    }
+    out.members.sort_by { (a: core.RecapMember, b: core.RecapMember) -> std.Ordering =>
+        if a.days != b.days { b.days.cmp(a.days) } else if a.volume != b.volume { b.volume.cmp(a.volume) } else { core.name_order(a.nickname, b.nickname) }
+    }
+
+    let rows = bests_until(user, group, to)?
+    let seen: Map<str, u64> = Map.new()
+    let known: Vec<Fav> = []
+    let beaten: Map<str, bool> = Map.new()
+    let i: u64 = 0
+    while i < rows.len() {
+        // The same exercise can be twice in a day: only the better one counts.
+        let date = rows[i].date.clone()
+        let day: Vec<BestRow> = []
+        while i < rows.len() && rows[i].date == date {
+            let at = day.len()
+            for k in 0..day.len() { if day[k].name_key == rows[i].name_key { at = k } }
+            if at == day.len() {
+                day.push(rows[i].clone())
+            } else if core.heavier(rows[i].best().lift, day[at].best().lift) {
+                day[at] = rows[i].clone()
+            }
+            i += 1
+        }
+        let counts = std.text.cmp(date, from) != .Less
+        for r in day {
+            let lift = r.best().lift
+            let at = seen.lookup_str(r.name_key) ?? known.len()
+            let first = at == known.len()
+            if first {
+                seen.insert(r.name_key.clone(), at)
+                known.push(Fav { name: r.name.clone(), days: 0, best: lift })
+            }
+            let beat = !first && core.heavier(lift, known[at].best)
+            if counts {
+                if beat {
+                    out.records += 1
+                    beaten.insert(r.name_key.clone(), true)
+                }
+                let top = if out.heaviest is .Some(h) { core.heavier(lift, h.best.lift) } else { true }
+                if top { out.heaviest = .Some(core.Heaviest { name: r.name.clone(), best: r.best() }) }
+                known[at].name = r.name.clone()
+                known[at].days += 1
+            }
+            if beat { known[at].best = lift }
+        }
+    }
+    out.record_exercises = beaten.len().to_i64()
+    for f in known {
+        let more = if out.favorite is .Some(old) { f.days > old.days } else { f.days > 0 }
+        if more { out.favorite = .Some(core.Favorite { name: f.name.clone(), days: f.days }) }
+    }
+    .Some(out)
+}

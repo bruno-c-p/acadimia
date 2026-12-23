@@ -1,0 +1,128 @@
+/// Names: cleaning what people type, comparing exercise names, sorting people.
+namespace core
+
+pub const MAX_GROUP: u64 = 24
+pub const MAX_NICKNAME: u64 = 16
+pub const MAX_EXERCISE: u64 = 40
+
+/// Trims, and turns each run of white space into one space.
+pub fn squeeze(text: str) -> str {
+    let out = ""
+    let gap = false
+    for c in text.chars() {
+        if std.text.is_whitespace(c) {
+            gap = out.len() > 0
+        } else {
+            if gap { out.push(" ") }
+            gap = false
+            out.push_char(c)
+        }
+    }
+    out
+}
+
+/// Length as a browser's `maxLength` counts it, in UTF-16 units.
+pub fn width(text: str) -> u64 {
+    let n: u64 = 0
+    for c in text.chars() { n += if c > 65535 { 2 } else { 1 } }
+    n
+}
+
+/// The first `max` UTF-16 units, never cutting a character in half.
+pub fn clip(text: str, max: u64) -> str {
+    let out = ""
+    let n: u64 = 0
+    for c in text.chars() {
+        n += if c > 65535 { 2 } else { 1 }
+        if n > max { break }
+        out.push_char(c)
+    }
+    out
+}
+
+/// The letter without its accent, for the Latin letters people type here. `None` is a lone accent mark.
+priv fn bare(c: u32) -> Option<u32> {
+    if c < 192 { return .Some(c) }
+    if c >= 768 && c <= 879 { return .None }
+    let plain: u32 = match c {
+        224 | 225 | 226 | 227 | 228 | 229 | 257 | 259 | 261 => 97,
+        231 | 263 | 265 | 267 | 269 => 99,
+        271 => 100,
+        232 | 233 | 234 | 235 | 275 | 277 | 279 | 281 | 283 => 101,
+        285 | 287 | 289 | 291 => 103,
+        293 => 104,
+        236 | 237 | 238 | 239 | 297 | 299 | 301 | 303 => 105,
+        309 => 106,
+        311 => 107,
+        314 | 316 | 318 => 108,
+        241 | 324 | 326 | 328 => 110,
+        242 | 243 | 244 | 245 | 246 | 333 | 335 | 337 => 111,
+        341 | 343 | 345 => 114,
+        347 | 349 | 351 | 353 => 115,
+        355 | 357 => 116,
+        249 | 250 | 251 | 252 | 361 | 363 | 365 | 367 | 369 | 371 => 117,
+        373 => 119,
+        253 | 255 | 375 => 121,
+        378 | 380 | 382 => 122,
+        _ => c,
+    }
+    .Some(plain)
+}
+
+/// Two exercise names with the same key are the same exercise: case, accents and extra spaces don't count.
+pub fn exercise_key(name: str) -> str {
+    let out = ""
+    for c in std.text.lower(squeeze(name)).chars() {
+        if bare(c) is .Some(plain) { out.push_scalar(plain) }
+    }
+    out
+}
+
+/// Alphabetical order for people: letters first, then accents, then case.
+pub fn name_order(a: str, b: str) -> std.Ordering {
+    let by_letters = std.text.cmp(exercise_key(a), exercise_key(b))
+    if by_letters != .Equal { return by_letters }
+    let by_accents = std.text.cmp(std.text.lower(a), std.text.lower(b))
+    if by_accents != .Equal { return by_accents }
+    // Lowercase comes before uppercase.
+    std.text.cmp(b, a)
+}
+
+pub fn count(n: i64, one: str, many: str) -> str { if n == 1 { "$n $one" } else { "$n $many" } }
+
+pub fn initials(name: str) -> str { std.text.upper(clip(name, 2)) }
+
+/// `Beto, Zeca e Lia`, or `Beto, Zeca e mais 2` past three.
+pub fn name_list(names: [str]) -> str {
+    let n = names.len()
+    if n == 0 { return "" }
+    if n == 1 { return names[0].clone() }
+    if n == 2 { return "${names[0]} e ${names[1]}" }
+    if n == 3 { return "${names[0]}, ${names[1]} e ${names[2]}" }
+    "${names[0]}, ${names[1]} e mais ${n - 2}"
+}
+
+/// Names already used that match what is being typed: every word typed starts a word of the name.
+pub fn suggest_names(typed: str, names: [str], limit: u64 = 5) -> Vec<str> {
+    let query = exercise_key(typed)
+    if query == "" { return [] }
+    let tokens = query.split(" ")
+    let first: Vec<str> = []
+    let others: Vec<str> = []
+    for name in names {
+        let key = exercise_key(name)
+        if key == query { continue }
+        let words = key.split(" ")
+        let all = true
+        for token in tokens {
+            let any = false
+            for word in words { if word.starts_with(token) { any = true } }
+            if !any { all = false }
+        }
+        if !all { continue }
+        if key.starts_with(query) { first.push(name.clone()) } else { others.push(name.clone()) }
+    }
+    for name in others { first.push(name.clone()) }
+    first.truncate(limit)
+    first
+}

@@ -1,0 +1,41 @@
+namespace core
+
+test "the week runs monday to sunday" {
+    assert week_range("2026-11-30") == Range { from: "2026-11-30", to: "2026-12-06" }
+    assert week_range("2026-12-06") == Range { from: "2026-11-30", to: "2026-12-06" }
+    assert week_range("2026-12-07") == Range { from: "2026-12-07", to: "2026-12-13" }
+}
+
+test "stepping days crosses months and years" {
+    assert shift_day("2026-12-01", -1) == "2026-11-30"
+    assert shift_day("2026-12-31", 1) == "2027-01-01"
+    assert shift_day("2028-02-28", 1) == "2028-02-29"
+}
+
+test "stepping a day at a time never skips or repeats one" {
+    let day = "2023-12-31"
+    for _ in 0..1500 {
+        let next = shift_day(day, 1)
+        assert std.text.cmp(day, next) == .Less
+        assert is_day(next)
+        assert shift_day(next, -1) == day
+        day = next
+    }
+    assert day == "2028-02-08"
+}
+
+test "dates read in Portuguese" {
+    assert short_date("2026-11-30") == "seg · 30 nov"
+    assert long_date("2026-12-02") == "quarta, 2 dez"
+    assert long_date("2026-12-05") == "sábado, 5 dez"
+    assert weekday_name("2026-12-01") == "terça"
+    assert full_date("2026-12-04") == "4 de dez. de 2026"
+}
+
+test "only real days are days" {
+    assert is_day("2028-02-29")
+    assert !is_day("2026-02-29")
+    assert !is_day("2026-13-01")
+    assert !is_day("2026-1-01")
+    assert !is_day("2026-12-0x")
+}

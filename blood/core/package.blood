@@ -1,0 +1,5 @@
+/// The rules of the app: loads and volume, dates, names, rankings. No I/O, so it runs anywhere.
+Package {
+    name: "core"
+    version: "0.1.0"
+}

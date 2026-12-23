@@ -1,0 +1,102 @@
+/// Who may do what, and the small lookups every operation shares.
+namespace server
+
+/// The request was understood and turned down. `core.message_for(code)` says why in words.
+@derive(std.Eq, std.Show)
+pub struct Refused { pub code: str }
+
+@derive(sql.Row)
+pub struct GroupRow { id: i64, name: str, code: str, admin_id: i64, solo: bool }
+
+@derive(sql.Row)
+pub struct WorkoutRow { id: i64, group_id: i64, date: str, published: bool }
+
+@derive(sql.Row)
+pub struct ExerciseRow { id: i64, workout_id: i64, name: str, sets: i64, ord: i64 }
+
+pub fn refuse(code: str) fails { Refused } { fail Refused { code: code.clone() } }
+
+pub fn find_group(id: i64) -> Option<GroupRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, name, code, admin_id, solo FROM groups WHERE id = $id".query_opt<GroupRow>()?
+}
+
+pub fn nickname_in(group: i64, user: i64) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT nickname FROM members WHERE group_id = $group AND user_id = $user".scalar_opt<str>()?
+}
+
+pub fn is_member(group: i64, user: i64) -> bool needs { sql.Db } fails { sql.Error } { nickname_in(group, user)? is .Some(_) }
+
+pub fn require_member(group: i64, user: i64) -> GroupRow needs { sql.Db } fails { sql.Error, Refused } {
+    let row = find_group(group)? ?? fail Refused { code: "GROUP_NOT_FOUND" }
+    if !is_member(group, user)? { refuse("NOT_A_MEMBER")? }
+    row
+}
+
+pub fn require_admin(group: i64, user: i64) -> GroupRow needs { sql.Db } fails { sql.Error, Refused } {
+    let row = require_member(group, user)?
+    if row.admin_id != user { refuse("NOT_ADMIN")? }
+    row
+}
+
+pub fn is_admin(group: i64, user: i64) -> bool needs { sql.Db } fails { sql.Error } {
+    if find_group(group)? is .Some(row) { row.admin_id == user } else { false }
+}
+
+pub fn workout_on(group: i64, date: str) -> Option<WorkoutRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, group_id, date, published FROM workouts WHERE group_id = $group AND date = $date".query_opt<WorkoutRow>()?
+}
+
+pub fn exercises_of(workout: i64) -> Vec<ExerciseRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, workout_id, name, sets, ord FROM exercises WHERE workout_id = $workout ORDER BY ord".query_as<ExerciseRow>()?
+}
+
+/// An exercise and its workout, for who may change them.
+pub fn find_exercise(id: i64) -> (ExerciseRow, WorkoutRow) needs { sql.Db } fails { sql.Error, Refused } {
+    let exercise = sql"SELECT id, workout_id, name, sets, ord FROM exercises WHERE id = $id".query_opt<ExerciseRow>()? ?? fail Refused { code: "EXERCISE_NOT_FOUND" }
+    let workout = sql"SELECT id, group_id, date, published FROM workouts WHERE id = ${exercise.workout_id}".query_opt<WorkoutRow>()? ?? fail Refused { code: "WORKOUT_NOT_FOUND" }
+    (exercise, workout)
+}
+
+pub fn clean_name(text: str, max: u64) -> str fails { Refused } {
+    let name = core.squeeze(text)
+    if name == "" { refuse("NAME_REQUIRED")? }
+    if core.width(name) > max { refuse("NAME_TOO_LONG")? }
+    name
+}
+
+pub fn check_date(date: str) fails { Refused } { if !core.is_day(date) { refuse("BAD_DATE")? } }
+
+pub fn check_set(set: core.Lift) fails { Refused } {
+    if !core.valid_kg(set.kg) { refuse("BAD_KG")? }
+    if !core.valid_reps(set.reps) { refuse("BAD_REPS")? }
+}
+
+pub fn check_set_count(sets: i64) fails { Refused } { if sets < 1 || sets > core.MAX_SETS { refuse("BAD_SETS")? } }
+
+@derive(sql.Row, Copy)
+priv struct SetRow { exercise_id: i64, kg: f64, reps: i64 }
+
+/// Rewrites one person's summary of a workout from their sets.
+pub fn refresh_totals(workout: WorkoutRow, user: i64) needs { sql.Db } fails { sql.Error } {
+    let group = workout.group_id
+    let date = workout.date.clone()
+    let rows = sql"SELECT exercise_id, kg, reps FROM sets WHERE workout_id = ${workout.id} AND user_id = $user ORDER BY exercise_id, set_index".query_as<SetRow>()?
+    let _ = sql"DELETE FROM bests WHERE group_id = $group AND user_id = $user AND date = $date".exec()?
+    if rows.len() == 0 {
+        let _ = sql"DELETE FROM day_totals WHERE group_id = $group AND user_id = $user AND date = $date".exec()?
+        return
+    }
+    let lifts: Vec<core.Lift> = []
+    for row in rows { lifts.push(core.Lift { kg: row.kg, reps: row.reps }) }
+    let volume = core.volume_of(lifts)
+    let _ = sql"INSERT INTO day_totals(group_id, user_id, date, workout_id, volume) VALUES($group, $user, $date, ${workout.id}, $volume) ON CONFLICT(group_id, user_id, date) DO UPDATE SET volume = excluded.volume".exec()?
+    let best = 0u64
+    for i in 0..rows.len() {
+        if core.heavier(lifts[i], lifts[best]) || rows[i].exercise_id != rows[best].exercise_id { best = i }
+        if i + 1 == rows.len() || rows[i + 1].exercise_id != rows[i].exercise_id {
+            let kg = lifts[best].kg
+            let reps = lifts[best].reps
+            let _ = sql"INSERT INTO bests(group_id, user_id, date, exercise_id, workout_id, kg, reps) VALUES($group, $user, $date, ${rows[i].exercise_id}, ${workout.id}, $kg, $reps)".exec()?
+        }
+    }
+}

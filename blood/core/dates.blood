@@ -1,0 +1,108 @@
+/// Days as `2026-12-23` keys, and how they read in Portuguese.
+namespace core
+
+priv const WEEKDAYS: [str; 7] = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+priv const WEEKDAYS_SHORT: [str; 7] = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+priv const MONTHS_SHORT: [str; 12] = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Ymd { pub year: i64, pub month: i64, pub day: i64 }
+
+priv fn leap(year: i64) -> bool { year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) }
+
+pub fn month_days(year: i64, month: i64) -> i64 {
+    match month {
+        2 => if leap(year) { 29 } else { 28 },
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+priv fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn Ymd.key(d: Ymd) -> str {
+    let year = "${d.year}"
+    while year.len() < 4 { year = "0$year" }
+    "$year-${two(d.month)}-${two(d.day)}"
+}
+
+/// Days since 1 March of year 0, so that a leap day is the last of its year.
+priv fn ordinal(d: Ymd) -> i64 {
+    let y = if d.month <= 2 { d.year - 1 } else { d.year }
+    let m = (d.month + 9) % 12
+    y * 365 + y / 4 - y / 100 + y / 400 + (m * 306 + 5) / 10 + d.day - 1
+}
+
+priv fn from_ordinal(n: i64) -> Ymd {
+    let y = (10000 * n + 14780) / 3652425
+    let rest = n - (y * 365 + y / 4 - y / 100 + y / 400)
+    if rest < 0 {
+        y -= 1
+        rest = n - (y * 365 + y / 4 - y / 100 + y / 400)
+    }
+    let m = (100 * rest + 52) / 3060
+    let month = (m + 2) % 12 + 1
+    Ymd { year: y + (m + 2) / 12, month, day: rest - (m * 306 + 5) / 10 + 1 }
+}
+
+/// Reads a day key. `None` when it is not a real day, such as `2026-02-30`.
+pub fn read_day(key: str) -> Option<Ymd> {
+    if key.len() != 10 { return .None }
+    let numbers: [i64; 3] = [0, 0, 0]
+    let at: u64 = 0
+    for i in 0..10 {
+        let c = key.byte(i)
+        if i == 4 || i == 7 {
+            if c != 45 { return .None }
+            at += 1
+        } else {
+            if c < 48 || c > 57 { return .None }
+            numbers[at] = numbers[at] * 10 + (c - 48).to_i64()
+        }
+    }
+    let d = Ymd { year: numbers[0], month: numbers[1], day: numbers[2] }
+    if d.year < 1 || d.month < 1 || d.month > 12 || d.day < 1 || d.day > month_days(d.year, d.month) { return .None }
+    .Some(d)
+}
+
+pub fn is_day(key: str) -> bool { read_day(key) is .Some(_) }
+
+priv fn day_or_epoch(key: str) -> Ymd { read_day(key) ?? Ymd { year: 1970, month: 1, day: 1 } }
+
+/// 0 is Monday.
+priv fn weekday(d: Ymd) -> u64 { ((ordinal(d) + 2) % 7).to_u64() }
+
+pub fn shift_day(key: str, offset: i64) -> str { from_ordinal(ordinal(day_or_epoch(key)) + offset).key() }
+
+pub fn weekday_name(key: str) -> str { WEEKDAYS[weekday(day_or_epoch(key))].clone() }
+
+pub fn weekday_short(key: str) -> str { WEEKDAYS_SHORT[weekday(day_or_epoch(key))].clone() }
+
+/// `30 nov`
+pub fn day_month(key: str) -> str {
+    let d = day_or_epoch(key)
+    "${d.day} ${MONTHS_SHORT[(d.month - 1).to_u64()]}"
+}
+
+/// `seg · 30 nov`
+pub fn short_date(key: str) -> str { "${weekday_short(key)} · ${day_month(key)}" }
+
+/// `segunda, 30 nov`
+pub fn long_date(key: str) -> str { "${weekday_name(key)}, ${day_month(key)}" }
+
+/// `30 de nov. de 2026`
+pub fn full_date(key: str) -> str {
+    let d = day_or_epoch(key)
+    "${d.day} de ${MONTHS_SHORT[(d.month - 1).to_u64()]}. de ${d.year}"
+}
+
+@derive(std.Eq, std.Show)
+pub struct Range { pub from: str, pub to: str }
+
+/// Monday to Sunday around a day.
+pub fn week_range(key: str) -> Range {
+    let since = weekday(day_or_epoch(key)).to_i64()
+    Range { from: shift_day(key, 0 - since), to: shift_day(key, 6 - since) }
+}
+
+pub fn day_number(key: str) -> i64 { day_or_epoch(key).day }

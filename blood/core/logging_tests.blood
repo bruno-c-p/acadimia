@@ -1,0 +1,72 @@
+namespace core
+
+priv fn at(kg: f64, reps: i64) -> Option<Lift> { .Some(Lift { kg, reps }) }
+
+priv fn last(sets: [Option<Lift>]) -> Option<LastLoad> { .Some(LastLoad { exercise_id: 1, date: "2026-11-25", sets: sets.to_vec() }) }
+
+priv fn typed(kg: str, reps: str) -> Row { Row { kg: kg.clone(), reps: reps.clone() } }
+
+test "a hint is the same set from last time, or the closest one done" {
+    let load = last([at(40.0, 10), .None, at(45.0, 8)])
+    assert suggested_set(load, 0) == at(40.0, 10)
+    assert suggested_set(load, 1) == at(40.0, 10)
+    assert suggested_set(load, 2) == at(45.0, 8)
+    assert suggested_set(load, 5) == at(45.0, 8)
+    assert suggested_set(last([.None, at(50.0, 5)]), 0) == at(50.0, 5)
+    assert suggested_set(last([.None]), 0) == .None
+    assert suggested_set(.None, 0) == .None
+}
+
+test "typing either field makes the row count with the other one from last time" {
+    let hints = hints_for(2, last([at(40.0, 10), at(45.0, 8)]))
+    assert read_rows([typed("", "12"), typed("50", "")], hints).sets == [at(40.0, 12), at(50.0, 8)]
+    let blank = read_rows([typed("", ""), typed("", "")], hints)
+    assert blank.sets == [.None, .None]
+    assert blank.half == 0 && blank.skipped == 2
+}
+
+test "a row with only one side and no hint is half, and blocks saving" {
+    let read = read_rows([typed("50", ""), typed("50", "10")], [])
+    assert read.half == 1 && read.complete == 1
+    assert !can_save(read, true)
+}
+
+test "clearing every row can be saved only when there was something saved" {
+    let read = read_rows([typed("", "")], [])
+    assert can_save(read, true)
+    assert !can_save(read, false)
+}
+
+test "loads take a comma or a point, and nothing out of range" {
+    assert read_kg("42,5") == .Some(42.5)
+    assert read_kg(" 42.5 ") == .Some(42.5)
+    assert read_kg("1000") == .Some(1000.0)
+    assert read_kg("1000,1") == .None
+    assert read_kg("0") == .None
+    assert read_kg(",") == .None
+    assert read_kg("abc") == .None
+    assert read_kg("99999999999999999999999999") == .None
+    assert read_reps("8,4") == .Some(8)
+    assert read_reps("999,6") == .None
+    assert read_reps("0,4") == .None
+}
+
+test "a saved set opens as the person would type it, and a draft wins over it" {
+    let saved = [Entry { exercise_id: 1, user_id: 1, set_index: 1, kg: 42.5, reps: 8 }]
+    assert start_rows(2, saved, []) == [typed("", ""), typed("42,5", "8")]
+    assert start_rows(2, saved, [typed("9", ""), typed("", "")]) == [typed("9", ""), typed("", "")]
+}
+
+test "what the rows save is what they open as" (seed: u64, mut tape: std.Tape) {
+    let set = Lift { kg: tape.int_span(1, 100_000).to_f64() / 100.0, reps: tape.int_span(1, 999) }
+    assert read_rows([typed_row(set)], []).sets == [.Some(set)]
+}
+
+test "a new record needs an earlier one to beat" {
+    let previous: Option<Best> = .Some(Best { lift: Lift { kg: 60.0, reps: 8 }, date: "2026-11-01" })
+    assert new_record([at(60.0, 9)], previous) == at(60.0, 9)
+    assert new_record([at(62.5, 3), at(60.0, 10)], previous) == at(62.5, 3)
+    assert new_record([at(60.0, 8)], previous) == .None
+    assert new_record([.None], previous) == .None
+    assert new_record([at(100.0, 1)], .None) == .None
+}

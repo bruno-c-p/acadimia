@@ -1,0 +1,134 @@
+/// Numbers of the profile, the exercise chart and the recap.
+namespace core
+
+/// Workouts in a row without missing one, back from the latest. Today still open does not break it.
+pub fn streak(days: [ProfileDay], today: str) -> i64 {
+    let n: i64 = 0
+    let at = days.len()
+    while at > 0 {
+        at -= 1
+        if days[at].volume > 0 {
+            n += 1
+        } else if !(at == days.len() - 1 && days[at].date == today) {
+            break
+        }
+    }
+    n
+}
+
+@derive(std.Eq, std.Show)
+pub struct Stats {
+    pub total: i64,
+    pub trained: i64,
+    pub workouts: i64,
+    pub streak: i64,
+    pub wins: i64,
+    pub best: Option<DayVolume>,
+}
+
+pub fn profile_stats(days: [ProfileDay], today: str) -> Stats {
+    let out = Stats { total: 0, trained: 0, workouts: days.len().to_i64(), streak: streak(days, today), wins: 0, best: .None }
+    let top: i64 = 0
+    for day in days {
+        if day.volume <= 0 { continue }
+        out.total += day.volume
+        out.trained += 1
+        if day.position == .Some(1) { out.wins += 1 }
+        if day.volume > top {
+            top = day.volume
+            out.best = .Some(DayVolume { date: day.date.clone(), volume: day.volume })
+        }
+    }
+    out
+}
+
+@derive(Copy, std.Eq, std.Show)
+pub struct Dot { pub x: f64, pub y: f64 }
+
+/// Spreads the values over a box, the highest at the top.
+pub fn chart_points(values: [f64], width: f64, height: f64, pad: f64 = 6.0) -> Vec<Dot> {
+    let out: Vec<Dot> = []
+    let n = values.len()
+    if n == 0 { return out }
+    let low = values[0]
+    let high = values[0]
+    for v in values {
+        if v < low { low = v }
+        if v > high { high = v }
+    }
+    let inner = height - pad * 2.0
+    for i in 0..n {
+        let x = if n == 1 { width / 2.0 } else { pad + i.to_f64() * (width - pad * 2.0) / (n - 1).to_f64() }
+        let y = if high == low { height / 2.0 } else { pad + inner - (values[i] - low) / (high - low) * inner }
+        out.push(Dot { x, y })
+    }
+    out
+}
+
+priv const MONTHS: [str; 12] = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+priv const MONTH_INITIALS: [str; 12] = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
+
+/// A month or a year to look back on.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Period {
+    pub id: str,
+    pub year: bool,
+    pub label: str,
+    pub title: str,
+    pub phrase: str,
+    pub from: str,
+    pub to: str,
+}
+
+priv fn month_period(year: i64, month: i64) -> Period {
+    let name = MONTHS[(month - 1).to_u64()]
+    let first = Ymd { year, month, day: 1 }.key()
+    Period {
+        id: first[0..7].clone(),
+        year: false,
+        label: "${std.text.upper(name[0..1])}${name[1..name.len()]}",
+        title: "MEU ${std.text.upper(name)}",
+        phrase: "em $name",
+        from: first,
+        to: Ymd { year, month, day: month_days(year, month) }.key(),
+    }
+}
+
+priv fn year_period(year: i64) -> Period {
+    Period { id: "$year", year: true, label: "$year", title: "MEU $year", phrase: "em $year", from: "$year-01-01", to: "$year-12-31" }
+}
+
+@derive(std.Eq, std.Show)
+pub struct Periods { pub list: Vec<Period>, pub initial: str }
+
+/// This month, the one before and this year. In January the year that just ended is there too, and comes chosen.
+pub fn recap_periods(today: str) -> Periods {
+    let d = read_day(today) ?? Ymd { year: 1970, month: 1, day: 1 }
+    let january = d.month == 1
+    let before = if january { month_period(d.year - 1, 12) } else { month_period(d.year, d.month - 1) }
+    let list = [month_period(d.year, d.month), before, year_period(d.year)].to_vec()
+    if january { list.push(year_period(d.year - 1)) }
+    let initial = if january { "${d.year - 1}" } else if d.month == 12 { "${d.year}" } else { list[0].id.clone() }
+    Periods { list, initial }
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Bar { pub label: str, pub volume: i64 }
+
+/// The bars of the tall card: one per month in a year, one per day in a month.
+pub fn recap_bars(period: Period, timeline: [DayVolume]) -> Vec<Bar> {
+    let bars: Vec<Bar> = []
+    if period.year {
+        for label in MONTH_INITIALS { bars.push(Bar { label: label.clone(), volume: 0 }) }
+    } else {
+        let days = day_number(period.to)
+        for i in 1..=days { bars.push(Bar { label: if i == 1 || i % 5 == 0 { "$i" } else { "" }, volume: 0 }) }
+    }
+    for point in timeline {
+        if read_day(point.date) is .Some(d) {
+            let at = (if period.year { d.month } else { d.day }).to_u64() - 1
+            if at < bars.len() { bars[at].volume += point.volume }
+        }
+    }
+    bars
+}

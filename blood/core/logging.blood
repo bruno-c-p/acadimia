@@ -1,0 +1,144 @@
+/// The screen where sets are typed: what each row means, and the hints from last time.
+namespace core
+
+/// What is in the two fields of a set, as typed.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Row { pub kg: str, pub reps: str }
+
+/// What the rows typed so far add up to.
+@derive(std.Eq, std.Show)
+pub struct ReadRows {
+    /// One per row. `None` is a set left undone.
+    pub sets: Vec<Option<Lift>>,
+    /// Rows that count as a set.
+    pub complete: u64,
+    /// Rows with only a load or only reps.
+    pub half: u64,
+    pub skipped: u64,
+    pub total: i64,
+}
+
+/// The set to suggest at `i`: the same one last time, or the closest one before it, or the first one done.
+pub fn suggested_set(last: Option<LastLoad>, i: u64) -> Option<Lift> {
+    if last is .Some(load) {
+        let n = load.sets.len()
+        if n == 0 { return .None }
+        let at = if i < n { i + 1 } else { n }
+        while at > 0 {
+            at -= 1
+            if load.sets[at] is .Some(set) { return .Some(set) }
+        }
+        for set in load.sets { if set is .Some(first) { return .Some(first) } }
+    }
+    .None
+}
+
+pub fn hints_for(count: u64, last: Option<LastLoad>) -> Vec<Option<Lift>> {
+    let out: Vec<Option<Lift>> = []
+    for i in 0..count { out.push(suggested_set(last, i)) }
+    out
+}
+
+pub fn typed_row(set: Lift) -> Row { Row { kg: typed_kg(set.kg), reps: "${set.reps}" } }
+
+/// Reads the number at the start of what was typed, with a comma or a point.
+priv fn typed_number(text: str) -> Option<f64> {
+    let clean = ""
+    let dot = false
+    for c in text.trim().chars() {
+        if c == 44 || c == 46 {
+            if dot { break }
+            dot = true
+            clean.push(".")
+        } else if c >= 48 && c <= 57 {
+            clean.push_scalar(c)
+        } else {
+            break
+        }
+    }
+    if clean == "" || clean == "." || clean.len() > 24 { return .None }
+    let value = std.num.parse_f64(if dot { "0${clean}0" } else { "0$clean" }) ?? 0.0
+    if value > 0.0 { .Some(value) } else { .None }
+}
+
+pub fn read_kg(text: str) -> Option<f64> {
+    if typed_number(text) is .Some(kg) { if valid_kg(kg) { return .Some(kg) } }
+    .None
+}
+
+pub fn read_reps(text: str) -> Option<i64> {
+    if typed_number(text) is .Some(n) {
+        if n > MAX_REPS.to_f64() + 1.0 { return .None }
+        let reps = std.f64.round(n).to_i64()
+        if valid_reps(reps) { return .Some(reps) }
+    }
+    .None
+}
+
+/// Reads the rows. A field left empty beside a typed one takes the hint.
+pub fn read_rows(rows: [Row], hints: [Option<Lift>]) -> ReadRows {
+    let out = ReadRows { sets: [], complete: 0, half: 0, skipped: 0, total: 0 }
+    let done: Vec<Lift> = []
+    for i in 0..rows.len() {
+        let hint: Option<Lift> = if i < hints.len() { hints[i] } else { .None }
+        let no_kg = rows[i].kg.trim() == ""
+        let no_reps = rows[i].reps.trim() == ""
+        let kg = read_kg(rows[i].kg)
+        let reps = read_reps(rows[i].reps)
+        if no_kg != no_reps {
+            if hint is .Some(set) {
+                if no_kg { kg = .Some(set.kg) } else { reps = .Some(set.reps) }
+            }
+        }
+        if kg is .Some(k) {
+            if reps is .Some(r) {
+                let set = Lift { kg: k, reps: r }
+                out.sets.push(.Some(set))
+                out.complete += 1
+                done.push(set)
+                continue
+            }
+        }
+        out.sets.push(.None)
+        if kg is .None && reps is .None { out.skipped += 1 } else { out.half += 1 }
+    }
+    out.total = volume_of(done)
+    out
+}
+
+pub fn can_save(read: ReadRows, had_saved: bool) -> bool { read.half == 0 && (read.complete > 0 || had_saved) }
+
+/// The rows when the screen opens: the draft kept on the phone, or what is saved, or empty.
+pub fn start_rows(count: u64, saved: [Entry], draft: [Row]) -> Vec<Row> {
+    let out: Vec<Row> = []
+    for i in 0..count {
+        if i < draft.len() {
+            out.push(draft[i].clone())
+            continue
+        }
+        let row = Row { kg: "", reps: "" }
+        for set in saved { if set.set_index == i.to_i64() { row = typed_row(Lift { kg: set.kg, reps: set.reps }) } }
+        out.push(row)
+    }
+    out
+}
+
+/// The heaviest set, with more reps breaking a tie.
+pub fn best_of(sets: [Option<Lift>]) -> Option<Lift> {
+    let best: Option<Lift> = .None
+    for set in sets {
+        if set is .Some(lift) {
+            if best is .Some(b) { if !heavier(lift, b) { continue } }
+            best = .Some(lift)
+        }
+    }
+    best
+}
+
+/// The best of these sets, if it beats the record. The first time doing an exercise is not a record.
+pub fn new_record(sets: [Option<Lift>], previous: Option<Best>) -> Option<Lift> {
+    if previous is .Some(old) {
+        if best_of(sets) is .Some(best) { if heavier(best, old.lift) { return .Some(best) } }
+    }
+    .None
+}

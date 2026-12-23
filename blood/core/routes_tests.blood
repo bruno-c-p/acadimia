@@ -1,0 +1,24 @@
+namespace core
+
+test "every link opens the screen it was made for" {
+    assert parse_route("") == .Today
+    assert parse_route("#/") == .Today
+    assert parse_route(log_href(7)) == Route.Log { exercise: 7 }
+    assert parse_route("#/registrar/x") == .Today
+    assert parse_route("#/ranking") == .Ranking
+    assert parse_route("#/montar") == Route.Admin { date: .None }
+    assert parse_route("#/montar/2026-12-04") == Route.Admin { date: .Some("2026-12-04") }
+    assert parse_route("#/montar/2026-12-44") == Route.Admin { date: .None }
+    assert parse_route(day_href("2026-12-04")) == Route.Day { date: "2026-12-04", user: .None }
+    assert parse_route(day_href("2026-12-04", .Some(3))) == Route.Day { date: "2026-12-04", user: .Some(3) }
+    assert parse_route(fix_href("2026-12-04", 9, .Some(3))) == Route.Fix { date: "2026-12-04", exercise: 9, user: .Some(3) }
+    assert parse_route(fix_href("2026-12-04", 9)) == Route.Fix { date: "2026-12-04", exercise: 9, user: .None }
+}
+
+test "an exercise name survives the trip through the address" {
+    for name in ["Supino reto (barra)", "50% / leve", "Elevação #2"] {
+        assert parse_route(exercise_href(name)) == Route.Exercise { name: name.clone() }
+    }
+    assert parse_route("#/exercicio/%zz") == .Profile
+    assert parse_route("#/exercicio/%20") == .Today
+}

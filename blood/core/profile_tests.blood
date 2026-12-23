@@ -1,0 +1,52 @@
+namespace core
+
+priv fn trained(date: str, volume: i64, position: i64 = 2) -> ProfileDay {
+    ProfileDay { date: date.clone(), volume, position: if volume > 0 { .Some(position) } else { .None }, people: 3 }
+}
+
+test "streak counts back from the latest workout" {
+    let t = "2026-12-02"
+    assert streak([trained("2026-11-28", 100), trained("2026-11-29", 0), trained("2026-11-30", 100), trained("2026-12-01", 50)], t) == 2
+    assert streak([trained("2026-12-01", 100), trained("2026-12-02", 0)], t) == 1
+    assert streak([trained("2026-12-01", 0), trained("2026-12-02", 0)], t) == 0
+    assert streak([], t) == 0
+}
+
+test "stats sum only the days trained" {
+    let s = profile_stats([trained("2026-11-30", 1000, 1), trained("2026-12-01", 0), trained("2026-12-02", 1500, 3)], "2026-12-02")
+    assert s.total == 2500 && s.trained == 2 && s.workouts == 3 && s.streak == 1 && s.wins == 1
+    assert s.best == .Some(DayVolume { date: "2026-12-02", volume: 1500 })
+}
+
+test "chart points span the box, higher loads sit higher" {
+    assert chart_points([40.0, 50.0, 45.0], 100.0, 50.0, 0.0) == [Dot { x: 0.0, y: 50.0 }, Dot { x: 50.0, y: 0.0 }, Dot { x: 100.0, y: 25.0 }]
+    assert chart_points([60.0], 100.0, 50.0) == [Dot { x: 50.0, y: 25.0 }]
+    assert chart_points([], 100.0, 50.0) == []
+}
+
+test "in December the year comes first, and the months end on their last day" {
+    let p = recap_periods("2026-12-08")
+    assert p.initial == "2026" && p.list.len() == 3
+    assert p.list[0].label == "Dezembro" && p.list[0].from == "2026-12-01" && p.list[0].to == "2026-12-31"
+    assert p.list[1].to == "2026-11-30"
+    assert recap_periods("2026-03-08").list[0].title == "MEU MARÇO"
+}
+
+test "in January the year that just ended is there and chosen" {
+    let p = recap_periods("2027-01-03")
+    assert p.initial == "2026" && p.list.len() == 4
+    assert p.list[0].id == "2027-01" && p.list[1].id == "2026-12" && p.list[3].id == "2026"
+    assert recap_periods("2028-02-10").list[0].to == "2028-02-29"
+    assert recap_periods("2027-06-10").initial == "2027-06"
+}
+
+test "the bars add the volume of each month, or of each day" {
+    let p = recap_periods("2026-12-08")
+    let line = [DayVolume { date: "2026-11-03", volume: 100 }, DayVolume { date: "2026-12-01", volume: 50 }, DayVolume { date: "2026-12-31", volume: 25 }]
+    let year = recap_bars(p.list[2], line)
+    assert year.len() == 12 && year[10].volume == 100 && year[11].volume == 75
+    let december = recap_bars(p.list[0], line[1..3])
+    assert december.len() == 31 && december[0].volume == 50 && december[30].volume == 25
+    assert december[4].label == "5" && december[5].label == ""
+    assert recap_bars(p.list[1], []).len() == 30
+}

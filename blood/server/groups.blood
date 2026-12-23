@@ -1,0 +1,150 @@
+/// Groups: making one, asking to join, and who runs it.
+namespace server
+
+priv const CODE_LETTERS: str = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+priv fn unused_code() -> str needs { sql.Db, std.sys.Random } fails { sql.Error, std.os.Errno } {
+    loop {
+        let raw = std.sys.Random.bytes(6)?
+        let code = ""
+        // 32 letters, so each one is as likely as the others.
+        for b in raw { code.push_byte(CODE_LETTERS.byte((b % 32).to_u64()) & 127) }
+        if sql"SELECT id FROM groups WHERE code = $code".scalar_opt<i64>()? is .None { return code }
+    }
+}
+
+priv fn open_group(user: i64, name: str, nickname: str, solo: bool) -> i64 needs { sql.Db, std.sys.Random } fails { sql.Error, std.os.Errno } {
+    let code = unused_code()?
+    let id = sql"INSERT INTO groups(name, code, admin_id, solo) VALUES($name, $code, $user, $solo) RETURNING id".scalar<i64>()?
+    let _ = sql"INSERT INTO members(group_id, user_id, nickname) VALUES($id, $user, $nickname)".exec()?
+    id
+}
+
+pub fn create_group(user: i64, name: str, nickname: str) -> i64 needs { sql.Db, std.sys.Random } fails { sql.Error, std.os.Errno, Refused } {
+    let clean = clean_name(name, core.MAX_GROUP)?
+    let nick = clean_name(nickname, core.MAX_NICKNAME)?
+    open_group(user, clean, nick, false)?
+}
+
+/// Each person has at most one solo group, so asking again opens the one they have.
+pub fn create_solo(user: i64, nickname: str) -> i64 needs { sql.Db, std.sys.Random } fails { sql.Error, std.os.Errno, Refused } {
+    let nick = clean_name(nickname, core.MAX_NICKNAME)?
+    let old = sql"SELECT g.id FROM groups g JOIN members m ON m.group_id = g.id WHERE m.user_id = $user AND g.solo = 1 LIMIT 1".scalar_opt<i64>()?
+    if old is .Some(id) { return id }
+    open_group(user, "Treino solo", nick, true)?
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Joined { pub group_id: i64, pub pending: bool }
+
+priv fn group_by_code(code: str) -> Option<i64> needs { sql.Db } fails { sql.Error } {
+    let clean = std.text.upper(code.trim())
+    sql"SELECT id FROM groups WHERE code = $clean AND solo = 0".scalar_opt<i64>()?
+}
+
+/// Asks to join. Someone already in the group only changes their nickname.
+pub fn join_group(user: i64, code: str, nickname: str) -> Joined needs { sql.Db } fails { sql.Error, Refused } {
+    let nick = clean_name(nickname, core.MAX_NICKNAME)?
+    let group = group_by_code(code)? ?? fail Refused { code: "GROUP_NOT_FOUND" }
+    if is_member(group, user)? {
+        let _ = sql"UPDATE members SET nickname = $nick WHERE group_id = $group AND user_id = $user".exec()?
+        return Joined { group_id: group, pending: false }
+    }
+    let _ = sql"INSERT INTO join_requests(group_id, user_id, nickname) VALUES($group, $user, $nick) ON CONFLICT(group_id, user_id) DO UPDATE SET nickname = excluded.nickname".exec()?
+    Joined { group_id: group, pending: true }
+}
+
+pub fn rename_me(user: i64, group: i64, nickname: str) needs { sql.Db } fails { sql.Error, Refused } {
+    let _ = require_member(group, user)?
+    let nick = clean_name(nickname, core.MAX_NICKNAME)?
+    let _ = sql"UPDATE members SET nickname = $nick WHERE group_id = $group AND user_id = $user".exec()?
+}
+
+pub fn cancel_request(user: i64, group: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"DELETE FROM join_requests WHERE group_id = $group AND user_id = $user".exec()?
+}
+
+@derive(sql.Row)
+priv struct RequestRow { group_id: i64, user_id: i64, nickname: str }
+
+/// Lets someone in, or turns them down. Returns who asked and the group, so both can be told.
+pub fn answer_request(user: i64, request: i64, accept: bool) -> (i64, i64) needs { sql.Db } fails { sql.Error, Refused } {
+    let row = sql"SELECT group_id, user_id, nickname FROM join_requests WHERE id = $request".query_opt<RequestRow>()? ?? fail Refused { code: "REQUEST_NOT_FOUND" }
+    let _ = require_admin(row.group_id, user)?
+    if accept {
+        let _ = sql"INSERT INTO members(group_id, user_id, nickname) VALUES(${row.group_id}, ${row.user_id}, ${row.nickname}) ON CONFLICT(group_id, user_id) DO NOTHING".exec()?
+    }
+    let _ = sql"DELETE FROM join_requests WHERE id = $request".exec()?
+    (row.group_id, row.user_id)
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Preview { pub name: str, pub members: i64 }
+
+pub fn preview_group(code: str) -> Option<Preview> needs { sql.Db } fails { sql.Error } {
+    let id = group_by_code(code)? ?? return .None
+    let group = find_group(id)? ?? return .None
+    .Some(Preview { name: group.name, members: sql"SELECT count(*) FROM members WHERE group_id = $id".scalar<i64>()? })
+}
+
+/// Leaves the group. The last one out takes everything with them. Returns whether the group is gone.
+pub fn leave_group(user: i64, group: i64) -> bool needs { sql.Db } fails { sql.Error, Refused } {
+    let row = require_member(group, user)?
+    let people = sql"SELECT count(*) FROM members WHERE group_id = $group".scalar<i64>()?
+    if row.admin_id == user && people > 1 { refuse("ADMIN_MUST_TRANSFER")? }
+    let _ = sql"DELETE FROM members WHERE group_id = $group AND user_id = $user".exec()?
+    if people > 1 { return false }
+    let _ = sql"DELETE FROM sets WHERE workout_id IN (SELECT id FROM workouts WHERE group_id = $group)".exec()?
+    let _ = sql"DELETE FROM exercises WHERE workout_id IN (SELECT id FROM workouts WHERE group_id = $group)".exec()?
+    let _ = sql"DELETE FROM workouts WHERE group_id = $group".exec()?
+    let _ = sql"DELETE FROM day_totals WHERE group_id = $group".exec()?
+    let _ = sql"DELETE FROM bests WHERE group_id = $group".exec()?
+    let _ = sql"DELETE FROM join_requests WHERE group_id = $group".exec()?
+    let _ = sql"DELETE FROM groups WHERE id = $group".exec()?
+    true
+}
+
+/// Takes someone out. Their sets stay, and count again if they come back.
+pub fn remove_member(user: i64, group: i64, target: i64) needs { sql.Db } fails { sql.Error, Refused } {
+    let _ = require_admin(group, user)?
+    if target == user { refuse("CANNOT_REMOVE_SELF")? }
+    if !is_member(group, target)? { refuse("MEMBER_NOT_FOUND")? }
+    let _ = sql"DELETE FROM members WHERE group_id = $group AND user_id = $target".exec()?
+}
+
+pub fn transfer_admin(user: i64, group: i64, target: i64) needs { sql.Db } fails { sql.Error, Refused } {
+    let _ = require_admin(group, user)?
+    if !is_member(group, target)? { refuse("MEMBER_NOT_FOUND")? }
+    let _ = sql"UPDATE groups SET admin_id = $target WHERE id = $group".exec()?
+}
+
+@derive(sql.Row)
+priv struct MineRow { id: i64, name: str, code: str, nickname: str, admin_id: i64, solo: bool }
+
+pub fn my_groups(user: i64) -> Vec<core.MyGroup> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.MyGroup> = []
+    for r in sql"SELECT g.id, g.name, g.code, m.nickname, g.admin_id, g.solo FROM members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = $user ORDER BY m.id".query_as<MineRow>()? {
+        out.push(core.MyGroup { id: r.id, name: r.name.clone(), code: r.code.clone(), nickname: r.nickname.clone(), is_admin: r.admin_id == user, solo: r.solo })
+    }
+    out
+}
+
+@derive(sql.Row)
+priv struct IdName { id: i64, name: str }
+
+pub fn waiting_for(user: i64) -> Vec<core.WaitingFor> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.WaitingFor> = []
+    for r in sql"SELECT g.id, g.name FROM join_requests j JOIN groups g ON g.id = j.group_id WHERE j.user_id = $user ORDER BY j.id".query_as<IdName>()? {
+        out.push(core.WaitingFor { group_id: r.id, name: r.name.clone() })
+    }
+    out
+}
+
+pub fn requests_for(user: i64, group: i64) -> Vec<core.JoinRequest> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<core.JoinRequest> = []
+    if !is_admin(group, user)? { return out }
+    for r in sql"SELECT id, nickname AS name FROM join_requests WHERE group_id = $group ORDER BY id".query_as<IdName>()? {
+        out.push(core.JoinRequest { id: r.id, nickname: r.name.clone() })
+    }
+    out
+}

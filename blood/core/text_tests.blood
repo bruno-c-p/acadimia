@@ -1,0 +1,54 @@
+namespace core
+
+priv fn used() -> Vec<str> { ["Supino reto", "Agachamento livre", "Supino inclinado", "Rosca direta", "Elevação lateral", "Remada curvada"] }
+
+test "names lose extra spaces and keep their accents" {
+    assert squeeze("  Os \t Marombas\n") == "Os Marombas"
+    assert squeeze(" \n ") == ""
+    assert width("💪ab") == 4
+    assert clip("💪ab", 3) == "💪a"
+    assert clip("abc", 2) == "ab"
+}
+
+test "accents, case and spaces do not make another exercise" {
+    assert exercise_key("  Elevação   LATERAL ") == "elevacao lateral"
+    assert exercise_key("Rosca Diréta") == exercise_key("rosca direta")
+    assert exercise_key("e\u{301}") == "e"
+}
+
+test "people sort by letters, then accents, then case" {
+    assert name_order("Ágata", "Beto") == .Less
+    assert name_order("ana", "Ana") == .Less
+    assert name_order("Zeca", "beto") == .Greater
+    assert name_order("Beto", "Beto") == .Equal
+}
+
+test "name lists read naturally" {
+    assert name_list(["Beto"]) == "Beto"
+    assert name_list(["Beto", "Zeca"]) == "Beto e Zeca"
+    assert name_list(["Beto", "Zeca", "Lia"]) == "Beto, Zeca e Lia"
+    assert name_list(["Beto", "Zeca", "Lia", "Bia"]) == "Beto, Zeca e mais 2"
+}
+
+test "counts pick singular or plural" {
+    assert count(1, "pessoa", "pessoas") == "1 pessoa"
+    assert count(0, "pessoa", "pessoas") == "0 pessoas"
+}
+
+test "suggestions start with what was typed, then match by word" {
+    assert suggest_names("   ", used()) == []
+    assert suggest_names("sup", used()) == ["Supino reto", "Supino inclinado"]
+    assert suggest_names("re", used()) == ["Remada curvada", "Supino reto"]
+    assert suggest_names("sup inc", used()) == ["Supino inclinado"]
+    assert suggest_names("pino", used()) == []
+    assert suggest_names("ELEVACAO", used()) == ["Elevação lateral"]
+    assert suggest_names("supino reto", used()) == []
+    assert suggest_names("supino", ["Supino", "Supino reto"]) == ["Supino reto"]
+}
+
+test "at most the limit is suggested" {
+    let many: Vec<str> = []
+    for i in 0..9 { many.push("Supino $i") }
+    assert suggest_names("sup", many).len() == 5
+    assert suggest_names("sup", many, 3) == ["Supino 0", "Supino 1", "Supino 2"]
+}

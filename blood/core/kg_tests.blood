@@ -1,0 +1,40 @@
+namespace core
+
+test "volume is weight times reps, summed over every set" {
+    assert volume_of([Lift { kg: 80.0, reps: 8 }, Lift { kg: 80.0, reps: 6 }, Lift { kg: 100.0, reps: 5 }]) == 162_000
+    assert volume_of([Lift { kg: 0.1, reps: 3 }]) == 30
+    assert volume_of([]) == 0
+}
+
+test "the order of the sets cannot break a tie" {
+    let a = [Lift { kg: 33.335, reps: 1 }, Lift { kg: 0.335, reps: 3 }, Lift { kg: 47.123456, reps: 7 }]
+    let b = [a[2], a[0], a[1]]
+    assert volume_of(a) == volume_of(b)
+}
+
+test "half a hundredth rounds up once, at the end" {
+    assert volume_of([Lift { kg: 0.005, reps: 1 }]) == 1
+    assert volume_of([Lift { kg: 0.005, reps: 1 }, Lift { kg: 0.005, reps: 1 }]) == 1
+    assert volume_of([Lift { kg: 0.0000001, reps: 1 }]) == 0
+}
+
+test "numbers read in Portuguese" {
+    assert volume_text(162_000) == "1.620"
+    assert volume_text(123_456_789) == "1.234.567,9"
+    assert volume_text(125) == "1,3"
+    assert volume_text(0) == "0"
+    assert load_text(42.5) == "42,5"
+    assert load_text(2.249) == "2,2"
+    assert load_text(-7.5) == "-7,5"
+    assert load_text(1000.0) == "1.000"
+    assert typed_kg(42.5) == "42,5"
+    assert typed_kg(40.0) == "40"
+    assert short_volume(9_999_900) == "99.999 kg"
+    assert short_volume(12_345_600) == "123,5 t"
+}
+
+test "more weight wins, then more reps" {
+    assert heavier(Lift { kg: 50.0, reps: 1 }, Lift { kg: 49.0, reps: 10 })
+    assert heavier(Lift { kg: 50.0, reps: 5 }, Lift { kg: 50.0, reps: 4 })
+    assert !heavier(Lift { kg: 50.0, reps: 4 }, Lift { kg: 50.0, reps: 4 })
+}

@@ -1,0 +1,79 @@
+/// Addresses inside the app. They live after the `#`, as in the app this replaces, so saved links keep opening.
+namespace core
+
+@derive(std.Eq, std.Show)
+pub enum Route {
+    Today,
+    Log { exercise: i64 },
+    Ranking,
+    Admin { date: Option<str> },
+    Invite,
+    Groups,
+    Profile,
+    Import,
+    Exercise { name: str },
+    Day { date: str, user: Option<i64> },
+    Fix { date: str, exercise: i64, user: Option<i64> },
+}
+
+/// Reads an id out of an address or a request. Ids are positive.
+pub fn read_id(text: str) -> Option<i64> {
+    if text.len() == 0 || text.len() > 18 { return .None }
+    for i in 0..text.len() { if text.byte(i) < 48 || text.byte(i) > 57 { return .None } }
+    let id = std.text.parse_i64(text) ?? 0
+    if id > 0 { .Some(id) } else { .None }
+}
+
+pub fn parse_route(hash: str) -> Route {
+    let parts = (hash.strip_prefix("#") ?? hash).split("/")
+    while parts.len() < 6 { parts.push("") }
+    let second = parts[2].clone()
+    match parts[1] {
+        "dia" => {
+            if !is_day(second) { return .Today }
+            if parts[3] == "registrar" {
+                if read_id(parts[4]) is .Some(exercise) { return .Fix { date: second, exercise, user: read_id(parts[5]) } }
+            }
+            let user: Option<i64> = if parts[3] == "de" { read_id(parts[4]) } else { .None }
+            .Day { date: second, user }
+        }
+        "registrar" => if read_id(second) is .Some(exercise) { Route.Log { exercise } } else { Route.Today },
+        "ranking" => .Ranking,
+        "montar" => .Admin { date: if is_day(second) { .Some(second) } else { .None } },
+        "convidar" => .Invite,
+        "grupos" => .Groups,
+        "perfil" => .Profile,
+        "importar" => .Import,
+        "exercicio" => {
+            let name = ""
+            try { std.url.decode_component(second, mut name)? } catch { _ => return .Profile }
+            if name.trim() == "" { Route.Today } else { Route.Exercise { name: name.trim() } }
+        }
+        _ => .Today,
+    }
+}
+
+pub fn log_href(exercise: i64) -> str { "#/registrar/$exercise" }
+
+pub fn exercise_href(name: str) -> str {
+    let out = "#/exercicio/"
+    std.url.encode_component(mut out, name)
+    out
+}
+
+pub fn day_href(date: str, user: Option<i64> = .None) -> str {
+    if user is .Some(id) { "#/dia/$date/de/$id" } else { "#/dia/$date" }
+}
+
+pub fn fix_href(date: str, exercise: i64, user: Option<i64> = .None) -> str {
+    if user is .Some(id) { "#/dia/$date/registrar/$exercise/$id" } else { "#/dia/$date/registrar/$exercise" }
+}
+
+/// How deep a screen is. Going deeper slides in and coming back slides out.
+pub fn Route.depth(route: Route) -> i64 {
+    match route {
+        .Today | .Ranking | .Admin { .. } | .Profile => 0,
+        .Fix { .. } => 2,
+        _ => 1,
+    }
+}

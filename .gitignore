@@ -28,3 +28,6 @@ dist-ssr
 
 # Índice local do CodeGraph (recriado a cada sessão cloud)
 .codegraph/
+
+# Banco local do Blood
+.blood/

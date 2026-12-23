@@ -1,0 +1,14 @@
+/// The app's server: the database, sign-in, and the pages it sends.
+Package {
+    name: "server"
+    version: "0.1.0"
+    entry: "server.main"
+    deps: [
+        Dep { name: "core" }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "cbor", source: .Blood }
+    ]
+}

@@ -1,0 +1,51 @@
+/// Shared by the server's tests: a database in memory, and shorthands for what people do.
+namespace server
+
+pub fn person(name: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql"INSERT INTO users(username, username_key, created_at) VALUES($name, $name, 0) RETURNING id".scalar<i64>()?
+}
+
+pub fn at(kg: f64, reps: i64) -> Option<core.Lift> { .Some(core.Lift { kg, reps }) }
+
+/// Lets `user` into a group with its code, as the admin would.
+pub fn let_in(admin: i64, group: i64, user: i64, nickname: str) needs { sql.Db } fails { sql.Error, Refused } {
+    let code = sql"SELECT code FROM groups WHERE id = $group".scalar<str>()?
+    let _ = join_group(user, code, nickname)?
+    let request = sql"SELECT id FROM join_requests WHERE group_id = $group AND user_id = $user".scalar<i64>()?
+    let _ = answer_request(admin, request, true)?
+}
+
+/// What is wrong with the database, one line each. Empty means every summary matches the sets and nothing is orphaned.
+pub fn violations() -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<str> = []
+    let checks = [
+        ("ADMIN_NOT_MEMBER", "SELECT count(*) FROM groups g LEFT JOIN members m ON m.group_id = g.id AND m.user_id = g.admin_id WHERE m.id IS NULL"),
+        ("SOLO_NOT_ALONE", "SELECT count(*) FROM groups g WHERE solo = 1 AND (SELECT count(*) FROM members m WHERE m.group_id = g.id) <> 1"),
+        ("SOLO_REQUEST", "SELECT count(*) FROM join_requests j JOIN groups g ON g.id = j.group_id WHERE g.solo = 1"),
+        ("ORPHAN_MEMBER", "SELECT count(*) FROM members WHERE group_id NOT IN (SELECT id FROM groups)"),
+        ("REQUEST_FROM_MEMBER", "SELECT count(*) FROM join_requests j JOIN members m ON m.group_id = j.group_id AND m.user_id = j.user_id"),
+        ("ORPHAN_WORKOUT", "SELECT count(*) FROM workouts WHERE group_id NOT IN (SELECT id FROM groups)"),
+        ("SOLO_DRAFT", "SELECT count(*) FROM workouts w JOIN groups g ON g.id = w.group_id WHERE g.solo = 1 AND w.published = 0"),
+        ("PUBLISHED_EMPTY", "SELECT count(*) FROM workouts w WHERE published = 1 AND NOT EXISTS (SELECT 1 FROM exercises e WHERE e.workout_id = w.id)"),
+        ("ORPHAN_EXERCISE", "SELECT count(*) FROM exercises WHERE workout_id NOT IN (SELECT id FROM workouts)"),
+        ("DUPLICATE_ORDER", "SELECT count(*) FROM (SELECT 1 FROM exercises GROUP BY workout_id, ord HAVING count(*) > 1)"),
+        ("BAD_SET", "SELECT count(*) FROM sets s LEFT JOIN exercises e ON e.id = s.exercise_id LEFT JOIN workouts w ON w.id = s.workout_id WHERE e.id IS NULL OR w.id IS NULL OR e.workout_id <> s.workout_id OR s.set_index >= e.sets OR w.published = 0"),
+        ("STALE_TOTAL", "SELECT count(*) FROM day_totals d LEFT JOIN (SELECT DISTINCT workout_id, user_id FROM sets) s ON s.workout_id = d.workout_id AND s.user_id = d.user_id WHERE s.user_id IS NULL"),
+        ("MISSING_TOTAL", "SELECT count(*) FROM (SELECT DISTINCT workout_id, user_id FROM sets) s LEFT JOIN day_totals d ON d.workout_id = s.workout_id AND d.user_id = s.user_id WHERE d.user_id IS NULL"),
+        ("WRONG_BESTS", "SELECT count(*) FROM (SELECT exercise_id, user_id, max(kg) AS kg FROM sets GROUP BY exercise_id, user_id) s LEFT JOIN bests b ON b.exercise_id = s.exercise_id AND b.user_id = s.user_id WHERE b.kg IS NULL OR b.kg <> s.kg"),
+        ("STALE_BEST", "SELECT count(*) FROM bests b LEFT JOIN sets s ON s.exercise_id = b.exercise_id AND s.user_id = b.user_id AND s.kg = b.kg AND s.reps = b.reps WHERE s.user_id IS NULL"),
+    ]
+    for check in checks { if sql.scalar<i64>(check.1, [])? > 0 { out.push(check.0.clone()) } }
+    for t in sql"SELECT workout_id AS id, user_id, volume FROM day_totals".query_as<TotalOf>()? {
+        let sets: Vec<core.Lift> = []
+        for s in sql"SELECT kg, reps FROM sets WHERE workout_id = ${t.id} AND user_id = ${t.user_id}".query_as<LiftOf>()? { sets.push(core.Lift { kg: s.kg, reps: s.reps }) }
+        if core.volume_of(sets) != t.volume { out.push("WRONG_VOLUME") }
+    }
+    out
+}
+
+@derive(sql.Row, Copy)
+priv struct TotalOf { id: i64, user_id: i64, volume: i64 }
+
+@derive(sql.Row, Copy)
+priv struct LiftOf { kg: f64, reps: i64 }

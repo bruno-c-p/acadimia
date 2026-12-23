@@ -1,0 +1,123 @@
+/// Rankings: who lifted how much, and in what place.
+namespace core
+
+@derive(std.Eq, std.Show)
+pub struct Standing {
+    pub user_id: i64,
+    pub nickname: str,
+    pub is_me: bool,
+    pub volume: i64,
+    /// `None` for who has not lifted anything.
+    pub position: Option<i64>,
+}
+
+/// Orders people by volume. Equal volumes share a place, and the next one skips.
+pub fn rank(totals: [Total]) -> Vec<Standing> {
+    let out: Vec<Standing> = []
+    for t in totals {
+        out.push(Standing { user_id: t.user_id, nickname: t.nickname.clone(), is_me: t.is_me, volume: t.volume, position: .None })
+    }
+    out.sort_by { (a: Standing, b: Standing) -> std.Ordering =>
+        if a.volume != b.volume { b.volume.cmp(a.volume) } else { name_order(a.nickname, b.nickname) }
+    }
+    let place: i64 = 0
+    let previous: i64 = -1
+    for i in 0..out.len() {
+        let volume = out[i].volume
+        if volume <= 0 { continue }
+        if volume != previous { place = i.to_i64() + 1 }
+        previous = volume
+        out[i].position = .Some(place)
+    }
+    out
+}
+
+/// The day with the sets still waiting on the phone in place of what the server has.
+pub fn with_pending(day: Day, pending: [Pending]) -> Day {
+    let out = day.clone()
+    let me = day.me() ?? return out
+    for waiting in pending {
+        if day.exercise(waiting.exercise_id) is .None { continue }
+        let id = waiting.exercise_id
+        out.entries.retain { e => !(e.user_id == me && e.exercise_id == id) }
+        for i in 0..waiting.sets.len() {
+            if waiting.sets[i] is .Some(set) {
+                out.entries.push(Entry { exercise_id: id, user_id: me, set_index: i.to_i64(), kg: set.kg, reps: set.reps })
+            }
+        }
+    }
+    out
+}
+
+pub fn Day.me(day: Day) -> Option<i64> {
+    for m in day.members { if m.is_me { return .Some(m.user_id) } }
+    .None
+}
+
+pub fn Day.exercise(day: Day, id: i64) -> Option<Exercise> {
+    for e in day.exercises { if e.id == id { return .Some(e.clone()) } }
+    .None
+}
+
+priv fn standings_where(day: Day, exercise: Option<i64>) -> Vec<Standing> {
+    let totals: Vec<Total> = []
+    for m in day.members {
+        let sets: Vec<Lift> = []
+        for e in day.entries {
+            if e.user_id != m.user_id { continue }
+            if exercise is .Some(id) { if e.exercise_id != id { continue } }
+            sets.push(Lift { kg: e.kg, reps: e.reps })
+        }
+        totals.push(Total { user_id: m.user_id, nickname: m.nickname.clone(), is_me: m.is_me, volume: volume_of(sets) })
+    }
+    rank(totals)
+}
+
+pub fn Day.standings(day: Day) -> Vec<Standing> { standings_where(day, .None) }
+
+pub fn Day.exercise_standings(day: Day, exercise: i64) -> Vec<Standing> { standings_where(day, .Some(exercise)) }
+
+/// Someone's sets of an exercise, in order.
+pub fn Day.sets_of(day: Day, exercise: i64, user: i64) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    for e in day.entries { if e.exercise_id == exercise && e.user_id == user { out.push(e) } }
+    out.sort_by_key { e => e.set_index }
+    out
+}
+
+pub fn lifts(entries: [Entry]) -> Vec<Lift> {
+    let out: Vec<Lift> = []
+    for e in entries { out.push(Lift { kg: e.kg, reps: e.reps }) }
+    out
+}
+
+/// How many exercises someone has at least one set in.
+pub fn Day.exercises_done(day: Day, user: i64) -> i64 {
+    let n: i64 = 0
+    for x in day.exercises {
+        let any = false
+        for e in day.entries { if e.exercise_id == x.id && e.user_id == user { any = true } }
+        if any { n += 1 }
+    }
+    n
+}
+
+/// The set, when every one was the same.
+pub fn same_set(sets: [Entry]) -> Option<Lift> {
+    if sets.len() == 0 { return .None }
+    let first = Lift { kg: sets[0].kg, reps: sets[0].reps }
+    for s in sets { if s.kg != first.kg || s.reps != first.reps { return .None } }
+    .Some(first)
+}
+
+pub fn share_of_leader(volume: i64, leader: i64) -> f64 {
+    if leader <= 0 || volume <= 0 { return 0.0 }
+    if volume >= leader { return 1.0 }
+    volume.to_f64() / leader.to_f64()
+}
+
+/// Height of a podium step in pixels. It follows the volume, not the place.
+pub fn podium_height(volume: i64, leader: i64, max: i64 = 140) -> i64 {
+    let h = std.f64.round(max.to_f64() * share_of_leader(volume, leader)).to_i64()
+    if h < 56 { 56 } else { h }
+}

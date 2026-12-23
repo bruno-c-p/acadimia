@@ -1,0 +1,237 @@
+namespace server
+
+priv const DAY: str = "2026-12-01"
+
+test "a draft is the admin's until it is published" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let g = create_group(ana, "Marombas", "Ana")?
+        let_in(ana, g, beto, "Beto")?
+        assert (try {
+            publish_workout(ana, g, DAY)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "WORKOUT_NOT_FOUND"
+        assert (try {
+            let _ = add_exercise(beto, g, DAY, "Supino", 3)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_ADMIN"
+        assert (try {
+            let _ = add_exercise(ana, g, "2026-02-30", "Supino", 3)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "BAD_DATE"
+        assert (try {
+            let _ = add_exercise(ana, g, DAY, "Supino", 11)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "BAD_SETS"
+        let press = add_exercise(ana, g, DAY, "Supino", 3)?
+        assert read_day(beto, g, DAY)?.unwrap_or(no_day()).workout is .None
+        assert read_day(ana, g, DAY)?.unwrap_or(no_day()).exercises.len() == 1
+        assert (try {
+            let _ = save_sets(beto, press, .None, [at(50.0, 10)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "WORKOUT_NOT_PUBLISHED"
+        publish_workout(ana, g, DAY)?
+        assert read_day(beto, g, DAY)?.unwrap_or(no_day()).exercises.len() == 1
+        assert (try {
+            let _ = remove_exercise(ana, press)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "LAST_EXERCISE"
+        assert violations()? == []
+    }
+}
+
+priv fn no_day() -> core.Day {
+    core.Day { group: core.GroupInfo { name: "", code: "", solo: false }, is_admin: false, members: [], workout: .None, exercises: [], entries: [] }
+}
+
+test "saving replaces the sets, and only the admin saves for others" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let caio = person("caio")?
+        let g = create_group(ana, "Marombas", "Ana")?
+        let_in(ana, g, beto, "Beto")?
+        let press = add_exercise(ana, g, DAY, "Supino", 3)?
+        publish_workout(ana, g, DAY)?
+        let _ = save_sets(beto, press, .None, [at(50.0, 10), .None, at(52.5, 8)])?
+        let day = read_day(beto, g, DAY)?.unwrap_or(no_day())
+        assert day.standings()[0].volume == 92_000
+        assert day.sets_of(press, beto).len() == 2
+        assert (try {
+            let _ = save_sets(beto, press, .Some(ana), [at(1.0, 1)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_ADMIN"
+        assert (try {
+            let _ = save_sets(ana, press, .Some(caio), [at(1.0, 1)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "MEMBER_NOT_FOUND"
+        assert (try {
+            let _ = save_sets(caio, press, .None, [at(1.0, 1)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_A_MEMBER"
+        assert (try {
+            let _ = save_sets(beto, press, .None, [at(1.0, 1), .None, .None, .None])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "TOO_MANY_SETS"
+        assert (try {
+            let _ = save_sets(beto, press, .None, [at(1001.0, 1)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "BAD_KG"
+        assert (try {
+            let _ = save_sets(beto, press, .None, [at(1.0, 1000)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "BAD_REPS"
+        assert (try {
+            let _ = save_sets(beto, 999, .None, [at(1.0, 1)])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "EXERCISE_NOT_FOUND"
+        assert (try {
+            let _ = update_exercise(ana, press, "Supino", 2)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "SETS_ALREADY_LOGGED"
+        let _ = save_sets(ana, press, .Some(beto), [])?
+        assert read_day(beto, g, DAY)?.unwrap_or(no_day()).entries.len() == 0
+        assert violations()? == []
+    }
+}
+
+test "exercises move, copy to another day and keep their order" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let g = create_group(ana, "Marombas", "Ana")?
+        let a = add_exercise(ana, g, DAY, "A", 1)?
+        let _ = add_exercise(ana, g, DAY, "B", 2)?
+        let c = add_exercise(ana, g, DAY, "C", 3)?
+        let _ = move_exercise(ana, a, true)?
+        let _ = move_exercise(ana, c, true)?
+        let _ = move_exercise(ana, a, false)?
+        assert exercises_of(workout_on(g, DAY)?.unwrap_or(no_workout()).id)?.map({ e => e.name.clone() }) == ["C", "A", "B"]
+        let _ = add_exercise(ana, g, "2026-12-02", "Z", 1)?
+        assert copy_workout(ana, g, "2026-12-02", DAY)? == 3
+        assert exercises_of(workout_on(g, "2026-12-02")?.unwrap_or(no_workout()).id)?.map({ e => e.name.clone() }) == ["Z", "C", "A", "B"]
+        assert (try {
+            let _ = copy_workout(ana, g, DAY, DAY)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "SAME_DAY"
+        assert (try {
+            let _ = copy_workout(ana, g, DAY, "2020-01-01")?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "WORKOUT_NOT_FOUND"
+        let recent = read_recent(ana, g, "2026-12-03")?
+        assert recent.len() == 2 && recent[0].date == "2026-12-02" && recent[1].exercises[0].name == "C"
+        assert read_names(ana, g)? == ["C", "A", "B", "Z"]
+        assert read_planned(ana, g, DAY, "2026-12-31")?.len() == 2
+        assert violations()? == []
+    }
+}
+
+priv fn no_workout() -> WorkoutRow { WorkoutRow { id: 0, group_id: 0, date: "", published: false } }
+
+test "last loads and records follow the exercise by name, across days" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let g = create_solo(ana, "Ana")?
+        let one = add_exercise(ana, g, "2026-11-01", "Elevação Lateral", 3)?
+        let _ = save_sets(ana, one, .None, [at(12.0, 10), .None, at(14.0, 8)])?
+        let two = add_exercise(ana, g, "2026-11-08", "elevacao lateral", 1)?
+        let _ = save_sets(ana, two, .None, [at(10.0, 12)])?
+        let _ = add_exercise(ana, g, "2026-11-12", "Elevação lateral", 1)?
+        let three = add_exercise(ana, g, "2026-11-15", "Elevação  lateral", 2)?
+        let loads = read_loads(ana, g, "2026-11-15")?
+        assert loads == [core.LastLoad { exercise_id: three, date: "2026-11-08", sets: [at(10.0, 12)] }]
+        assert read_loads(ana, g, "2026-11-08")?[0].sets == [at(12.0, 10), .None, at(14.0, 8)]
+        let records = read_records(ana, g, "2026-11-15")?
+        assert records.len() == 1 && records[0].best == core.Best { lift: core.Lift { kg: 14.0, reps: 8 }, date: "2026-11-01" }
+        assert read_records(ana, g, "2026-11-01")?.len() == 0
+        let story = read_exercise(ana, g, "ELEVAÇÃO LATERAL", "2026-11-15")?.unwrap_or(core.ExerciseHistory { name: "", points: [], record: .None, sessions: [] })
+        assert story.points.len() == 2 && story.sessions[0].date == "2026-11-08" && story.sessions[1].volume == 23_200
+        assert story.record.unwrap_or(records[0].best.clone()).lift.kg == 14.0
+    }
+}
+
+test "imports fill empty days once, and only in a solo group" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let g = create_solo(ana, "Ana")?
+        let days = [
+            core.ImportDay { date: "2026-01-02", exercises: [core.ImportExercise { name: "Leg press", sets: [core.Lift { kg: 120.0, reps: 10 }] }] },
+            core.ImportDay { date: "2026-01-03", exercises: [core.ImportExercise { name: "Hack", sets: [core.Lift { kg: 80.0, reps: 10 }] }] },
+        ]
+        assert import_days(ana, g, days)? == Imported { imported: 2, skipped: 0 }
+        assert import_days(ana, g, days)? == Imported { imported: 0, skipped: 2 }
+        let group = create_group(ana, "Marombas", "Ana")?
+        assert (try {
+            let _ = import_days(ana, group, days)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_SOLO"
+        assert (try {
+            let _ = import_days(ana, g, [core.ImportDay { date: "2026-01-09", exercises: [] }])?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NO_EXERCISES"
+        assert read_totals(ana, g)?.unwrap_or([])[0].volume == 200_000
+        assert read_totals(ana, g, "2026-01-03", "2026-01-31")?.unwrap_or([])[0].volume == 80_000
+        assert violations()? == []
+    }
+}
+
+test "the recap counts days, records and favourites inside the period" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let g = create_group(ana, "Marombas", "Ana")?
+        let_in(ana, g, beto, "Beto")?
+        let plan: Vec<(str, f64)> = [("2026-10-30", 50.0), ("2026-11-02", 55.0), ("2026-11-05", 52.0), ("2026-11-09", 60.0)]
+        for p in plan {
+            let press = add_exercise(ana, g, p.0, "Supino", 1)?
+            publish_workout(ana, g, p.0)?
+            let _ = save_sets(ana, press, .None, [at(p.1, 10)])?
+            if p.0 == "2026-11-09" { let _ = save_sets(beto, press, .None, [at(200.0, 10)])? }
+        }
+        let r = read_recap(ana, g, "2026-11-01", "2026-11-30")? ?? fail Refused { code: "none" }
+        assert r.days == 3 && r.records == 2 && r.record_exercises == 1
+        assert r.volume == 167_000 && r.volume_position == .Some(2) && r.group_volume == 367_000 && r.group_days == 3
+        assert r.favorite == .Some(core.Favorite { name: "Supino", days: 3 })
+        assert r.members[0].nickname == "Ana"
+        assert r.best_day == .Some(core.DayVolume { date: "2026-11-09", volume: 60_000 })
+        assert read_recap(ana, g, "2026-11-30", "2026-11-01")? is .None
+    }
+}
+
+test "whatever people do, the summaries match the sets" {
+    provide { std.sys.Host } {
+        for seed: u64 in 1..=40 { assert random_life(std.tape.fresh(seed))? == [] }
+    }
+}
+
+priv fn random_life(move tape: std.Tape) -> Vec<str> needs { std.sys.Random } fails { sql.Error, std.os.Errno, Refused } {
+    provide { sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let users = [person("ana")?, person("beto")?, person("caio")?]
+        let g = create_group(users[0], "Marombas", "Ana")?
+        let_in(users[0], g, users[1], "Beto")?
+        let_in(users[0], g, users[2], "Caio")?
+        for _ in 0..30 {
+            let who = users[tape.pick(3)]
+            let day = core.shift_day(DAY, tape.int_span(0, 3))
+            let ids = sql"SELECT coalesce(max(id), 1) FROM exercises".scalar<i64>()?
+            let id = tape.int_span(1, ids)
+            let _ = try {
+                match tape.pick(9) {
+                    0 | 1 => { let _ = add_exercise(who, g, day, ["Supino", "Remada", "supino"][tape.pick(3)], tape.int_span(1, 3))? }
+                    2 => publish_workout(who, g, day)?,
+                    3 => { let _ = remove_exercise(who, id)? }
+                    4 => { let _ = update_exercise(who, id, "Leg press", tape.int_span(1, 3))? }
+                    5 => { let _ = move_exercise(who, id, tape.bool())? }
+                    6 => { let _ = copy_workout(who, g, day, DAY)? }
+                    _ => {
+                        let sets: Vec<Option<core.Lift>> = []
+                        for _ in 0..tape.pick(4) { sets.push(if tape.bool() { at(tape.int_span(1, 400).to_f64() / 4.0, tape.int_span(1, 20)) } else { .None }) }
+                        let _ = save_sets(who, id, .Some(users[tape.pick(3)]), sets)?
+                    }
+                }
+                "ok"
+            } catch { Refused { code } => code.clone(), _ => ? }
+        }
+        violations()?
+    }
+}

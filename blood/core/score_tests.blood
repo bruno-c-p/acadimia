@@ -1,0 +1,81 @@
+namespace core
+
+priv const EU: i64 = 1
+priv const RAFA: i64 = 2
+priv const DUDA: i64 = 3
+priv const SUPINO: i64 = 10
+priv const AGACHO: i64 = 11
+
+priv fn entry(user_id: i64, exercise_id: i64, set_index: i64, kg: f64, reps: i64) -> Entry {
+    Entry { exercise_id, user_id, set_index, kg, reps }
+}
+
+priv fn day_with(entries: [Entry]) -> Day {
+    Day {
+        group: GroupInfo { name: "Os Marombas", code: "MNSTRR", solo: false },
+        is_admin: false,
+        members: [
+            Member { user_id: EU, nickname: "eu", is_me: true, is_admin: false },
+            Member { user_id: RAFA, nickname: "rafa", is_me: false, is_admin: true },
+            Member { user_id: DUDA, nickname: "duda", is_me: false, is_admin: false },
+        ],
+        workout: .Some(Workout { id: 1, date: "2026-11-30", published: true }),
+        exercises: [Exercise { id: SUPINO, name: "Supino", sets: 2 }, Exercise { id: AGACHO, name: "Agachamento", sets: 2 }],
+        entries: entries.to_vec(),
+    }
+}
+
+test "the day's ranking sums every set and exercise" {
+    let s = day_with([entry(EU, SUPINO, 0, 80.0, 8), entry(EU, SUPINO, 1, 80.0, 6), entry(EU, AGACHO, 0, 100.0, 5), entry(RAFA, SUPINO, 0, 100.0, 10)]).standings()
+    assert s[0].nickname == "eu" && s[0].volume == 162_000 && s[0].position == .Some(1)
+    assert s[1].nickname == "rafa" && s[1].position == .Some(2)
+    assert s[2].nickname == "duda" && s[2].position == .None
+}
+
+test "ties share a position and the next one skips" {
+    let s = rank([
+        Total { user_id: 1, nickname: "a", is_me: false, volume: 500 },
+        Total { user_id: 2, nickname: "b", is_me: false, volume: 500 },
+        Total { user_id: 3, nickname: "c", is_me: false, volume: 100 },
+    ])
+    assert s[0].position == .Some(1) && s[1].position == .Some(1) && s[2].position == .Some(3)
+}
+
+test "the ranking of one exercise ignores the others" {
+    let s = day_with([entry(EU, SUPINO, 0, 50.0, 10), entry(RAFA, AGACHO, 0, 200.0, 10)]).exercise_standings(SUPINO)
+    assert s[0].nickname == "eu"
+    assert s[1].position == .None
+}
+
+test "sets waiting on the phone replace what the server has for that exercise" {
+    let day = day_with([entry(EU, SUPINO, 0, 50.0, 10), entry(EU, SUPINO, 1, 50.0, 10), entry(RAFA, SUPINO, 0, 60.0, 10)])
+    let merged = with_pending(day, [
+        Pending { exercise_id: SUPINO, sets: [.Some(Lift { kg: 70.0, reps: 10 }), .Some(Lift { kg: 70.0, reps: 8 })] },
+        Pending { exercise_id: 99, sets: [.Some(Lift { kg: 1.0, reps: 1 })] },
+    ])
+    assert lifts(merged.sets_of(SUPINO, EU)) == [Lift { kg: 70.0, reps: 10 }, Lift { kg: 70.0, reps: 8 }]
+    assert merged.entries.len() == 3
+}
+
+test "a set left undone on the phone is not counted and keeps the others in place" {
+    let day = day_with([entry(EU, SUPINO, 0, 50.0, 10), entry(EU, SUPINO, 1, 50.0, 10)])
+    let sets = with_pending(day, [Pending { exercise_id: SUPINO, sets: [.None, .Some(Lift { kg: 70.0, reps: 8 })] }]).sets_of(SUPINO, EU)
+    assert sets.len() == 1 && sets[0].set_index == 1
+}
+
+test "exercises done counts each exercise once per member" {
+    let day = day_with([entry(EU, SUPINO, 0, 50.0, 10), entry(EU, SUPINO, 1, 50.0, 10), entry(EU, AGACHO, 0, 50.0, 10), entry(RAFA, SUPINO, 0, 50.0, 10)])
+    assert day.exercises_done(EU) == 2
+    assert day.exercises_done(RAFA) == 1
+    assert day.exercises_done(DUDA) == 0
+}
+
+test "podium steps follow volume, not position" {
+    assert podium_height(5000, 5000) == 140
+    assert podium_height(2500, 5000) == 70
+    assert podium_height(4900, 5000) == 137
+    assert podium_height(500, 5000) == 56
+    assert podium_height(10, 0) == 56
+    assert share_of_leader(2500, 5000) == 0.5
+    assert share_of_leader(1, 0) == 0.0
+}

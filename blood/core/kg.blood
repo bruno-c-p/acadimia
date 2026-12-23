@@ -1,0 +1,123 @@
+/// Loads and volume. A volume is kept in hundredths of a kilo, as an integer, so adding never drifts.
+namespace core
+
+pub const MAX_KG: f64 = 1000.0
+pub const MAX_REPS: i64 = 999
+
+/// One set as it was lifted.
+@derive(Copy, std.Eq, std.Show, std.Json)
+pub struct Lift {
+    pub kg: f64,
+    pub reps: i64,
+}
+
+/// A decimal number: `digits / 10^places`.
+@derive(Copy)
+priv struct Decimal {
+    priv digits: i64,
+    priv places: u32,
+}
+
+// More places than this could only change a hundredth on an exact tie, and would not fit in 64 bits
+// once multiplied by the reps.
+priv const MOST_PLACES: u32 = 12
+
+priv fn pow10(n: u32) -> i64 {
+    let out: i64 = 1
+    for _ in 0..n { out *= 10 }
+    out
+}
+
+/// Reads a load by its shortest decimal text, which is what the person typed. Expects `0 <= value <= MAX_KG`
+/// and reads anything else as the nearest end.
+priv fn decimal(value: f64) -> Decimal {
+    if !(value > 0.0) { return Decimal { digits: 0, places: 0 } }
+    if value >= MAX_KG { return Decimal { digits: 1000, places: 0 } }
+    let text = "$value"
+    let digits: i64 = 0
+    let places: u32 = 0
+    let dot = false
+    let exponent: i64 = 0
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == 46 {
+            dot = true
+        } else if c == 101 || c == 69 {
+            exponent = std.text.parse_i64(text[i + 1..text.len()]) ?? 0
+            break
+        } else if c >= 48 && c <= 57 && places < MOST_PLACES {
+            digits = digits * 10 + (c - 48).to_i64()
+            if dot { places += 1 }
+        }
+    }
+    let at = places.to_i64() - exponent
+    if at < 0 { return Decimal { digits: digits * pow10((0 - at).to_u32()), places: 0 } }
+    if at > MOST_PLACES.to_i64() { return Decimal { digits: 0, places: 0 } }
+    Decimal { digits, places: at.to_u32() }
+}
+
+pub fn valid_kg(kg: f64) -> bool { kg > 0.0 && kg <= MAX_KG }
+
+pub fn valid_reps(reps: i64) -> bool { reps > 0 && reps <= MAX_REPS }
+
+/// Volume of the sets in hundredths of a kilo. Rounds once, at the end, so the order of the sets cannot break a tie.
+pub fn volume_of(sets: [Lift]) -> i64 {
+    let hundredth = pow10(MOST_PLACES - 2)
+    let total: i64 = 0
+    let rest: i64 = 0
+    for set in sets {
+        if !valid_kg(set.kg) || !valid_reps(set.reps) { continue }
+        let d = decimal(set.kg)
+        rest += d.digits * set.reps * pow10(MOST_PLACES - d.places)
+        total += rest / hundredth
+        rest = rest % hundredth
+    }
+    if rest * 2 >= hundredth { total + 1 } else { total }
+}
+
+pub fn heavier(a: Lift, b: Lift) -> bool { a.kg > b.kg || (a.kg == b.kg && a.reps > b.reps) }
+
+/// Integer with `.` between thousands, as in Portuguese.
+priv fn grouped(n: i64) -> str {
+    let raw = "$n"
+    let out = ""
+    for i in 0..raw.len() {
+        if i > 0 && (raw.len() - i) % 3 == 0 { out.push(".") }
+        out.push_byte(raw.byte(i) & 127)
+    }
+    out
+}
+
+/// Tenths of a kilo as text: `12345` reads `1.234,5`.
+priv fn tenths_text(tenths: i64) -> str {
+    let sign = if tenths < 0 { "-" } else { "" }
+    let n = if tenths < 0 { 0 - tenths } else { tenths }
+    let whole = grouped(n / 10)
+    if n % 10 == 0 { "$sign$whole" } else { "$sign$whole,${n % 10}" }
+}
+
+/// A volume for the screen, with at most one decimal.
+pub fn volume_text(hundredths: i64) -> str {
+    if hundredths < 0 { return tenths_text(0 - (5 - hundredths) / 10) }
+    tenths_text((hundredths + 5) / 10)
+}
+
+/// A load for the screen, with at most one decimal.
+pub fn load_text(kg: f64) -> str {
+    let d = decimal(std.f64.abs(kg))
+    let unit = pow10(MOST_PLACES - 1)
+    let tenths = ((d.digits * pow10(MOST_PLACES - d.places) + unit / 2) / unit)
+    tenths_text(if kg < 0.0 { 0 - tenths } else { tenths })
+}
+
+/// A load as the person would type it, with every decimal.
+pub fn typed_kg(kg: f64) -> str {
+    let text = "$kg"
+    (text.strip_suffix(".0") ?? text).replace(".", ",")
+}
+
+/// A volume short enough for a card: tonnes from 100 t on.
+pub fn short_volume(hundredths: i64) -> str {
+    if hundredths >= 10_000_000 { return "${tenths_text((hundredths + 5_000) / 10_000)} t" }
+    "${volume_text(hundredths)} kg"
+}

@@ -1,0 +1,123 @@
+/// What the server sends and the screens draw.
+namespace core
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct GroupInfo { pub name: str, pub code: str, pub solo: bool }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Member { pub user_id: i64, pub nickname: str, pub is_me: bool, pub is_admin: bool }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Workout { pub id: i64, pub date: str, pub published: bool }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Exercise { pub id: i64, pub name: str, pub sets: i64 }
+
+@derive(Copy, std.Json, std.Eq, std.Show)
+pub struct Entry { pub exercise_id: i64, pub user_id: i64, pub set_index: i64, pub kg: f64, pub reps: i64 }
+
+/// One group's day: who is in it, the workout, and every set logged.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Day {
+    pub group: GroupInfo,
+    pub is_admin: bool,
+    pub members: Vec<Member>,
+    pub workout: Option<Workout>,
+    pub exercises: Vec<Exercise>,
+    pub entries: Vec<Entry>,
+}
+
+/// Sets saved on the phone that the server has not confirmed yet. A `None` set was left undone.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Pending { pub exercise_id: i64, pub sets: Vec<Option<Lift>> }
+
+/// A person's volume over some period.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Total { pub user_id: i64, pub nickname: str, pub is_me: bool, pub volume: i64 }
+
+/// The best set someone did, and when.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Best { pub lift: Lift, pub date: str }
+
+/// What someone lifted the last time they did an exercise, set by set.
+@derive(std.Json, std.Eq, std.Show)
+pub struct LastLoad { pub exercise_id: i64, pub date: str, pub sets: Vec<Option<Lift>> }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Record { pub exercise_id: i64, pub best: Best }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct ProfileDay { pub date: str, pub volume: i64, pub position: Option<i64>, pub people: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct NamedBest { pub name: str, pub best: Best }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Profile {
+    pub nickname: str,
+    pub is_admin: bool,
+    pub group_name: str,
+    pub days: Vec<ProfileDay>,
+    pub records: Vec<NamedBest>,
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Session { pub date: str, pub sets: Vec<Lift>, pub volume: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct ExerciseHistory { pub name: str, pub points: Vec<Best>, pub record: Option<Best>, pub sessions: Vec<Session> }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct MyGroup { pub id: i64, pub name: str, pub code: str, pub nickname: str, pub is_admin: bool, pub solo: bool }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct WaitingFor { pub group_id: i64, pub name: str }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct JoinRequest { pub id: i64, pub nickname: str }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Planned { pub date: str, pub published: bool }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct PlanItem { pub name: str, pub sets: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Recent { pub date: str, pub exercises: Vec<PlanItem> }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Favorite { pub name: str, pub days: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Heaviest { pub name: str, pub best: Best }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct DayVolume { pub date: str, pub volume: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct RecapMember { pub nickname: str, pub is_me: bool, pub days: i64, pub volume: i64 }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Recap {
+    pub group_name: str,
+    pub solo: bool,
+    pub nickname: str,
+    pub volume: i64,
+    pub days: i64,
+    pub volume_position: Option<i64>,
+    pub favorite: Option<Favorite>,
+    pub heaviest: Option<Heaviest>,
+    pub records: i64,
+    pub record_exercises: i64,
+    pub best_day: Option<DayVolume>,
+    pub timeline: Vec<DayVolume>,
+    pub members: Vec<RecapMember>,
+    pub group_volume: i64,
+    pub group_days: i64,
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct ImportExercise { pub name: str, pub sets: Vec<Lift> }
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct ImportDay { pub date: str, pub exercises: Vec<ImportExercise> }

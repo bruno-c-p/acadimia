@@ -1,0 +1,163 @@
+/// Building the day's workout, and logging sets in it.
+namespace server
+
+/// The day's workout, made as a draft if there is none, and the place for the next exercise. Solo workouts have no draft.
+priv fn draft_for(group: GroupRow, date: str) -> (i64, i64) needs { sql.Db } fails { sql.Error } {
+    let id = match workout_on(group.id, date)? {
+        .Some(w) => w.id,
+        .None => sql"INSERT INTO workouts(group_id, date, published) VALUES(${group.id}, $date, ${group.solo}) RETURNING id".scalar<i64>()?,
+    }
+    (id, sql"SELECT coalesce(max(ord), -1) + 1 FROM exercises WHERE workout_id = $id".scalar<i64>()?)
+}
+
+priv fn insert_exercise(workout: i64, name: str, sets: i64, ord: i64) -> i64 needs { sql.Db } fails { sql.Error } {
+    let key = core.exercise_key(name)
+    sql"INSERT INTO exercises(workout_id, name, name_key, sets, ord) VALUES($workout, $name, $key, $sets, $ord) RETURNING id".scalar<i64>()?
+}
+
+pub fn add_exercise(user: i64, group: i64, date: str, name: str, sets: i64) -> i64 needs { sql.Db } fails { sql.Error, Refused } {
+    check_date(date)?
+    let row = require_admin(group, user)?
+    let clean = clean_name(name, core.MAX_EXERCISE)?
+    check_set_count(sets)?
+    let (workout, ord) = draft_for(row, date)?
+    insert_exercise(workout, clean, sets, ord)?
+}
+
+/// Removes an exercise and every set logged in it. Returns its group, or `None` if it was already gone.
+pub fn remove_exercise(user: i64, id: i64) -> Option<i64> needs { sql.Db } fails { sql.Error, Refused } {
+    if sql"SELECT id FROM exercises WHERE id = $id".scalar_opt<i64>()? is .None { return .None }
+    let (_, workout) = find_exercise(id)?
+    let group = require_admin(workout.group_id, user)?
+    let left = sql"SELECT count(*) FROM exercises WHERE workout_id = ${workout.id}".scalar<i64>()? - 1
+    if workout.published && !group.solo && left == 0 { refuse("LAST_EXERCISE")? }
+    let people = people_in(workout.id)?
+    let _ = sql"DELETE FROM sets WHERE exercise_id = $id".exec()?
+    let _ = sql"DELETE FROM exercises WHERE id = $id".exec()?
+    for person in people { refresh_totals(workout, person)? }
+    if group.solo && left == 0 { let _ = sql"DELETE FROM workouts WHERE id = ${workout.id}".exec()? }
+    .Some(workout.group_id)
+}
+
+priv fn people_in(workout: i64) -> Vec<i64> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT DISTINCT user_id AS id FROM sets WHERE workout_id = $workout".query_as<OnlyId>()?.map { r => r.id }
+}
+
+@derive(sql.Row, Copy)
+priv struct OnlyId { id: i64 }
+
+pub fn update_exercise(user: i64, id: i64, name: str, sets: i64) -> i64 needs { sql.Db } fails { sql.Error, Refused } {
+    let (exercise, workout) = find_exercise(id)?
+    let _ = require_admin(workout.group_id, user)?
+    let clean = clean_name(name, core.MAX_EXERCISE)?
+    check_set_count(sets)?
+    if sets < exercise.sets {
+        let logged = sql"SELECT count(*) FROM sets WHERE exercise_id = $id AND set_index >= $sets".scalar<i64>()?
+        if logged > 0 { refuse("SETS_ALREADY_LOGGED")? }
+    }
+    let key = core.exercise_key(clean)
+    let _ = sql"UPDATE exercises SET name = $clean, name_key = $key, sets = $sets WHERE id = $id".exec()?
+    workout.group_id
+}
+
+/// Moves an exercise one place up or down. At the end of the list it stays where it is.
+pub fn move_exercise(user: i64, id: i64, up: bool) -> i64 needs { sql.Db } fails { sql.Error, Refused } {
+    let (_, workout) = find_exercise(id)?
+    let _ = require_admin(workout.group_id, user)?
+    let list = exercises_of(workout.id)?
+    for i in 0..list.len() {
+        if list[i].id != id { continue }
+        if (up && i == 0) || (!up && i + 1 == list.len()) { break }
+        let other = if up { i - 1 } else { i + 1 }
+        let _ = sql"UPDATE exercises SET ord = ${list[other].ord} WHERE id = $id".exec()?
+        let _ = sql"UPDATE exercises SET ord = ${list[i].ord} WHERE id = ${list[other].id}".exec()?
+        break
+    }
+    workout.group_id
+}
+
+/// Adds another day's exercises to this one. Returns how many.
+pub fn copy_workout(user: i64, group: i64, date: str, from: str) -> i64 needs { sql.Db } fails { sql.Error, Refused } {
+    check_date(date)?
+    check_date(from)?
+    let row = require_admin(group, user)?
+    if date == from { refuse("SAME_DAY")? }
+    let source = workout_on(group, from)? ?? fail Refused { code: "WORKOUT_NOT_FOUND" }
+    let list = exercises_of(source.id)?
+    if list.len() == 0 { refuse("NO_EXERCISES")? }
+    let (workout, ord) = draft_for(row, date)?
+    for e in list {
+        insert_exercise(workout, e.name, e.sets, ord)?
+        ord += 1
+    }
+    list.len().to_i64()
+}
+
+pub fn publish_workout(user: i64, group: i64, date: str) needs { sql.Db } fails { sql.Error, Refused } {
+    check_date(date)?
+    let _ = require_admin(group, user)?
+    let workout = workout_on(group, date)? ?? fail Refused { code: "WORKOUT_NOT_FOUND" }
+    if exercises_of(workout.id)?.len() == 0 { refuse("NO_EXERCISES")? }
+    let _ = sql"UPDATE workouts SET published = 1 WHERE id = ${workout.id}".exec()?
+}
+
+/// Saves someone's sets of an exercise in place of what was there. Only the admin saves for someone else.
+pub fn save_sets(user: i64, exercise_id: i64, target: Option<i64>, sets: [Option<core.Lift>]) -> i64 needs { sql.Db } fails { sql.Error, Refused } {
+    let (exercise, workout) = find_exercise(exercise_id)?
+    let group = require_member(workout.group_id, user)?
+    let person = target ?? user
+    if person != user {
+        if group.admin_id != user { refuse("NOT_ADMIN")? }
+        if !is_member(group.id, person)? { refuse("MEMBER_NOT_FOUND")? }
+    }
+    if !workout.published { refuse("WORKOUT_NOT_PUBLISHED")? }
+    if sets.len().to_i64() > exercise.sets { refuse("TOO_MANY_SETS")? }
+    for set in sets { if set is .Some(lift) { check_set(lift)? } }
+    let _ = sql"DELETE FROM sets WHERE exercise_id = $exercise_id AND user_id = $person".exec()?
+    for i in 0..sets.len() {
+        if sets[i] is .Some(lift) { insert_set(workout.id, exercise_id, person, i.to_i64(), lift)? }
+    }
+    refresh_totals(workout, person)?
+    group.id
+}
+
+priv fn insert_set(workout: i64, exercise: i64, user: i64, index: i64, lift: core.Lift) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"INSERT INTO sets(exercise_id, user_id, set_index, workout_id, kg, reps) VALUES($exercise, $user, $index, $workout, ${lift.kg}, ${lift.reps})".exec()?
+}
+
+pub const MAX_IMPORT_DAYS: u64 = 20
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct Imported { pub imported: i64, pub skipped: i64 }
+
+/// Adds past workouts to a solo group. A day that already has a workout stays as it is.
+pub fn import_days(user: i64, group: i64, days: [core.ImportDay]) -> Imported needs { sql.Db } fails { sql.Error, Refused } {
+    let row = require_admin(group, user)?
+    if !row.solo { refuse("NOT_SOLO")? }
+    if days.len() > MAX_IMPORT_DAYS { refuse("TOO_MANY_DAYS")? }
+    for day in days {
+        check_date(day.date)?
+        if day.exercises.len() == 0 || day.exercises.len() > core.MAX_DAY_EXERCISES { refuse("NO_EXERCISES")? }
+        for e in day.exercises {
+            let _ = clean_name(e.name, core.MAX_EXERCISE)?
+            check_set_count(e.sets.len().to_i64())?
+            for set in e.sets { check_set(set)? }
+        }
+    }
+    let out = Imported { imported: 0, skipped: 0 }
+    for day in days {
+        if workout_on(group, day.date)? is .Some(_) {
+            out.skipped += 1
+            continue
+        }
+        let id = sql"INSERT INTO workouts(group_id, date, published) VALUES($group, ${day.date}, 1) RETURNING id".scalar<i64>()?
+        for i in 0..day.exercises.len() {
+            let e = day.exercises[i].clone()
+            let exercise = insert_exercise(id, clean_name(e.name, core.MAX_EXERCISE)?, e.sets.len().to_i64(), i.to_i64())?
+            for k in 0..e.sets.len() { insert_set(id, exercise, user, k.to_i64(), e.sets[k])? }
+        }
+        refresh_totals(WorkoutRow { id, group_id: group, date: day.date.clone(), published: true }, user)?
+        out.imported += 1
+    }
+    out
+}

@@ -1,0 +1,147 @@
+namespace server
+
+test "a group starts with its creator as admin, and a code without lookalike letters" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let id = create_group(ana, "  Os   Marombas ", "Ana")?
+        let mine = my_groups(ana)?
+        assert mine.len() == 1 && mine[0].id == id && mine[0].name == "Os Marombas" && mine[0].is_admin && !mine[0].solo
+        assert mine[0].code.len() == 6
+        for i in 0..6 { assert CODE_LETTERS.contains(mine[0].code[i..i + 1]) }
+        assert (try {
+            let _ = create_group(ana, "  ", "Ana")?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NAME_REQUIRED"
+        assert (try {
+            let _ = create_group(ana, "Marombas", "x".repeat(17))?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NAME_TOO_LONG"
+        assert violations()? == []
+    }
+}
+
+test "joining waits for the admin, and only the admin answers" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let id = create_group(ana, "Marombas", "Ana")?
+        let code = my_groups(ana)?[0].code.clone()
+        assert join_group(beto, " ${std.text.lower(code)} ", "Beto")? == Joined { group_id: id, pending: true }
+        assert join_group(beto, code, "Betão")?.pending
+        assert waiting_for(beto)?.len() == 1
+        assert read_day(beto, id, "2026-12-01")? is .None
+        assert requests_for(beto, id)?.len() == 0
+        let asked = requests_for(ana, id)?
+        assert asked.len() == 1 && asked[0].nickname == "Betão"
+        assert (try {
+            let _ = answer_request(beto, asked[0].id, true)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_A_MEMBER"
+        assert answer_request(ana, asked[0].id, true)? == (id, beto)
+        assert (try {
+            let _ = answer_request(ana, asked[0].id, true)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "REQUEST_NOT_FOUND"
+        assert waiting_for(beto)?.len() == 0
+        assert !join_group(beto, code, "Beto")?.pending
+        assert my_groups(beto)?[0].nickname == "Beto"
+        assert preview_group(code)? == .Some(Preview { name: "Marombas", members: 2 })
+        assert preview_group("XXXXXX")? is .None
+        assert (try {
+            let _ = join_group(beto, "XXXXXX", "Beto")?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "GROUP_NOT_FOUND"
+        assert violations()? == []
+    }
+}
+
+test "a refused or cancelled request leaves nobody in" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let id = create_group(ana, "Marombas", "Ana")?
+        let code = my_groups(ana)?[0].code.clone()
+        let _ = join_group(beto, code, "Beto")?
+        let _ = answer_request(ana, requests_for(ana, id)?[0].id, false)?
+        assert my_groups(beto)?.len() == 0 && waiting_for(beto)?.len() == 0
+        let _ = join_group(beto, code, "Beto")?
+        cancel_request(beto, id)?
+        assert requests_for(ana, id)?.len() == 0
+    }
+}
+
+test "the admin hands over before leaving, and the last one out deletes the group" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let id = create_group(ana, "Marombas", "Ana")?
+        let_in(ana, id, beto, "Beto")?
+        assert (try {
+            let _ = leave_group(ana, id)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "ADMIN_MUST_TRANSFER"
+        assert (try {
+            remove_member(ana, id, ana)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "CANNOT_REMOVE_SELF"
+        assert (try {
+            transfer_admin(beto, id, beto)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "NOT_ADMIN"
+        assert (try {
+            transfer_admin(ana, id, 99)?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "MEMBER_NOT_FOUND"
+        transfer_admin(ana, id, beto)?
+        assert !leave_group(ana, id)?
+        let press = add_exercise(beto, id, "2026-12-01", "Supino", 2)?
+        publish_workout(beto, id, "2026-12-01")?
+        let _ = save_sets(beto, press, .None, [at(50.0, 10)])?
+        assert leave_group(beto, id)?
+        for table in ["groups", "members", "workouts", "exercises", "sets", "day_totals", "bests", "join_requests"] {
+            assert sql.scalar<i64>("SELECT count(*) FROM $table", [])? == 0
+        }
+    }
+}
+
+test "someone taken out stops counting, and counts again when back" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let id = create_group(ana, "Marombas", "Ana")?
+        let_in(ana, id, beto, "Beto")?
+        let press = add_exercise(ana, id, "2026-12-01", "Supino", 1)?
+        publish_workout(ana, id, "2026-12-01")?
+        let _ = save_sets(ana, press, .None, [at(50.0, 10)])?
+        let _ = save_sets(beto, press, .None, [at(60.0, 10)])?
+        assert read_profile(ana, id, "2026-12-01")?.unwrap_or(empty_profile()).days[0].position == .Some(2)
+        remove_member(ana, id, beto)?
+        let alone = read_profile(ana, id, "2026-12-01")?.unwrap_or(empty_profile())
+        assert alone.days[0].position == .Some(1) && alone.days[0].people == 1
+        let_in(ana, id, beto, "Beto")?
+        assert read_profile(ana, id, "2026-12-01")?.unwrap_or(empty_profile()).days[0].people == 2
+        assert violations()? == []
+    }
+}
+
+priv fn empty_profile() -> core.Profile { core.Profile { nickname: "", is_admin: false, group_name: "", days: [], records: [] } }
+
+test "a solo group is one per person, has no draft, and nobody can join it" {
+    provide { std.sys.Host, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let beto = person("beto")?
+        let id = create_solo(ana, "Ana")?
+        assert create_solo(ana, "Outra")? == id
+        let code = my_groups(ana)?[0].code.clone()
+        assert (try {
+            let _ = join_group(beto, code, "Beto")?
+            "ok"
+        } catch { Refused { code } => code.clone(), _ => ? }) == "GROUP_NOT_FOUND"
+        assert preview_group(code)? is .None
+        let squat = add_exercise(ana, id, "2026-12-01", "Agachamento", 1)?
+        let _ = save_sets(ana, squat, .None, [at(100.0, 5)])?
+        let _ = remove_exercise(ana, squat)?
+        assert workout_on(id, "2026-12-01")? is .None
+        assert violations()? == []
+    }
+}
