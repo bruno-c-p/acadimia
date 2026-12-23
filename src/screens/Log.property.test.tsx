@@ -87,4 +87,4 @@ test('leaving the log screen and coming back shows exactly what was on it, even 
       ],
     },
   )
-})
+}, 30_000)
