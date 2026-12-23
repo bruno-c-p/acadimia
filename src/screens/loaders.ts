@@ -15,6 +15,7 @@ export const loadGroupGate = () => import('./GroupGate')
 export const loadSkeletons = () => import('./Skeletons')
 export const loadShareSheet = () => import('./ShareSheet')
 export const loadRecapSheet = () => import('./RecapSheet')
+export const loadNameSheet = () => import('./NameSheet')
 
 const ROUTE_LOADERS: Record<Route['name'], (() => Promise<unknown>) | null> = {
   today: null,

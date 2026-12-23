@@ -11,9 +11,30 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
     dialogRef.current?.showModal()
   }, [])
 
+  // O teclado do celular cobre o pé da página sem encolher ela: sobe a folha pra cima dele.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (viewport == null) return
+    const lift = () => {
+      const covered = viewport.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+      dialogRef.current?.style.setProperty('--keyboard', `${Math.round(covered)}px`)
+    }
+    lift()
+    viewport.addEventListener('resize', lift)
+    viewport.addEventListener('scroll', lift)
+    return () => {
+      viewport.removeEventListener('resize', lift)
+      viewport.removeEventListener('scroll', lift)
+    }
+  }, [])
+
+  // Selecionar o texto de um campo e soltar fora da folha também gera clique no fundo: só fecha se o toque começou lá.
+  const pressedOutside = useRef(false)
+
   const drag = useRef<{ id: number; startY: number; startTime: number; dy: number; active: boolean } | null>(null)
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (event.target instanceof Element && event.target.closest('input') !== null) return
     drag.current = { id: event.pointerId, startY: event.clientY, startTime: event.timeStamp, dy: 0, active: false }
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -55,9 +76,12 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="share-title"
+      aria-labelledby="sheet-title"
       onClose={onClose}
-      onClick={(event) => event.target === dialogRef.current && dialogRef.current.close()}
+      onPointerDown={(event) => {
+        pressedOutside.current = event.target === dialogRef.current
+      }}
+      onClick={(event) => event.target === dialogRef.current && pressedOutside.current && dialogRef.current.close()}
       className="share-sheet m-0 mt-auto w-full max-w-none border-0 bg-transparent p-0 text-chalk"
     >
       <div
@@ -65,9 +89,9 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        className="sheet-body mx-auto flex max-h-[100dvh] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        className="sheet-body mx-auto flex max-h-[calc(100dvh-var(--keyboard,0px))] w-full max-w-md touch-none flex-col gap-3.5 rounded-t-[28px] border-t border-line bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <span aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
-        <h2 id="share-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
+        <h2 id="sheet-title" className="m-0 font-display text-[28px] leading-none font-bold uppercase">
           {title}
         </h2>
         {children}
