@@ -1,0 +1,124 @@
+/// Checking what a passkey sends (WebAuthn level 2): that it was made for this site, for this challenge, by someone
+/// who proved who they are to the device, and with the key we know.
+namespace server
+
+/// Which site passkeys belong to. `rp_id` is its domain, and `origins` the addresses it opens at.
+pub struct Site { pub rp_id: str, pub origins: Vec<str> }
+
+/// What the passkey sent does not hold up.
+@derive(std.Eq, std.Show, Copy)
+pub struct BadPasskey {}
+
+/// A key in COSE form (RFC 9052), as the passkey hands it over and as the database keeps it.
+@derive(std.Eq, std.Show)
+pub enum PublicKey {
+    P256 { point: Vec<u8> },
+    Rsa { n: Vec<u8>, e: Vec<u8> },
+}
+
+@derive(std.Eq, std.Show)
+pub struct NewPasskey { pub credential_id: str, pub cose_key: Vec<u8> }
+
+@derive(Copy)
+pub enum Ceremony { Create, Get }
+
+priv const USER_PRESENT: u8 = 0x01
+priv const USER_VERIFIED: u8 = 0x04
+priv const HAS_CREDENTIAL: u8 = 0x40
+
+/// Where the parts of authenticator data start: domain hash, flags, counter, then the new credential.
+priv const FLAGS_AT: u64 = 32
+priv const CREDENTIAL_AT: u64 = 37
+priv const ID_LENGTH_AT: u64 = 53
+priv const ID_AT: u64 = 55
+
+pub fn from_base64(text: str) -> Vec<u8> fails { BadPasskey } {
+    std.enc.base64_decode_vec(std.bytes.of_str(text), .UrlNoPad) ?? fail BadPasskey {}
+}
+
+pub fn to_base64(bytes: [u8]) -> str { std.enc.base64_str(bytes, .UrlNoPad) }
+
+priv fn text_field(data: std.json.Value, name: str) -> str fails { BadPasskey } {
+    let value = data.get(name) ?? fail BadPasskey {}
+    value.as_str() ?? fail BadPasskey {}
+}
+
+/// The challenge the browser signed, once its page and purpose check out.
+pub fn read_client_data(site: Site, ceremony: Ceremony, bytes: [u8]) -> str fails { BadPasskey } {
+    let data = std.json.decode_value_bytes(bytes, 8) ?? fail BadPasskey {}
+    let want = match ceremony { .Create => "webauthn.create", .Get => "webauthn.get" }
+    if text_field(data, "type")? != want { fail BadPasskey {} }
+    if !site.origins.contains(text_field(data, "origin")?) { fail BadPasskey {} }
+    let framed = data.get("crossOrigin") ?? std.json.Value.Bool(false)
+    if framed.as_bool() ?? true { fail BadPasskey {} }
+    text_field(data, "challenge")?
+}
+
+/// Whether the device made this for our domain, with the person there and identified.
+priv fn check_authenticator(site: Site, data: [u8]) fails { BadPasskey } {
+    if data.len < CREDENTIAL_AT { fail BadPasskey {} }
+    let domain = std.crypto.sha256(std.bytes.of_str(site.rp_id))
+    if !std.crypto.ct_eq(data[0..FLAGS_AT], domain) { fail BadPasskey {} }
+    let need = USER_PRESENT | USER_VERIFIED
+    if data[FLAGS_AT] & need != need { fail BadPasskey {} }
+}
+
+pub fn read_new_passkey(site: Site, attestation: [u8]) -> NewPasskey fails { BadPasskey } {
+    let doc = cbor.Doc.parse(attestation) ?? fail BadPasskey {}
+    let node = doc.get_text(doc.root(), attestation, "authData") ?? fail BadPasskey {}
+    let data = doc.as_bytes(node, attestation) ?? fail BadPasskey {}
+    check_authenticator(site, data)?
+    if data[FLAGS_AT] & HAS_CREDENTIAL == 0 || data.len < ID_AT { fail BadPasskey {} }
+    let id_end = ID_AT + data[ID_LENGTH_AT].to_u64() * 256 + data[ID_LENGTH_AT + 1].to_u64()
+    if id_end == ID_AT || id_end >= data.len { fail BadPasskey {} }
+    // Extensions may follow the key.
+    let rest = data[id_end..data.len]
+    let reader = cbor.Decoder.standard(rest) ?? fail BadPasskey {}
+    reader.skip(rest) ?? fail BadPasskey {}
+    let cose_key = rest[0..reader.at()].to_vec()
+    let _ = read_key(cose_key)?
+    NewPasskey { credential_id: to_base64(data[ID_AT..id_end]), cose_key }
+}
+
+pub fn read_key(cose: [u8]) -> PublicKey fails { BadPasskey } {
+    let doc = cbor.Doc.parse(cose) ?? fail BadPasskey {}
+    let kind: i64 = 0
+    let alg: i64 = 0
+    let curve: i64 = 0
+    let first: Vec<u8> = []
+    let second: Vec<u8> = []
+    let third: Vec<u8> = []
+    let fields = doc.map_iter(doc.root())
+    while fields.next(doc) is .Some(field) {
+        let bytes: Vec<u8> = if doc.as_bytes(field.1, cose) is .Some(b) { b.to_vec() } else { [] }
+        match doc.as_i64(field.0) ?? 0 {
+            1 => kind = doc.as_i64(field.1) ?? 0,
+            3 => alg = doc.as_i64(field.1) ?? 0,
+            -1 => { curve = doc.as_i64(field.1) ?? 0; first = bytes }
+            -2 => second = bytes,
+            -3 => third = bytes,
+            _ => {}
+        }
+    }
+    if kind == 2 && alg == -7 && curve == 1 {
+        let point: Vec<u8> = [4]
+        point.append_copy(second)
+        point.append_copy(third)
+        if second.len() != 32 || !tls.ec_point_valid(.P256, point) { fail BadPasskey {} }
+        return .P256 { point }
+    }
+    if kind == 3 && alg == -257 && tls.rsa_key_ok(first, second) { return .Rsa { n: first, e: second } }
+    fail BadPasskey {}
+}
+
+/// Whether `signature` was made just now by the holder of `key`, for this site and `client_data`.
+pub fn check_signature(site: Site, key: PublicKey, authenticator: [u8], client_data: [u8], signature: [u8]) fails { BadPasskey } {
+    check_authenticator(site, authenticator)?
+    let signed = authenticator.to_vec()
+    signed.append_copy(std.crypto.sha256(client_data).to_vec())
+    let digest = std.crypto.sha256(signed)
+    match key {
+        .P256 { point } => tls.ecdsa_verify(.P256, point, digest, signature) ?? fail BadPasskey {},
+        .Rsa { n, e } => tls.rsa_pkcs1_verify(n, e, .Sha256, digest, signature) ?? fail BadPasskey {},
+    }
+}

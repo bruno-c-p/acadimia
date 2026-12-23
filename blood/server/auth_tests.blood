@@ -1,0 +1,132 @@
+/// Sign-in against answers recorded from a P-256 and an RSA key, made with OpenSSL for `localhost`.
+namespace server
+
+priv const CREDENTIAL: str = "AAECAwQFBgcICQoLDA0ODw"
+priv const REGISTER_CHALLENGE: str = "UlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlI"
+priv const LOGIN_CHALLENGE: str = "TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw"
+priv const REGISTER_CLIENT: str = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiVWxKU1VsSlNVbEpTVWxKU1VsSlNVbEpTVWxKU1VsSlNVbEpTVWxKU1VsSSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTE3MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0"
+priv const ATTESTATION: str = "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUSZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAABAgMEBQYHCAkKCwwNDg-lAQIDJiABIVggBW3bjeEfBEdxrkgLwlu_wJr03HRJa87cSqzaT1LjSdsiWCC1ZTuJFAZJxSJYxMnT5ckzW1F-aZ8TydAy1pD69Y-Rmg"
+priv const LOGIN_CLIENT: str = "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFdyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTE3MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0"
+priv const LOGIN_DATA: str = "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAA"
+priv const LOGIN_SIGNATURE: str = "MEUCIQD92zfloOWb-T_DdRBmTmFgRUc2CJMzceGUdPZqgzHTOgIgKGnqKQSpFZ0tAll2Tzf7aO0jKPbK-aqu9yTNb5a3j78"
+priv const EVIL_CLIENT: str = "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFeE1URXhNVEV4TVRFdyIsIm9yaWdpbiI6Imh0dHBzOi8vZXZpbC5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ"
+priv const UNVERIFIED_DATA: str = "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MBAAAAAA"
+priv const COSE_KEY: str = "pQECAyYgASFYIAVt243hHwRHca5IC8Jbv8Ca9Nx0SWvO3Eqs2k9S40nbIlggtWU7iRQGScUiWMTJ0-XJM1tRfmmfE8nQMtaQ-vWPkZo"
+priv const RSA_KEY: str = "pAEDAzkBACBZAQCF1ZBdoYIFUjy-Ip3BmbSlXM22uWfBDmGcZu2a0g8wL8wJ9qsVHa8Nw_mj7B2Jc3N1CG4tFy1CvcqDqVWEQnuMqDhfnQc-5W2K6SeIfgckJdGHRMnVVZ1keFJwZoGH-A3zX8r8iQL2Gn2erfAhFRNRSNPiIkMwfsKBsD_bIemy0WvjYl-GzS_IaxXEYsgvE4Aalgw-mdyOgR7EJOium22Z5SwVvJR78XsWqr-GXQQ9MIdn9B7luxdxj_U4ONshB0vv_oC53YGX4tDqNv_u9SEddMGQxeV2SP7wfU8VZJczG-6AKeQ6b1DXexulrCMxHNY06B8v84iYLjalZ24vQFtlIUMBAAE"
+priv const RSA_SIGNATURE: str = "dBM1NL4NqCj_cnddRMk1cKhX6ILiWarcJEX-NaVhveXUm3LU-Flh6UNff0H4slHaj7hxRKlvKrxGPA6HTNnDZst2-j2rLC_dsm5g-hZ_IDSR1aNSXd-JO7zBIhvs5KtTnvA8MN1hzaSF4NAK-Tk-GV4wrD3CsFFbMwDsqpJyElWLq1HNrfP7lgKUseTKvJHcMfXVQ-ZgtMwcjflYVQ4D7Ca2oNujG8AP0gVSKUJD13h1oEI5y2AFXHCPvOwpnClHoANHTuDXZg3yZeXtbhRvos8GWiJ_YKqiPtXDFuxYeE5qy2TrfPcL4D1f2I8gMgwkf0vSbNzIc6r_-d5sG3RoJw"
+priv const EVIL_SIGNATURE: str = "MEUCID2N_FLyMV61EdN-4vQ1difr-5hF6sbkpX3L5pJo_zgnAiEAvaKLdByTOYq26O3cG3hkz30QC28hSwRyCOqJBUctSko"
+priv const UNVERIFIED_SIGNATURE: str = "MEYCIQDalxjJQSdgd-5azzYiWrQeIZAnKGnLcRMXGaWfDaNofgIhANUsiHxfmVO-s_Ciwejs4rwY9IdkvuECTXQIv_zY9Rx_"
+
+priv fn here() -> Site { Site { rp_id: "localhost", origins: ["http://localhost:5173"] } }
+
+priv fn created(client_data: str = REGISTER_CLIENT) -> core.PasskeyAnswer {
+    core.PasskeyAnswer { client_data: client_data.clone(), proof: .Created { attestation: ATTESTATION, transports: "internal" } }
+}
+
+priv fn signed(client_data: str = LOGIN_CLIENT, authenticator: str = LOGIN_DATA, signature: str = LOGIN_SIGNATURE) -> core.PasskeyAnswer {
+    core.PasskeyAnswer { client_data: client_data.clone(), proof: .Signed { credential_id: CREDENTIAL, authenticator: authenticator.clone(), signature: signature.clone() } }
+}
+
+priv fn ask(challenge: str, user: Option<i64>, username: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql"INSERT INTO challenges(challenge, user_id, username, handle, expires_at) VALUES($challenge, $user, $username, 'h', 1000)".exec()?
+}
+
+/// Why the answer was turned down, or "ok".
+priv fn outcome(answer: core.PasskeyAnswer) -> str needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    try {
+        let _ = finish_sign_in(here(), answer)?
+        "ok"
+    } catch { Refused { why } => "$why", BadPasskey {} => "bad passkey", _ => ? }
+}
+
+test "a free name makes an account, and its passkey opens it again" {
+    provide { std.sys.Clock.Fixed, std.sys.Random.Live, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let site = here()
+        assert start_sign_in(site, "Ana")?.create
+        ask(REGISTER_CHALLENGE, .None, "Ana")?
+        let ana = finish_sign_in(site, created())?
+        assert outcome(created())? == "Refusal.ChallengeExpired"
+        let again = start_sign_in(site, "ANA")?
+        assert !again.create && again.known == [core.KnownPasskey { id: CREDENTIAL, transports: "internal" }]
+        ask(LOGIN_CHALLENGE, .Some(ana), "Ana")?
+        assert finish_sign_in(site, signed())? == ana
+        assert outcome(signed())? == "Refusal.ChallengeExpired"
+    }
+}
+
+test "a passkey only opens its own account" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        ask(LOGIN_CHALLENGE, .Some(7), "Beto")?
+        assert outcome(signed())? == "Refusal.UnknownCredential"
+        ask(REGISTER_CHALLENGE, .None, "Ana")?
+        let _ = finish_sign_in(here(), created())?
+        ask(LOGIN_CHALLENGE, .Some(7), "Beto")?
+        assert outcome(signed())? == "Refusal.UnknownCredential"
+        ask(REGISTER_CHALLENGE, .None, "Outra")?
+        assert outcome(created())? == "bad passkey"
+    }
+}
+
+test "a name taken while the device was asking" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        ask(REGISTER_CHALLENGE, .None, "Ana")?
+        let _ = person("ana")?
+        assert outcome(created())? == "Refusal.UsernameTaken"
+    }
+}
+
+test "answers that do not hold up" {
+    provide { std.sys.Clock.Fixed, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        ask(REGISTER_CHALLENGE, .None, "Ana")?
+        assert outcome(created())? == "ok"
+        let ana = sql"SELECT id FROM users".scalar<i64>()?
+        for answer in [
+            // Signed on another site, without checking who was there, with another message's signature, and garbage.
+            signed(EVIL_CLIENT, LOGIN_DATA, EVIL_SIGNATURE),
+            signed(LOGIN_CLIENT, UNVERIFIED_DATA, UNVERIFIED_SIGNATURE),
+            signed(LOGIN_CLIENT, LOGIN_DATA, EVIL_SIGNATURE),
+            signed(REGISTER_CLIENT, LOGIN_DATA, LOGIN_SIGNATURE),
+            signed("e30", LOGIN_DATA, LOGIN_SIGNATURE),
+            signed("%%%", LOGIN_DATA, LOGIN_SIGNATURE),
+            signed(LOGIN_CLIENT, "AAAA", LOGIN_SIGNATURE),
+            signed(LOGIN_CLIENT, LOGIN_DATA, ""),
+        ] {
+            let _ = sql"DELETE FROM challenges".exec()?
+            ask(LOGIN_CHALLENGE, .Some(ana), "Ana")?
+            assert outcome(answer)? == "bad passkey"
+        }
+    }
+}
+
+test "a passkey of another site" {
+    let elsewhere = Site { rp_id: "example.com", origins: ["http://localhost:5173"] }
+    assert (try { check_signature(elsewhere, read_key(from_base64(COSE_KEY)?)?, from_base64(LOGIN_DATA)?, from_base64(LOGIN_CLIENT)?, from_base64(LOGIN_SIGNATURE)?)?; true } catch { BadPasskey {} => false }) == false
+}
+
+test "both kinds of key" {
+    let client = from_base64(LOGIN_CLIENT)?
+    let data = from_base64(LOGIN_DATA)?
+    check_signature(here(), read_key(from_base64(COSE_KEY)?)?, data, client, from_base64(LOGIN_SIGNATURE)?)?
+    check_signature(here(), read_key(from_base64(RSA_KEY)?)?, data, client, from_base64(RSA_SIGNATURE)?)?
+    assert (try { check_signature(here(), read_key(from_base64(RSA_KEY)?)?, data, client, from_base64(LOGIN_SIGNATURE)?)?; true } catch { BadPasskey {} => false }) == false
+}
+
+test "sessions last ninety days from the last use" {
+    provide { std.sys.Clock.Test, std.sys.Random.Live, sql.sqlite.MemoryWith(.{ migrations: migrations() }) } {
+        let ana = person("ana")?
+        let token = open_session(ana)?
+        let day = std.time.Duration { ns: 86_400_000_000_000 }
+        assert visitor(token)? == .Some(Visitor { user: ana, renewed: false })
+        for _ in 0..80 { std.sys.Clock.TestControl.advance(day) }
+        assert visitor(token)? == .Some(Visitor { user: ana, renewed: true })
+        assert visitor(token)? == .Some(Visitor { user: ana, renewed: false })
+        for _ in 0..80 { std.sys.Clock.TestControl.advance(day) }
+        assert visitor(token)? is .Some(_)
+        for _ in 0..91 { std.sys.Clock.TestControl.advance(day) }
+        assert visitor(token)? is .None
+        assert visitor("nope")? is .None
+        let other = open_session(ana)?
+        close_session(other)?
+        assert visitor(other)? is .None
+    }
+}

@@ -1,0 +1,10 @@
+namespace core
+
+test "sign-in names" {
+    for name in ["ana", "Ana Maria", "joão", "x", "ana.b_c-1", "名前"] { assert username_problem(name) is .None }
+    assert username_problem("") == .Some(.UsernameTooShort)
+    assert username_problem("a".repeat(101)) == .Some(.UsernameTooLong)
+    for name in [" ana", "ana ", "\tana"] { assert username_problem(name) == .Some(.UsernameHasSurroundingWhitespace) }
+    for name in ["a\nb", "a\u{200b}b", "a\u{202e}b", "a\u{a0}b", "joa\u{303}o", "a\u{feff}b"] { assert username_problem(name) == .Some(.UsernameHasInvalidCharacters) }
+    assert username_key("JOÃO") == username_key("joão")
+}

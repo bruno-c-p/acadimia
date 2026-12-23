@@ -8,7 +8,7 @@ pub fn migrations() -> Vec<sql.Migration> {
 
 priv const START: str = r#"
 CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
-CREATE TABLE passkeys(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, credential_id TEXT NOT NULL UNIQUE, alg INTEGER NOT NULL, public_key BLOB NOT NULL, transports TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE passkeys(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, credential_id TEXT NOT NULL UNIQUE, public_key BLOB NOT NULL, transports TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX passkeys_by_user ON passkeys(user_id);
 CREATE TABLE challenges(challenge TEXT PRIMARY KEY, user_id INTEGER, username TEXT NOT NULL, handle TEXT NOT NULL, expires_at INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL) WITHOUT ROWID;

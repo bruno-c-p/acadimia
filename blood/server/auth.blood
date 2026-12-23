@@ -1,0 +1,106 @@
+/// Signing in with a username and a passkey. A free name makes an account, and a taken one asks for its passkey.
+namespace server
+
+/// How long the person has to answer the device, and how long a session lasts without use.
+priv const CHALLENGE_MS: i64 = 5 * 60_000
+pub const SESSION_MS: i64 = 90 * 86_400_000
+/// A session is only pushed forward once a day, so reading does not write.
+priv const REFRESH_MS: i64 = 86_400_000
+
+pub fn now_ms() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1_000_000 }
+
+priv fn random_text() -> str needs { std.sys.Random } fails { std.os.Errno } { to_base64(std.sys.Random.bytes(32)?) }
+
+priv fn hash_of(token: str) -> str { std.enc.hex_32(std.crypto.sha256(std.bytes.of_str(token))) }
+
+@derive(sql.Row)
+priv struct PasskeyRow { user_id: i64, credential_id: str, public_key: Vec<u8>, transports: str }
+
+@derive(sql.Row)
+priv struct ChallengeRow { user_id: Option<i64>, username: str, handle: str, expires_at: i64 }
+
+/// What the browser needs to ask the device for a passkey.
+pub fn start_sign_in(site: Site, username: str) -> core.PasskeyAsk needs { sql.Db, std.sys.Clock, std.sys.Random } fails { sql.Error, std.os.Errno, Refused } {
+    if core.username_problem(username) is .Some(why) { refuse(why)? }
+    let now = now_ms()
+    let _ = sql"DELETE FROM challenges WHERE expires_at < $now".exec()?
+    let key = core.username_key(username)
+    let user = sql"SELECT id FROM users WHERE username_key = $key".scalar_opt<i64>()?
+    let known: Vec<core.KnownPasskey> = if user is .Some(id) {
+        let rows = sql"SELECT user_id, credential_id, public_key, transports FROM passkeys WHERE user_id = $id".query_as<PasskeyRow>()?
+        [core.KnownPasskey { id: r.credential_id.clone(), transports: r.transports.clone() } for r in rows]
+    } else { [] }
+    let challenge = random_text()?
+    let handle = random_text()?
+    let expires = now + CHALLENGE_MS
+    let _ = sql"INSERT INTO challenges(challenge, user_id, username, handle, expires_at) VALUES($challenge, $user, $username, $handle, $expires)".exec()?
+    core.PasskeyAsk { rp_id: site.rp_id.clone(), challenge, username: username.clone(), handle, create: user is .None, known, timeout_ms: CHALLENGE_MS }
+}
+
+/// Takes a challenge out, so each one answers once.
+priv fn take_challenge(challenge: str) -> ChallengeRow needs { sql.Db, std.sys.Clock } fails { sql.Error, Refused } {
+    let row = sql"DELETE FROM challenges WHERE challenge = $challenge RETURNING user_id, username, handle, expires_at".query_opt<ChallengeRow>()? ?? fail Refused { why: .ChallengeExpired }
+    if row.expires_at < now_ms() { refuse(.ChallengeExpired)? }
+    row
+}
+
+/// Checks the device's answer and returns whose it is, making the account when the name was free.
+pub fn finish_sign_in(site: Site, answer: core.PasskeyAnswer) -> i64 needs { sql.Db, std.sys.Clock } fails { sql.Error, Refused, BadPasskey } {
+    let client_data = from_base64(answer.client_data)?
+    match answer.proof {
+        .Created { attestation, transports } => {
+            let asked = take_challenge(read_client_data(site, .Create, client_data)?)?
+            if asked.user_id is .Some(_) { fail BadPasskey {} }
+            let passkey = read_new_passkey(site, from_base64(attestation)?)?
+            let id = passkey.credential_id.clone()
+            if sql"SELECT id FROM passkeys WHERE credential_id = $id".scalar_opt<i64>()? is .Some(_) { fail BadPasskey {} }
+            let key = core.username_key(asked.username)
+            if sql"SELECT id FROM users WHERE username_key = $key".scalar_opt<i64>()? is .Some(_) { refuse(.UsernameTaken)? }
+            let now = now_ms()
+            sql.tx_write { t =>
+                let user = t.scalar<i64>(sql"INSERT INTO users(username, username_key, created_at) VALUES(${asked.username}, $key, $now) RETURNING id")?
+                let _ = t.exec(sql"INSERT INTO passkeys(user_id, credential_id, public_key, transports, created_at) VALUES($user, $id, ${passkey.cose_key}, $transports, $now)")?
+                user
+            }?
+        }
+        .Signed { credential_id, authenticator, signature } => {
+            let asked = take_challenge(read_client_data(site, .Get, client_data)?)?
+            let passkey = sql"SELECT user_id, credential_id, public_key, transports FROM passkeys WHERE credential_id = $credential_id".query_opt<PasskeyRow>()? ?? fail Refused { why: .UnknownCredential }
+            if asked.user_id != .Some(passkey.user_id) { refuse(.UnknownCredential)? }
+            check_signature(site, read_key(passkey.public_key)?, from_base64(authenticator)?, client_data, from_base64(signature)?)?
+            passkey.user_id
+        }
+    }
+}
+
+/// Opens a session and returns its token. The database only keeps the token's hash.
+pub fn open_session(user: i64) -> str needs { sql.Db, std.sys.Clock, std.sys.Random } fails { sql.Error, std.os.Errno } {
+    let token = random_text()?
+    let hash = hash_of(token)
+    let now = now_ms()
+    let _ = sql"DELETE FROM sessions WHERE expires_at < $now".exec()?
+    let _ = sql"INSERT INTO sessions(token_hash, user_id, expires_at) VALUES($hash, $user, ${now + SESSION_MS})".exec()?
+    token
+}
+
+@derive(sql.Row, Copy)
+priv struct SessionRow { user_id: i64, expires_at: i64 }
+
+/// Who the token belongs to. `renewed` says the cookie should be sent again, with a new expiry.
+@derive(std.Eq, std.Show, Copy)
+pub struct Visitor { pub user: i64, pub renewed: bool }
+
+pub fn visitor(token: str) -> Option<Visitor> needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let hash = hash_of(token)
+    let row = sql"SELECT user_id, expires_at FROM sessions WHERE token_hash = $hash".query_opt<SessionRow>()? ?? return .None
+    let now = now_ms()
+    if row.expires_at < now { return .None }
+    let renewed = row.expires_at < now + SESSION_MS - REFRESH_MS
+    if renewed { let _ = sql"UPDATE sessions SET expires_at = ${now + SESSION_MS} WHERE token_hash = $hash".exec()? }
+    .Some(Visitor { user: row.user_id, renewed })
+}
+
+pub fn close_session(token: str) needs { sql.Db } fails { sql.Error } {
+    let hash = hash_of(token)
+    let _ = sql"DELETE FROM sessions WHERE token_hash = $hash".exec()?
+}

@@ -1,0 +1,26 @@
+/// What the server and the browser tell each other while someone signs in. Bytes travel as unpadded base64url.
+namespace core
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct KnownPasskey { pub id: str, pub transports: str }
+
+/// What to ask the device: a new passkey for `username` when `create`, or one of `known`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct PasskeyAsk {
+    pub rp_id: str,
+    pub challenge: str,
+    pub username: str,
+    pub handle: str,
+    pub create: bool,
+    pub known: Vec<KnownPasskey>,
+    pub timeout_ms: i64,
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub enum PasskeyProof {
+    Created { attestation: str, transports: str },
+    Signed { credential_id: str, authenticator: str, signature: str },
+}
+
+@derive(std.Json, std.Eq, std.Show)
+pub struct PasskeyAnswer { pub client_data: str, pub proof: PasskeyProof }
