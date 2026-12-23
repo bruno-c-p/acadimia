@@ -13,13 +13,9 @@ export function streak(days: ProfileDay[], today: string): number {
 
 export function profileStats(days: ProfileDay[], today: string) {
   const trained = days.filter((day) => day.volume > 0)
-  const best = trained.reduce<ProfileDay | null>((top, day) => (top === null || day.volume > top.volume ? day : top), null)
   return {
-    total: trained.reduce((sum, day) => sum + day.volume, 0),
     trained: trained.length,
-    workouts: days.length,
     streak: streak(days, today),
     wins: trained.filter((day) => day.position === 1).length,
-    best,
   }
 }

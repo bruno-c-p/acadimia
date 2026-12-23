@@ -13,6 +13,7 @@ const screens = [
   '#/grupos',
   '#/convidar',
   '#/importar',
+  '#/recordes',
   '#/dia/2026-12-01/registrar/a',
   '#/dia/2026-12-02/registrar/b/u1',
 ]

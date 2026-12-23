@@ -9,7 +9,7 @@ import { dayHref, useRoute, type Route } from '../lib/router'
 import { withPending, type Day } from '../lib/score'
 import { loadSnapshot, saveSnapshot, useOnline } from '../lib/snapshot'
 import { BackLink, ErrorNote, Screen, TextButton } from '../lib/ui'
-import { loadAdmin, loadExercise, loadImport, loadInvite, loadLog, loadPastDay, loadProfile, loadRanking, loadSkeletons } from './loaders'
+import { loadAdmin, loadExercise, loadImport, loadInvite, loadLog, loadPastDay, loadProfile, loadRanking, loadRecords, loadSkeletons } from './loaders'
 import { ScreenSkeleton } from './ScreenSkeleton'
 import Today from './Today'
 import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
@@ -17,6 +17,7 @@ import { lazyScreen, preloadWhenIdle } from '../lib/lazy'
 const Log = lazyScreen(loadLog)
 const Ranking = lazyScreen(loadRanking)
 const Profile = lazyScreen(loadProfile)
+const Records = lazyScreen(loadRecords)
 const PastDay = lazyScreen(loadPastDay)
 const Admin = lazyScreen(loadAdmin)
 const Invite = lazyScreen(loadInvite)
@@ -53,7 +54,7 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
 
   useEffect(() => {
     flushOutbox()
-    preloadWhenIdle(loadSkeletons, loadLog, loadRanking, loadProfile, loadPastDay, loadAdmin, loadInvite, loadExercise)
+    preloadWhenIdle(loadSkeletons, loadLog, loadRanking, loadProfile, loadRecords, loadPastDay, loadAdmin, loadInvite, loadExercise)
   }, [])
 
   if (live === undefined) return <ScreenSkeleton route={route} />
@@ -115,6 +116,13 @@ export default function Home({ groupId, groups, waiting, onSignOut, connected }:
     return (
       <Suspense fallback={<ScreenSkeleton route={route} />}>
         <Profile day={day} groupId={groupId} groups={groups} onSignOut={onSignOut} />
+      </Suspense>
+    )
+  }
+  if (route.name === 'records') {
+    return (
+      <Suspense fallback={<ScreenSkeleton route={route} />}>
+        <Records groupId={groupId} group={day.group.name} today={date} />
       </Suspense>
     )
   }

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
-import { count } from '../lib/date'
+import { monthOf } from '../lib/calendar'
+import { count, monthTitle, todayKey } from '../lib/date'
 import { dayHref, type Route } from '../lib/router'
 import { guessShape, type Shape } from '../lib/shape'
+import { CalendarLegend, MonthGrid, NameHeading, PROFILE_ROW, ProfileRowContent, RestDay } from './ProfileParts'
 import { RankingFootnote } from './RankingFootnote'
 import { Bone, Loading, PULSE, TextBone } from '../lib/skeleton'
 import { BackLink, Eyebrow, Heading, Icon, Screen, SectionLabel, TabScreen, Title } from '../lib/ui'
@@ -53,19 +55,22 @@ export function RouteSkeleton({ route, group, date, people, rows, exercise }: { 
   if (route.name === 'profile') {
     return (
       <TabScreen current="profile" isAdmin={shape.isAdmin} solo={shape.solo}>
-        <Heading eyebrow={<GroupName shape={shape} />} title="Perfil" />
-        <div className="mt-[18px] flex items-center gap-3.5">
-          <Bone className="h-16 w-16 shrink-0 rounded-full" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <TextBone className="font-display text-[30px] leading-none font-bold">Apelido</TextBone>
-            <span className="flex items-center gap-2 text-[13px]">
-              <TextBone>{shape.solo ? 'treino solo' : `${count(shape.people, 'pessoa', 'pessoas')} no grupo`}</TextBone>
-            </span>
-          </div>
+        <NameHeading group={<GroupName shape={shape} />} name={shape.me}>
           <span className="h-11 w-11 shrink-0 rounded-full border border-line-strong" />
-        </div>
-        <ProfileNumbersSkeleton />
+        </NameHeading>
+        <ProfileCalendarSkeleton solo={shape.solo} />
       </TabScreen>
+    )
+  }
+  if (route.name === 'records') {
+    return (
+      <Screen>
+        <BackRow eyebrow={<GroupName shape={shape} />} href="#/perfil" />
+        <div className="mt-1">
+          <Title>Recordes</Title>
+        </div>
+        <RecordListSkeleton />
+      </Screen>
     )
   }
   if (route.name === 'admin') {
@@ -432,51 +437,56 @@ export function RankingListSkeleton({ rows, podium = false }: { rows: number; po
   )
 }
 
-export function ProfileNumbersSkeleton() {
-  const bars = [55, 70, 40, 85, 60, 100, 45, 75, 65, 90]
+/** O mês e os números dos dias já dá pra saber sem o servidor: só falta a cor de cada dia. */
+export function ProfileCalendarSkeleton({ solo }: { solo: boolean }) {
+  const today = todayKey()
+  const month = monthOf(today)
   return (
     <Loading>
-      <Bone className="mt-5 h-[115px] rounded-[18px]" />
-      <div aria-hidden="true" className={`mt-5 flex flex-col gap-1 rounded-[18px] bg-surface-2 px-[18px] py-4 ${BLOCK_PULSE}`}>
-        <span className="invisible text-xs font-semibold tracking-[0.08em] uppercase">Volume total no grupo</span>
-        <span className="invisible font-display text-[56px] leading-[0.95] font-bold">12.345 kg</span>
-        <span className="invisible text-[13px] leading-[1.35]">Melhor dia: 1.234 kg em qua · 2 dez.</span>
+      <p className="mt-2 mb-0 text-[15px] leading-[1.4]">
+        <TextBone>6 treinos seguidos · 9 vezes em 1º</TextBone>
+      </p>
+      <div className="mt-3.5 flex flex-col gap-[3px]">
+        <h2 className="m-0 font-display text-[28px] leading-none font-bold">{monthTitle(month, today)}</h2>
+        <span className="text-[13px] leading-[1.35]">
+          <TextBone>12 de 15 treinos · 123.456 kg</TextBone>
+        </span>
       </div>
+      <MonthGrid month={month}>{(date, number) => <RestDay key={date} number={number} />}</MonthGrid>
+      <CalendarLegend solo={solo} />
+      <Bone className="mt-3 h-[60px] rounded-[14px]" />
+      <div className="mt-4 flex flex-col border-t border-line">
+        <div className={PROFILE_ROW}>
+          <ProfileRowContent title="Recordes" detail={<TextBone>Supino reto, 80 kg × 10</TextBone>} />
+        </div>
+        <div className={PROFILE_ROW}>
+          <ProfileRowContent title="Retrospectiva" detail={<TextBone>Seu 2026 num card</TextBone>} />
+        </div>
+      </div>
+    </Loading>
+  )
+}
 
-      <div className="mt-2.5 grid grid-cols-3 gap-2.5">
-        {[0, 1, 2].map((at) => (
-          <div key={at} className="flex flex-col gap-1 rounded-2xl bg-surface px-3.5 py-3">
-            <TextBone className="font-display text-[34px] leading-none font-bold">12</TextBone>
-            <TextBone className="text-xs leading-tight">de 20 treinos</TextBone>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-        <SectionLabel>Últimos treinos</SectionLabel>
-        <span className="text-xs text-muted">lima = 1º lugar</span>
-      </div>
-      <div className="flex h-[96px] items-end gap-1.5 rounded-2xl bg-surface px-3 pt-3 pb-2">
-        {bars.map((height, at) => (
-          <div key={at} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <Bone className="w-full rounded-t-md rounded-b-none" style={{ height: `${height}%` }} />
-            <span className="text-[10px] leading-none text-transparent">00</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-[22px] mb-2.5 flex items-baseline justify-between">
-        <SectionLabel>Recordes</SectionLabel>
+export function RecordListSkeleton() {
+  const names = ['Supino reto', 'Agachamento livre', 'Remada curvada', 'Desenvolvimento', 'Rosca direta', 'Leg press', 'Puxada alta', 'Tríceps corda']
+  return (
+    <Loading>
+      <div className="mt-[18px] mb-2.5 flex items-baseline justify-between">
+        <SectionLabel>
+          <TextBone>12 exercícios</TextBone>
+        </SectionLabel>
         <span className="text-xs text-muted">toque pra ver a evolução</span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {['Supino reto', 'Agachamento livre', 'Remada curvada'].map((name) => (
+        {names.map((name) => (
           <li key={name} className="flex h-14 items-center gap-3 rounded-xl bg-surface px-3.5">
             <span className="flex min-w-0 flex-1 flex-col">
               <TextBone className="text-[15px] font-semibold">{name}</TextBone>
               <TextBone className="text-xs">qua · 2 dez</TextBone>
             </span>
-            <TextBone className="font-display text-[22px] font-bold">80 kg × 10</TextBone>
+            <span className="font-display text-[22px] font-bold">
+              <TextBone>80 kg × 10</TextBone>
+            </span>
             <Icon d="M9 5l7 7-7 7" size={16} className="shrink-0 text-muted" />
           </li>
         ))}
