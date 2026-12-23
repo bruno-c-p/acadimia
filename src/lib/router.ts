@@ -8,6 +8,7 @@ export type Route =
   | { name: 'invite' }
   | { name: 'groups' }
   | { name: 'profile' }
+  | { name: 'records' }
   | { name: 'import' }
   | { name: 'exercise'; exercise: string }
   | { name: 'day'; date: string; userId?: string }
@@ -27,6 +28,7 @@ export function parse(hash: string): Route {
   if (first === 'convidar') return { name: 'invite' }
   if (first === 'grupos') return { name: 'groups' }
   if (first === 'perfil') return { name: 'profile' }
+  if (first === 'recordes') return { name: 'records' }
   if (first === 'importar') return { name: 'import' }
   if (first === 'exercicio' && second) {
     try {

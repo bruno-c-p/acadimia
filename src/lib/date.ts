@@ -46,6 +46,13 @@ export function longDate(dateKey: string): string {
   return `${weekdayName(dateKey)}, ${date.getDate()} ${monthName(date)}`
 }
 
+export function monthTitle(month: string, today: string): string {
+  const date = parse(`${month}-01`)
+  const name = date.toLocaleDateString('pt-BR', { month: 'long' })
+  const title = name[0].toUpperCase() + name.slice(1)
+  return month.slice(0, 4) === today.slice(0, 4) ? title : `${title} ${month.slice(0, 4)}`
+}
+
 export function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
